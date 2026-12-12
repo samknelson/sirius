@@ -3,6 +3,7 @@ import type { SystemHelpEntry } from "../../../../../server/help/system";
 export const baoCobraHelp: SystemHelpEntry = {
   id: "system:bao-cobra-lifecycle",
   paths: ["/workers/%/sitespecific/bao/cobra", "/cobra/cases", "/cobra/cases/%"],
+  audiences: ["admin", "staff"],
   summary: "COBRA case status tracks election and payment progress; monthly benefit coverage requires its own paid statement-month evidence.",
   details: `
     <h3>Worker self-service</h3>
@@ -26,5 +27,24 @@ export const baoCobraHelp: SystemHelpEntry = {
     <h3>Reviewing a blocked case</h3>
     <p>Staff can use <strong>Preview status reconciliation</strong> on the case details page, review proposed changes or blockers, then select <strong>Apply status reconciliation</strong> when available. Applying rechecks current evidence and changes only case status information. It does not bill, allocate, collect, refund, or change financial amounts.</p>
     <p>Missing or ambiguous billing/status configuration, missing case premiums, or a missing matching COBRA election require staff review. Payments shared with other posted obligations in the same statement month, including premiums for a closed case, cannot safely be attributed to this case and block automatic enrollment. Removing an election or shortening its period can remove premium evidence; this is not automatic permission to close or reinstate a case. Restored medical or dental benefits automatically close only unelected cases; elected-case policy is unchanged. An expired election window prevents posting but does not itself close the case.</p>
+  `,
+};
+
+export const baoCobraWorkerHelp: SystemHelpEntry = {
+  id: "system:bao-cobra-worker",
+  paths: ["/workers/%/sitespecific/bao/cobra"],
+  audiences: ["worker"],
+  summary: "Review your COBRA continuation cases and deadlines, and elect coverage when an open offer is within its election window.",
+  details: `
+    <h3>Purpose</h3>
+    <p>View your COBRA continuation offers, statuses, and deadlines, and start <strong>Elect COBRA Coverage</strong> when an open case is eligible.</p>
+    <h3>How to use this page</h3>
+    <ol>
+      <li>Wait for your COBRA cases to finish loading before taking action; a loading error is not permission to elect.</li>
+      <li>Select <strong>Elect COBRA Coverage</strong> on an open, unelected case within its 60-day election window.</li>
+      <li>Choose from the offered lost coverage, confirm covered people, review the premium, sign, and post.</li>
+    </ol>
+    <h3>Results and status meanings</h3>
+    <p>Posting records your COBRA election and starts the 45-day initial payment deadline; it does not collect payment. Monthly COBRA coverage requires paid statement-month premiums. Contact fund staff if your case is closed, expired, or shows an unexpected status.</p>
   `,
 };

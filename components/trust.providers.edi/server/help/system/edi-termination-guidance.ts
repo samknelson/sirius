@@ -291,12 +291,13 @@ ${REASON_ITEMS}
   sending; date-format examples do not prove status-code or blank-field validity.
   Saving settings never sends a file or changes eligibility, COBRA or WMB inference.</p>`;
 
-// Wizards share this route without a type segment; scope the prose explicitly.
 export const ediWizardTerminationHelp: SystemHelpEntry = {
   id: "system:edi-wizard-terminations",
   paths: ["/wizards/%"],
-  summary: "For Trust Provider EDI wizards, review saved termination settings, coverage left out of the file and generated records before downloading or delivering files.",
-  details: `<h3>Purpose</h3><p>This guidance applies only to the Trust Provider EDI wizard, not enrollment or upload wizards.</p>
+  audiences: ["admin"],
+  wizardTypes: ["trust_provider_edi"],
+  summary: "Review Trust Provider EDI termination settings, excluded coverage, and generated records before downloading or delivering carrier files.",
+  details: `<h3>Purpose</h3><p>Manage a Trust Provider EDI file generation run from configuration and parameters through coverage checks, results review, and SFTP delivery.</p>
     <h3>Before you start</h3><p>Administrator access and Providers EDI are required. Delivery sends sensitive records to the configured carrier destination.</p>
     <h3>How to use this page</h3>
     ${ediTerminationGuidance}`,

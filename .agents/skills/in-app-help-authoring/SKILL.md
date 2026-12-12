@@ -16,6 +16,28 @@ removing help content. Verify the requested content change, keep its scope
 narrow, and do not backfill unrelated screens. Existing help and the help
 framework remain enabled; this pause does not authorize deleting other entries.
 
+## Inspect the existing owner first
+
+Every authenticated page shows **zero or one** global help summary and **one**
+Help dialog. Never add a second page-level entry merely because a feature
+changed.
+
+Before writing any help:
+1. Find the existing owner for the affected path, audience, and context
+   (search `server/help/system/` or use **Resolution Preview** on
+   `/config/helps`).
+2. Decide which outcome applies:
+   - **Existing help is still sufficient** — record a specific rationale in
+     completion notes (for example, a visual adjustment, bug fix, or internal
+     refactor that leaves existing guidance accurate).
+   - **Update the existing owner** (default) — edit the relevant sentence,
+     step, or warning in the existing page/audience/context entry.
+   - **Add a new owner** — only when there is no existing owner for that page,
+     or when a genuinely distinct audience experience (such as Worker vs Admin
+     on a shared page) or distinct persisted wizard type requires its own guide.
+     State why a new owner is needed.
+3. Do not backfill unrelated screens as part of a feature task.
+
 ## Read the behavior before writing
 
 Inspect the delivered page, controls, route, server validation, access policy,
@@ -25,86 +47,94 @@ Use actual UI labels and verified outcomes. Do not describe planned features,
 infer permissions from a visible button, or promise immediate processing when
 work is queued. Help is guidance, not an authorization mechanism.
 
-## Existing framework and ownership
+## Framework, audiences, and context ownership
 
-- `client/src/components/HelpDisplay.tsx` looks up the current Wouter path.
-  Every matching entry has a plain-text `summary` shown inline. Nonempty
-  `details` adds the **more** button, opening the scrollable **Help** dialog
-  with the summary above the HTML details. Markdown is not rendered.
-- `/config/helps` (`client/src/pages/config/helps.tsx`) lists both sources.
-  Built-in entries have **System** and **Built-in** labels, not edit/delete
-  controls. Database entries remain admin-authored and editable.
-- Prefer built-in entries for shipped product guidance. Component-owned
-  guidance lives in that component and uses the existing
-  `systemHelpEntriesHook` through its discovered startup contribution.
-  Shared-guide additions and component-specific matching paths travel with
-  the owner too; preserve the shared guide's ID. Follow the existing
-  Providers and Benefits contributions. Only retained core guidance belongs
-  under `server/help/system/` and its index's `entries` array.
-- Use a unique, stable `system:<descriptive-name>` ID. Keep the ID when
-  changing wording or paths; do not derive it from mutable labels or database
-  IDs. The registry rejects duplicates, and APIs refuse system mutations.
-- Database help (`server/storage/helps.ts`, `shared/schema.ts`) is for local
-  procedures and organization-specific guidance. Do not seed, rewrite,
-  delete, or migrate those rows to ship product documentation. Both sources
-  appear together; a system entry does **not** override a local entry.
-  Respect local guidance even when patterns overlap, and report a discovered
-  contradiction rather than silently replacing it.
-- Help read endpoints in `server/modules/helps.ts` require authentication;
-  `/config/helps` and database mutations require `admin`. Matching is path-based, not per-entry
-  role/component-based. Do not put secrets or restricted operational content
-  in help or imply that everyone who can read it can perform its actions.
+- `client/src/components/HelpDisplay.tsx` calls
+  `GET /api/helps/lookup?path=<path>` with an actor/masquerade-aware cache key
+  and renders **at most one** inline summary banner and **one** Help dialog.
+  Dialog state resets automatically on navigation, actor/masquerade changes, or
+  guide changes.
+- `server/help/resolver.ts` resolves one winning built-in guide using:
+  1. **Authorized context** — on wizard routes (`/wizards/:id`,
+     `/wizards/bao-exemptions/:id`), the server checks wizard record access via
+     `enforceWizardRecordAccess` and reads the persisted `wizard.type`. Entries
+     declaring `wizardTypes: [...]` match **only** those authorized wizard
+     types. `system:shared-wizard-runner` (`wizardFallback: true`) is used only
+     as an explicit fallback when no type-specific guide applies. Never bind
+     type-specific behavior to a generic `/wizards/%` entry without
+     `wizardTypes`.
+  2. **Pattern specificity** — exact literal paths beat segment-bounded
+     patterns (`matchMode: "segment"`, the default for built-ins where `%`
+     matches one non-empty path segment `[^/]+` and never crosses `/`), which
+     beat legacy cross-segment `like` patterns.
+  3. **Verified effective-user audience** — derived server-side from the
+     effective user's verified permissions (respecting masquerading), never
+     from a caller-selected role or URL prefix. Precedence is:
+     `admin` → `staff` → `employer` → `worker` → `general`.
+     Once the effective audience is selected, only entries targeting that exact
+     audience or explicitly `"general"` are eligible — resolution never falls
+     back across unrelated audiences (for example, an Admin never sees
+     Worker-only instructions, and a Worker never sees Admin-only
+     instructions). Non-admin reads of `GET /api/helps` and `GET /api/helps/:id`
+     enforce the same audience eligibility.
+  4. **Ambiguous ownership** — if two or more built-in entries tie at the same
+     highest priority tuple, the resolver flags `ambiguous: true` instead of
+     silently picking the first or alphabetical match. Resolve ties by
+     consolidating content or narrowing path/audience/wizard scope.
+- **Built-in entries** live under `server/help/system/`, import
+  `type { SystemHelpEntry } from "./index"`, and register in
+  `server/help/system/index.ts` with a unique, stable `system:<name>` ID. Keep
+  the ID when revising wording or paths. For shared formatting or branding
+  notes reused across several pages, export a reusable HTML string snippet and
+  embed it inside each canonical page owner rather than registering a colliding
+  standalone banner.
+- **Database help** (`server/storage/helps.ts`, `shared/schema.ts`) is for
+  local organization procedures. Do not seed, rewrite, delete, or migrate local
+  rows to ship product documentation. Local entries retain PostgreSQL `LIKE`
+  matching semantics (`%` may cross `/`). When a built-in guide owns a page,
+  compatible local entries remain intact and appear in the **Organization
+  Procedures** section inside the same Help dialog — never as a second banner.
+  Report any discovered contradiction rather than silently replacing local rows.
+- `/config/helps` (`client/src/pages/config/helps.tsx`) is admin-only for
+  mutations and includes a read-only **Resolution Preview** tool
+  (`GET /api/helps/preview`) that shows the selected guide, competing matches,
+  selection reason, and local supplements for any concrete path, audience, and
+  optional wizard type without accessing real wizard records.
+
+- **Component-owned guidance** lives in its owning component and registers via
+  `systemHelpEntriesHook` through the component's startup contribution. Only
+  retained core guidance belongs under `server/help/system/` and its index's
+  `entries` array.
 
 ## Select narrow page patterns
 
-Use real browser paths, not API URLs, full origins, or route placeholders
-such as `:id`. Prefer exact paths; enumerate several paths when needed.
-`paths` is a nonempty array, and matching any pattern includes the entry.
+Use real browser paths, not API URLs, full origins, or route placeholders such
+as `:id`. Prefer exact paths; use `%` for single dynamic ID segments (built-ins
+default to `matchMode: "segment"`, so `/employers/%` matches `/employers/123`
+without leaking onto `/employers/123/logs`). Do not use broad catchalls like
+`%`, `/config/%`, or `/admin/%`.
 
-System matching (`server/help/path-match.ts`) is case-sensitive and anchored
-to the whole path. `%` matches any sequence, including empty text and `/`;
-it is not limited to one path segment. For example, `/workers/%/hours` can
-also match nested segments. `/config/helps` does not match
-`/config/helps/extra`; `/config/helps%` also matches `/config/helps-other`.
-Do not use broad patterns like `%` or `/config/%` for a single screen.
-
-Use `%` as the only wildcard convention. The system matcher treats `_`
-literally, while database lookup uses PostgreSQL `LIKE` directly (where `_`
-is a wildcard and backslash has escape semantics). Do not assume those
-edge cases behave identically; verify actual lookup results if applicable.
-Check the path the router supplies rather than relying on query strings or
-hashes to scope help.
-
-## Writing standard and reusable details structure
+## Writing standard
 
 - **Summary:** one short plain-text sentence stating the page's purpose
-  (usually about 15–30 words). No HTML, Markdown, headings, or step lists.
-- **Details:** simple semantic HTML, normally `<h3>`, `<p>`, `<ol><li>`,
-  `<ul><li>`, and `<strong>` for exact UI labels. Use links only when useful,
-  preferably relative links to app pages. Escape literal `&`, `<`, and `>`
-  in text. Do not add decorative styling, classes, scripts, images, embedded
-  controls, or layout wrappers.
-- Use these sections in this order, omitting irrelevant ones rather than
-  inserting filler:
-  1. **Purpose** — what this page helps the user do.
-  2. **Before you start** — truthful access, configuration, and data needs.
-  3. **How to use this page** — numbered steps, one action per step.
-  4. **Results and status meanings** — what changes, what does not, and what
-     visible statuses or messages mean.
-  5. **Limitations and common problems** — actionable boundaries and recovery.
-- Write in plain language using “you” and active verbs. Explain necessary
-  domain terms; avoid developer jargon, promotional claims, and vague
-  instructions such as “configure as appropriate.”
-- Put consequential-action warnings before the action: deletion, charges,
-  notifications, exports of sensitive data, and irreversible effects when
-  relevant. Do not claim recovery or reversal unless it exists.
-- Never include credentials, secrets, real personal data, or sensitive
-  records. Use clearly fictional examples if sample data is necessary.
+  (usually 15–30 words). No HTML, Markdown, headings, or step lists.
+- **Details:** optional, task-focused, simple semantic HTML (`<h3>`, `<p>`,
+  `<ol><li>`, `<ul><li>`, `<strong>` for exact UI labels, relative `<a>` links
+  only when useful). Escape literal `&`, `<`, and `>`. No classes, inline
+  styles, scripts, images, or embedded controls.
+- Use only the headings that genuinely help the user (for example, `Purpose`,
+  `Before you start`, `How to use this page`, `Results and status meanings`,
+  `Limitations and common problems`). Omit sections rather than inserting
+  filler or repeating the summary.
+- **No release-note or debugging-history accumulation:** revise existing
+  guidance in place so it describes current behavior cleanly. Never append
+  "after the fix for X" or historical bug narratives onto a page guide.
+- Write in plain language using "you" and active verbs. Put consequential-action
+  warnings (deletion, charges, notifications, sensitive exports, irreversible
+  locks) before the action. Never claim recovery or reversal unless it exists.
+- Never include credentials, secrets, real personal data, or sensitive records.
 
-### Realistic example (illustrative only; do not register as part of this skill)
-
-This documents the existing Help Text listing without requiring a database
-write. In a task actually documenting that screen, the entry could be:
+### Realistic example (illustrative only)
 
 ```ts
 import type { SystemHelpEntry } from "./index";
@@ -112,23 +142,17 @@ import type { SystemHelpEntry } from "./index";
 export const helpTextListingHelp: SystemHelpEntry = {
   id: "system:help-text-listing",
   paths: ["/config/helps"],
-  summary: "Review the help shown on each page and find entries by their page patterns or content.",
+  audiences: ["admin"],
+  summary: "Review built-in and local page help, preview which guide resolves for a path and audience, and maintain organization-specific procedures.",
   details: `
     <h3>Purpose</h3>
-    <p>Use Help Text to review built-in product guidance and locally configured help.</p>
-    <h3>Before you start</h3>
-    <p>You must be signed in with admin access to open this page or create, change, or delete local help.</p>
+    <p>Manage local organization procedures and inspect which single page guide resolves for any concrete path, effective audience, and optional wizard type.</p>
     <h3>How to use this page</h3>
     <ol>
-      <li>Enter part of a page pattern in <strong>Filter by path…</strong>.</li>
-      <li>Enter words in <strong>Filter by content (summary or details)…</strong> to narrow the list further.</li>
-      <li>Review <strong>Paths</strong> and <strong>Summary</strong> for each matching entry.</li>
-      <li>Visit a matching page to read the inline summary and select <strong>more</strong> when details are available.</li>
+      <li>Use <strong>Resolution Preview</strong> to check a concrete path, audience, and optional wizard type without accessing real wizard records.</li>
+      <li>Use <strong>Filter by path…</strong> and <strong>Filter by content…</strong> to narrow the inventory table below.</li>
+      <li>Before adding local help, verify whether a built-in guide already owns the page; compatible local procedures appear under <strong>Organization Procedures</strong> inside the same Help dialog.</li>
     </ol>
-    <h3>Results and status meanings</h3>
-    <p><strong>System</strong> and <strong>Built-in</strong> identify product help that cannot be edited here. <strong>Yes</strong> in the Details column means longer guidance is available.</p>
-    <h3>Limitations and common problems</h3>
-    <p>Filters search the listing; they do not change where help appears. If no entries match, clear one or both filters. A percent sign in a path pattern can match multiple path segments.</p>
   `,
 };
 ```
@@ -137,37 +161,24 @@ export const helpTextListingHelp: SystemHelpEntry = {
 
 1. Compare every claim with the shipped UI, server behavior, permissions,
    prerequisites, and relevant states. Recheck exact labels and warnings.
-2. Check stable ID and registration. Review intended paths plus near misses
-   (sibling tabs, list/detail pages, trailing slashes, nested paths, and an
-   unrelated area). For system patterns, use `likePatternMatches` against
-   representative paths. For database patterns, use the real lookup.
-3. Use the existing `sanitizeHtml(details, "rich-document")` policy from
-   `@shared/utils/html`: system registry conversion sanitizes built-ins;
-   help POST/PUT sanitizes database details. Inspect
-   `shared/utils/html/policies.ts` and confirm the authored HTML survives.
-   Do not bypass sanitization, introduce another sanitizer/allowlist, or
-   depend on unsupported tags/attributes.
-4. After server help changes, restart **Start application**. Reload in a
-   fresh page/session or invalidate the help queries: lookups cache for
-   five minutes, and a hard reload prevents stale in-memory results.
-5. Signed in with appropriate access, visit `/config/helps`. Find the entry
-   by path/content; confirm summary, paths, details presence, and
-   **System**/**Built-in** for product entries. Confirm local entries remain
-   intact. Do not create or modify live database entries for verification.
-6. Visit intended pages; confirm the inline summary is readable. Select
-   **more**, when present, and check headings, lists, links, scrolling, and
-   accurate details in the **Help** dialog. A summary-only entry should
-   have no **more** button. Check narrow/mobile layout if content is long.
-7. Visit unrelated and near-miss routes; confirm this entry is absent.
-   Authenticated GET `/api/helps` and
-   `/api/helps/lookup?path=<URL-encoded-path>` can corroborate listing and
-   matching without mutations, but do not prove dialog rendering.
-8. Record the help IDs/paths changed and checks performed in completion
-   notes, or the specific no-update rationale. If signed-in UI verification
-   is unavailable, state that limitation and distinguish source/API checks
-   from browser checks; never claim an unopened dialog was verified.
-
-For instruction/skill-only work, cross-check the standard and example against
-these sources and report it as instruction work—not as documentation of
-existing screens. Do not change help UI, API, schema, permissions, or local
-database content merely to apply this standard.
+2. Confirm stable ID, zero ambiguous ties across routes/audiences/contexts, and
+   narrow matching against intended paths plus near misses (sibling tabs,
+   parent/child paths, trailing slashes, and unrelated areas).
+3. Confirm HTML survives `sanitizeHtml(details, "rich-document")` from
+   `@shared/utils/html` unchanged.
+4. After server help changes, restart **Start application** and reload so the
+   five-minute client query cache does not hide updates.
+5. Verify **single-render**, **wrong-audience**, and **wrong-wizard-type**
+   behavior:
+   - Intended page renders at most one help banner and one Help dialog.
+   - Wrong audiences (e.g. Worker on an Admin-only page, or Admin on a
+     Worker-only guide) receive their own appropriate guide or none.
+   - Wizard guides appear only for their authorized persisted `wizard.type` and
+     never leak onto other wizard types or unauthorized wizard IDs.
+   - Compatible local procedures remain intact and render inside the same
+     dialog's **Organization Procedures** section.
+6. Check desktop and narrow/mobile widths when dialog content is long, and
+   inspect **Resolution Preview** on `/config/helps`.
+7. Record the help IDs/paths changed (or the specific no-update rationale) and
+   clearly distinguish source/API checks from authenticated browser checks in
+   completion notes.

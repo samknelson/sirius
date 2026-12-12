@@ -1,16 +1,51 @@
 import type { SystemHelpEntry } from "./index";
+import { editorFormattingDetails } from "./editor-formatting";
 
 export const financeUploadHelp: SystemHelpEntry[] = [
   {
     id: "system:ledger-accounts",
-    paths: ["/ledger/accounts", "/ledger/accounts/%", "/ledger/accounts/%/edit", "/ledger/accounts/%/payments", "/ledger/accounts/%/batches", "/ledger/accounts/%/transactions", "/ledger/accounts/%/summary", "/ledger/accounts/%/participants", "/ledger/accounts/%/settings", "/workers/%/ledger/accounts", "/employers/%/ledger/accounts"],
+    paths: ["/ledger/accounts", "/ledger/accounts/%", "/ledger/accounts/%/edit", "/ledger/accounts/%/payments", "/ledger/accounts/%/batches", "/ledger/accounts/%/transactions", "/ledger/accounts/%/summary", "/ledger/accounts/%/participants", "/ledger/accounts/%/settings"],
+    audiences: ["admin", "staff"],
     summary: "Find ledger accounts and participant balances, then review payments and transactions before changing account settings or financial records.",
     details: `
       <h3>Purpose</h3><p>An account defines the ledger being tracked; an entity account links a participant such as a worker or employer to that ledger.</p>
-      <h3>Before you start</h3><p>Ledger and the relevant account or entity access are required. Staff account administration and a participant's statement access are different capabilities. Batch tabs require the batch feature. Account currency is permanent after creation. Before creating an account, choose the correct unit and purpose. Before selecting <strong>Create Entry</strong> from a worker's or employer's Accounts page, confirm you are on the correct participant and select the correct <strong>Ledger Account</strong>. The participant type, participant ID, and parent ledger account are permanent immediately, even before financial activity exists.</p>
-      <h3>How to use this page</h3><ol><li>Find the correct account and check its unit and purpose.</li><li>Open Participants or the worker's or employer's Accounts to find the relevant entity account.</li><li>Compare Payments, Transactions, and Summary for the same period.</li><li>Review downstream financial effects before saving account settings.</li></ol>
+      <h3>Before you start</h3><p>Ledger and the relevant account or entity access are required. Staff account administration and a participant's statement access are different capabilities. Batch tabs require the batch feature. Account currency is permanent after creation. Before creating an account, choose the correct unit and purpose. The participant type, participant ID, and parent ledger account are permanent immediately, even before financial activity exists.</p>
+      <h3>How to use this page</h3><ol><li>Find the correct account and check its unit and purpose.</li><li>Open <strong>Participants</strong> to find an entity account; use the worker-only, nonzero-balance filter when reviewing remaining balances such as incentive credits (this read-only list does not create, approve, or send a payment).</li><li>Compare Payments, Transactions, and Summary for the same period.</li><li>Review downstream financial effects before saving account settings.</li></ol>
       <h3>Results and status meanings</h3><p>Charges increase an obligation; credits reduce it according to the payment type. A saved payment, pending provider attempt, or batch membership alone is not posted money. Allocations determine which participant and statement month receives an amount.</p>
-      <h3>Limitations and common problems</h3><p>Check dates, account units, allocation, and status before treating a balance as a discrepancy. An account total is not interchangeable with one participant's monthly statement. A changed participant, parent account, or currency is refused without saving the other changes in that request. Ask authorized staff to review historical activity and source evidence; ownership editing is not a correction or transfer workflow. An entity account with financial history cannot be deleted. Do not delete and recreate records to repair history.</p>`,
+      <h3>Limitations and common problems</h3><p>Check dates, account units, allocation, and status before treating a balance as a discrepancy. An account total is not interchangeable with one participant's monthly statement. A changed participant, parent account, or currency is refused without saving the other changes in that request. Ask authorized staff to review historical activity and source evidence; ownership editing is not a correction or transfer workflow. An entity account with financial history cannot be deleted. Do not delete and recreate records to repair history.</p>
+      ${editorFormattingDetails}`,
+  },
+  {
+    id: "system:worker-ledger-accounts-staff",
+    paths: ["/workers/%/ledger/accounts"],
+    audiences: ["staff"],
+    summary: "Review this worker's ledger accounts and balances, and confirm the participant and parent account before creating an entity account.",
+    details: `
+      <h3>Purpose</h3><p>Review the ledger accounts linked to this worker and open an account to inspect statements, payments, and transactions.</p>
+      <h3>Before you start</h3><p>Staff ledger access is required. Before selecting <strong>Create Entry</strong>, confirm you are on the correct worker and select the correct <strong>Ledger Account</strong>. The participant type, participant ID, and parent ledger account are permanent immediately, even before financial activity exists.</p>
+      <h3>How to use this page</h3><ol><li>Review each account's balance and status before creating a new entry.</li><li>Open an entity account to inspect monthly statements, payments, and transactions.</li></ol>
+      <h3>Limitations and common problems</h3><p>An entity account with financial history cannot be deleted, and ownership cannot be edited to transfer activity. Ask an administrator if an assisted online payment is needed on the worker's behalf.</p>`,
+  },
+  {
+    id: "system:worker-ledger-accounts-self",
+    paths: ["/workers/%/ledger/accounts"],
+    audiences: ["worker"],
+    summary: "View your benefit and payment accounts, check current balances, and open an account to review statements or make an online payment.",
+    details: `
+      <h3>Purpose</h3><p>See the accounts linked to your worker record and check your posted balances.</p>
+      <h3>How to use this page</h3><ol><li>Select an account to view its monthly statements, payments, and transactions.</li><li>When online payments are enabled for your account, use <strong>Pay online</strong> from the Payments menu to pay an available balance.</li></ol>
+      <h3>Results and status meanings</h3><p>A pending online payment does not immediately clear a balance until the payment provider confirms it. Contact fund staff if a balance or statement looks unexpected.</p>`,
+  },
+  {
+    id: "system:employer-ledger-accounts",
+    paths: ["/employers/%/ledger/accounts"],
+    audiences: ["staff", "employer"],
+    summary: "Review this employer's ledger accounts and balances, and open an account to inspect statements, payments, and transactions.",
+    details: `
+      <h3>Purpose</h3><p>Locate the ledger accounts linked to this employer and open an account to inspect statements and posted activity.</p>
+      <h3>Before you start</h3><p>Access to this employer's ledger is required. Staff creating an account entry must confirm the employer and parent <strong>Ledger Account</strong> before saving, because participant and parent account ownership are permanent immediately.</p>
+      <h3>How to use this page</h3><ol><li>Review each account's current balance and unit.</li><li>Open an account to inspect monthly invoices, payments, and transactions.</li></ol>
+      <h3>Limitations and common problems</h3><p>An account total is not interchangeable with one statement month. Contact fund staff if a posted balance or allocation needs review.</p>`,
   },
   {
     id: "system:entity-account-statements",
@@ -25,7 +60,7 @@ export const financeUploadHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:staff-payment-entry",
-    paths: ["/ledger/payment/%", "/ledger/accounts/%/payments/new", "/ea/%/payments/new", "/ea/%/payments/new/%"],
+    paths: ["/ledger/payment/%", "/ledger/payment/%/edit", "/ledger/payment/%/logs", "/ledger/accounts/%/payments/new", "/ea/%/payments/new", "/ea/%/payments/new/%"],
     summary: "Record and allocate staff-entered payments or adjustments, checking payment direction and clearing status before changing posted ledger effects.",
     details: `
       <h3>Purpose</h3><p>Maintain a payment record and allocate its amount to the intended participant statements.</p>
@@ -36,7 +71,7 @@ export const financeUploadHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:payment-batches",
-    paths: ["/ledger/payment-batch/%"],
+    paths: ["/ledger/payment-batch/%", "/ledger/payment-batch/%/edit", "/ledger/payment-batch/%/payments", "/ledger/payment-batch/%/logs"],
     summary: "Group staff payment records into batches while keeping batch membership separate from payment status and posted ledger allocations.",
     details: `
       <h3>Purpose</h3><p>Review a payment batch, its payments, files, and activity history.</p>
@@ -68,7 +103,8 @@ export const financeUploadHelp: SystemHelpEntry[] = [
   {
     id: "system:employer-upload-launcher",
     paths: ["/employers/%/wizards"],
-    summary: "Find or start an authorized employer upload and review its period, input, validation, preview, and processing results before posting data.",
+    audiences: ["admin", "staff"],
+    summary: "Find or start an employer upload, review migrated S1 uploads and corrections, and check saved progress before posting data.",
     details: `
       <h3>Purpose</h3><p>Use Wizards to locate employer submissions and create a supported upload for this employer.</p>
       <p>Uploads marked <strong>Migrated from S1</strong> are ordinary wizards that came from S1. You can open them and run Map, Validate, Verify New Workers, and Preview. <strong>Process</strong> on a migrated upload stays off until S1 cutover and shows "Processing migrated S1 uploads is turned on at cutover." Migrated uploads cannot be deleted, and their S1 files cannot be renamed or deleted.</p>
@@ -80,11 +116,24 @@ export const financeUploadHelp: SystemHelpEntry[] = [
       <h3>Limitations and common problems</h3><p>If a type is absent, ask staff to check configuration and access. If Process status cannot be read, reopen the existing run instead of creating a duplicate submission.</p>`,
   },
   {
-    id: "system:shared-wizard-runner",
-    paths: ["/wizards/%"],
-    summary: "Review saved wizard status and available steps, including corrections to completed monthly hours uploads and uploads migrated from S1.",
+    id: "system:employer-upload-launcher-employer",
+    paths: ["/employers/%/wizards"],
+    audiences: ["employer"],
+    summary: "Start or reopen your employer monthly hours uploads and corrections, and review saved validation and preview results before processing.",
     details: `
-      <h3>Purpose</h3><p>Follow the steps for the wizard type shown on this saved run.</p>
+      <h3>Purpose</h3><p>View your organization's existing uploads and start a new monthly hours upload or correction when needed.</p>
+      <h3>How to use this page</h3><ol><li>Check whether an upload already exists for the year and month before selecting <strong>Create New Wizard</strong>.</li><li>Choose the offered upload type and period, then follow the wizard steps in order.</li><li>To correct a completed monthly hours upload, start a <strong>BAO Monthly Hours Correction</strong> for that month and upload each affected worker's corrected monthly total.</li></ol>
+      <h3>Results and status meanings</h3><p>Validation and Preview check your file without posting. Only <strong>Process</strong> posts hours and charges. A second monthly upload for the same month is not allowed once one exists.</p>
+      <h3>Limitations and common problems</h3><p>If status cannot be read or an upload is already in progress, reopen the existing upload instead of creating a duplicate. Contact fund staff if an expected upload type is unavailable or a completed month needs help.</p>`,
+  },
+  {
+    id: "system:bao-monthly-hours-wizard",
+    paths: ["/wizards/%"],
+    audiences: ["admin", "staff"],
+    wizardTypes: ["bao_monthly_hours", "bao_monthly_hours_correction"],
+    summary: "Run a BAO monthly hours upload or correction through mapping, validation, worker verification, preview, and once-only processing.",
+    details: `
+      <h3>Purpose</h3><p>Follow the steps for this BAO monthly hours upload or correction run.</p>
       <p>A banner reading <strong>Migrated from S1</strong> marks an upload that came from S1 and states the status S1 last recorded. It runs like any other upload: Map, Validate, Verify New Workers, and Preview work now. <strong>Process</strong> stays off until S1 cutover and shows "Processing migrated S1 uploads is turned on at cutover." because S1's daily sync would otherwise overwrite the posted month. Migrated uploads cannot be deleted, and files that came from S1 cannot be renamed or deleted.</p>
       <p><strong>Verify New Workers (BAO monthly hours)</strong></p>
       <p>Select <strong>Check Workers</strong> to check every row of the file for a worker who may already be in our records. No row is ever held back: every row is posted and billed, or, in Stop and resolve mode, the whole upload waits until stopped rows are resolved. Each flagged row is labelled <strong>Scenario A: apparent SSN keying error</strong>, <strong>Scenario B: genuinely changed SSN</strong>, <strong>Scenario C: invalid tax ID</strong>, or <strong>Scenario D: name variation</strong>, with the reasons for the match.</p>
@@ -102,11 +151,33 @@ export const financeUploadHelp: SystemHelpEntry[] = [
       <p>A completed BAO monthly hours upload shows a <strong>Corrections</strong> section listing that month's corrections with their date, status, and an <strong>Open</strong> link. Select <strong>Add a correction</strong>, keep the year and month, check <strong>I have a correction file to upload.</strong>, and continue. A correction's page shows a <strong>Correction</strong> banner with a link to the original monthly upload.</p>
       <p>A correction has the same steps as the monthly upload. Each row is the worker's corrected total for the month: Process replaces only the listed workers' hours for this employer and month (the FMLA split still applies), leaves every other worker unchanged, creates new workers as decided in Verify New Workers, and charges post only the billing difference. Enter 0 hours to zero a worker. The same SSN twice in one file fails validation. Corrections never collect withholding and do not change any upload's stored withholding. <strong>Preview</strong> shows each worker's hours posted now next to the corrected hours and the estimated billing difference at current rates.</p>
       <p>On a monthly upload, Preview warns "A correction exists for this month. Processing this one will overwrite those workers' hours with this file's values." when a correction exists for the same month. After a correction is completed, only an administrator can re-run its steps.</p>
-      <h3>Before you start</h3><p>Access is checked for the wizard's type and linked entity; sign-in alone is not sufficient. The launcher and steps describe the input and effects for this particular type.</p>
+      <h3>Results and status meanings</h3><p>Processing a correction can change approved Disability Credit for past months. DC adjusts to the remaining shortfall using the saved threshold and qualifying employer/FMLA hours, and is removed when those hours meet or exceed the threshold. A threshold-only removal may regain credit if the case remains approved and annual capacity permits; other removals are not automatically revived. Do not create a duplicate submission or assume a completed upload guarantees a restoration. Check the case log, annual allowance, and normal benefit-scan results.</p>
+      <h3>Limitations and common problems</h3><p>BAO monthly-hours uploads and corrections cannot run <strong>Process</strong> again after admission, even after failure; a correction is then locked like a monthly upload. If status cannot be read or a heartbeat is stale, refresh and investigate rather than resubmitting. <strong>Delete Wizard</strong> is refused once processing is admitted.</p>`,
+  },
+  {
+    id: "system:bao-monthly-hours-wizard-employer",
+    paths: ["/wizards/%"],
+    audiences: ["employer"],
+    wizardTypes: ["bao_monthly_hours", "bao_monthly_hours_correction"],
+    summary: "Upload, validate, verify workers, preview, and submit your monthly hours or correction file for this employer.",
+    details: `
+      <h3>Purpose</h3><p>Complete your monthly hours submission or correction step by step before submitting.</p>
+      <h3>How to use this page</h3><ol><li>Upload your spreadsheet and map its columns.</li><li>Run <strong>Validate</strong> and correct any rejected rows (such as an invalid SSN that does not match a known worker).</li><li>Run <strong>Check Workers</strong> on Verify New Workers and resolve any stopped rows if the upload is paused.</li><li>Review <strong>Preview</strong> carefully before selecting <strong>Process</strong>. For a correction, enter each affected worker's corrected monthly total (or 0 to zero out hours).</li></ol>
+      <h3>Results and status meanings</h3><p>Validation and Preview do not post hours or charges. Once <strong>Process</strong> starts, the upload is locked and cannot be submitted a second time or deleted.</p>
+      <h3>Limitations and common problems</h3><p>If status cannot be read, refresh this page rather than creating a duplicate upload. If a row is stopped for worker verification, fix the file, select the matching worker you reported, upload an SSN document where requested, or contact the fund with the shown row reference.</p>`,
+  },
+  {
+    id: "system:shared-wizard-runner",
+    paths: ["/wizards/%"],
+    audiences: ["general"],
+    wizardFallback: true,
+    summary: "Review this saved wizard's status and follow its offered steps in order before running or deleting the job.",
+    details: `
+      <h3>Purpose</h3><p>Follow the steps for the wizard type shown on this saved run.</p>
+      <h3>Before you start</h3><p>Access is checked for the wizard's type and linked entity; sign-in alone is not sufficient. Each step describes the required inputs and effects for this wizard.</p>
       <h3>How to use this page</h3><ol><li>Check the wizard type, entity, period, and saved status.</li><li>Follow the offered steps in order, correcting validation issues before processing.</li><li>Before Process or another run action, review its warning: imports may write records, while reports may generate downloadable files.</li><li>Inspect saved results and row issues after completion; protect downloaded personal or financial data.</li></ol>
       <h3>Results and status meanings</h3><p>Validation, preview, processing, and results are separate stages. In-progress or queued work is not complete. A browser refresh or missing heartbeat is not proof that server work stopped. A confirmed failed run shows its saved failure details. The page offers a retry only when that step is explicitly safe to repeat; a retry receives a new run identity and the earlier attempt remains recorded. Other failed runs require an administrator to review possible partial effects. A completed safe step may offer a repeat action.</p>
-      <p>For BAO monthly hours only, processing a correction can change approved Disability Credit for past months. DC adjusts to the remaining shortfall using the saved threshold and qualifying employer/FMLA hours, and is removed when those hours meet or exceed the threshold. A threshold-only removal may regain credit if the case remains approved and annual capacity permits; other removals are not automatically revived. Do not create a duplicate submission or assume a completed upload guarantees a restoration. Ask staff to check the case log, annual allowance, and normal benefit-scan results.</p>
-      <h3>Limitations and common problems</h3><p>If status cannot be read, reopen or refresh the existing wizard and do not resubmit: unreadable status is not proof of failure. A stale or missing heartbeat also does not confirm that work stopped; refresh and ask an administrator to investigate. Use a retry action only when the page offers one after a confirmed failure. Otherwise preserve the failure details and ask an administrator to reconcile possible partial effects before doing anything again. BAO monthly-hours uploads and corrections cannot run <strong>Process</strong> again after admission, even after failure; a correction is then locked like a monthly upload. <strong>Delete Wizard</strong> permanently removes the run and associated files, not a guaranteed reversal of posted business data. Deletion can be refused once processing is admitted.</p>`,
+      <h3>Limitations and common problems</h3><p>If status cannot be read, reopen or refresh the existing wizard and do not resubmit: unreadable status is not proof of failure. A stale or missing heartbeat also does not confirm that work stopped; refresh and ask an administrator to investigate. Use a retry action only when the page offers one after a confirmed failure. <strong>Delete Wizard</strong> permanently removes the run and associated files, not a guaranteed reversal of posted business data. Deletion can be refused once processing is admitted.</p>`,
   },
   {
     id: "system:employer-gateway-customer",

@@ -149,13 +149,14 @@ export const administrationHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:denorm-maintenance",
-    paths: ["/admin/denorm", "/admin/denorm/%"],
-    summary: "Inspect derived-data status before rebuilding, and distinguish queued recomputation from completed fresh results.",
+    paths: ["/admin/denorm/%"],
+    audiences: ["admin"],
+    summary: "Inspect this denorm plugin's counts and errors before rebuilding, and distinguish queued recomputation from completed fresh results.",
     details: `
-      <h3>Purpose</h3><p>Review denormalized data: stored derived results used to make later reads and decisions faster.</p>
-      <h3>Before you start</h3><p>Administrator access and the relevant plugin/component are required. Investigate source data before rebuilding derived results.</p>
-      <h3>How to use this page</h3><ol><li>Find the intended plugin configuration and inspect its status.</li><li>Read the scope and warning before any rebuild or backfill action.</li><li>After requesting work, monitor stale work and subsequent consumer results.</li></ol>
-      <h3>Results and status meanings</h3><p>A rebuild/backfill request can enqueue stale rows and remove orphaned derived rows. Computation and writes happen later through the stale-work processor. Disabled processing is paused, not proof no work is owed.</p>
+      <h3>Purpose</h3><p>Inspect one denorm plugin configuration's OK, Stale, Error, and Total counts and run maintenance actions when needed.</p>
+      <h3>Before you start</h3><p>Administrator access and the relevant plugin/component are required. Investigate source data before rebuilding derived results. <strong>Counts last refreshed</strong> dates the displayed reading; use <strong>Refresh counts</strong> rather than <strong>Clear all records</strong> to refresh counts.</p>
+      <h3>How to use this page</h3><ol><li>Review <strong>OK</strong>, <strong>Stale</strong>, and <strong>Error</strong> counts and inspect any failed records before rebuilding.</li><li>Read the scope and warning before running backfill or recompute actions.</li><li>After requesting work, monitor stale counts and subsequent consumer results.</li></ol>
+      <h3>Results and status meanings</h3><p>A rebuild/backfill request enqueues stale rows and removes orphaned derived rows; computation and writes happen later through the stale-work processor. Disabled processing is paused, not proof no work is owed. For EDI, stale spans produce a non-blocking warning while background maintenance catches up, whereas missing initial backfill or Error records still block generation.</p>
       <h3>Limitations and common problems</h3><p>Queued does not mean freshly recomputed. Repeated rebuilds can add load without fixing invalid source configuration. Do not use a rebuild as proof that coverage, assignments, or balances were independently reconciled.</p>`,
   },
   {

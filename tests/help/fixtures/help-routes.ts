@@ -32,6 +32,7 @@ export function createHelpRouteFixture(options: { register?: () => void; enabled
       (req, res, next) => req.headers["x-test-user"] ? next() : void res.sendStatus(401),
       () => (_req, res) => { res.sendStatus(403); },
       { helps: local } as any,
+      { resolveEffectiveAudience: async () => "admin" },
     );
     server = http.createServer(app);
     await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));

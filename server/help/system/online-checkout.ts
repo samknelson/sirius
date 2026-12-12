@@ -104,6 +104,7 @@ export const adminTestPaymentHelp: SystemHelpEntry = {
     "/admin-test-pay/%/%/%",
     "/admin-test-pay/receipt/%",
   ],
+  audiences: ["admin"],
   summary: "Admins can run a payment only through a gateway positively verified as test mode; successful tests post to the selected ledger.",
   details: `
     <h3>Purpose</h3>
@@ -131,6 +132,7 @@ export const adminTestPaymentHelp: SystemHelpEntry = {
 export const adminAssistedWorkerPaymentHelp: SystemHelpEntry = {
   id: "system:admin-assisted-worker-payment",
   paths: ["/workers/%/ledger/accounts", "/admin-pay/worker/%/%", "/admin-pay/receipt/%"],
+  audiences: ["admin"],
   summary: "Administrators can make payments on a worker's behalf using newly entered details; confirmed payments apply to the worker's ledger.",
   details: `
     <h3>Purpose</h3>

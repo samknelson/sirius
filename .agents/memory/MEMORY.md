@@ -193,3 +193,4 @@
 - [Permission-dependent public response caching](permission-dependent-public-response-caching.md) — viewer-specific enrichment needs private/no-store + Vary: Cookie and a viewer-scoped browser query key.
 - [Node BlockList IPv4 mapping](node-blocklist-ipv4-mapping.md) — an IPv6 `::ffff:0:0/96` block also rejects ordinary IPv4 addresses in Node; don't combine it with a public-IPv4 allow check.
 - [Extended memory index](extended-index.md) — additional durable topic pointers retained outside the first 200 entries.
+- [Contextual page help](contextual-page-help.md) — single-guide resolver (`wizardTier > patternScore > audienceTier`), strict audience precedence without cross-audience fallback, segment-bounded built-ins, same-dialog local supplements.

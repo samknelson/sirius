@@ -25,7 +25,7 @@ Open Enrollment help suites additionally cover their own surfaces.
 | F02 | Source complete | /workers/example/elections/current | bao-open-enrollment | /workers/example/benefits/current | Owned Open Enrollment launch action and prerequisites | Pass | B0 |
 | F03 | Source complete | /bao/dc/cases/example | disability-credit-staff, disability-credit-worker | /workers/example/sitespecific/bao/disability-credit | DC case pages, readiness, workflow and grant services | Pass | B0 |
 | F04 | Source complete | /bao/cases/example | bao-cases-appeals | /bao/dc/cases/example | Case pages, appeal outcomes and member-letter consumers | Pass | B0 |
-| F05 | Source complete | /cobra/cases/example/edit | bao-cobra-case-setup, bao-cobra-lifecycle | /workers/example/sitespecific/bao/cobra | COBRA case setup and lifecycle guidance | Pass | B0 |
+| F05 | Source complete | /cobra/cases/add | bao-cobra-case-setup, bao-cobra-lifecycle | /workers/example/sitespecific/bao/cobra | COBRA case setup and lifecycle guidance | Pass | B0 |
 | F06 | Source complete | /workers/example/sitespecific/bao/dp | domestic-partner-worker, domestic-partner-report | /bao/dp/workers | Worker DP page, report and billing consumers | Pass | B0 |
 | F07 | Source complete | /workers/example/sitespecific/bao/beneficiaries | bao-beneficiaries | /workers/example/relations | Beneficiary page, validation and worker-own write policy | Pass | B0 |
 | F10 | Source complete | /workers/example/ledger/sitespecific/bao/echp | event-center-hours-purchase | /workers/example/ledger/pay | ECHP quote and purchase handlers | Pass | B0 |

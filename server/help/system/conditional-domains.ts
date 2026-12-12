@@ -3,7 +3,7 @@ import type { SystemHelpEntry } from "./index";
 export const conditionalDomainHelp: SystemHelpEntry[] = [
   {
     id: "system:dispatch-jobs",
-    paths: ["/dispatch/jobs", "/dispatch/job/new", "/dispatch/job/%", "/dispatch/%", "/dispatch/job/%/edit", "/dispatch/job/%/dispatches/list", "/dispatch/job/%/dispatches/cbn", "/dispatch/job/%/eligible-workers/list", "/dispatch/job/%/eligible-workers/check", "/dispatch/job/%/foreperson", "/dispatch/job/%/employer_contacts", "/dispatch/job_groups", "/dispatch/job_group/new", "/dispatch/job_group/%"],
+    paths: ["/dispatch/jobs", "/dispatch/job/new", "/dispatch/job/%", "/dispatch/%", "/dispatch/job/%/edit", "/dispatch/job/%/dispatches/list", "/dispatch/job/%/dispatches/cbn", "/dispatch/job/%/eligible-workers/list", "/dispatch/job/%/eligible-workers/check", "/dispatch/job/%/foreperson", "/dispatch/job/%/employer_contacts", "/dispatch/job_groups", "/dispatch/job_group/new", "/dispatch/job_group/%", "/dispatch/job_group/%/edit", "/dispatch/job_group/%/logs"],
     summary: "Prepare dispatch job requirements and inspect eligible workers, keeping qualification checks separate from availability, offers, acceptance, and assignment.",
     details: `
       <h3>Purpose</h3><p>Maintain jobs and job groups and review dispatch and eligibility evidence.</p>
@@ -119,7 +119,7 @@ export const conditionalDomainHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:grievance-timeline-templates",
-    paths: ["/grievance-timeline-templates", "/grievance-timeline-template/%"],
+    paths: ["/grievance-timeline-templates", "/grievance-timeline-template/%", "/grievance-timeline-template/%/edit", "/grievance-timeline-template/%/items", "/grievance-timeline-template/%/logs"],
     summary: "Define reusable grievance timeline steps and status mappings, checking date rules before changes affect timelines for linked grievances.",
     details: `
       <h3>Purpose</h3><p>Maintain timeline templates and their items for grievance workflows.</p>

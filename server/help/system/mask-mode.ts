@@ -3,6 +3,7 @@ import type { SystemHelpEntry } from "./index";
 export const maskModeHelp: SystemHelpEntry = {
   id: "system:mask-mode",
   paths: ["/mask-mode"],
+  audiences: ["admin"],
   summary: "Mask Mode hides parts of structured personal fields on screen while you use the normal application; it does not protect underlying data.",
   details: `
     <h3>Purpose</h3>

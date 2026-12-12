@@ -3,11 +3,11 @@ import type { SystemHelpEntry } from "../../../../../server/help/system/index";
 export const baoStaleEmploymentHelp: SystemHelpEntry = {
   id: "system:bao-stale-employment-termination",
   paths: [
-    "/admin/plugin-configs/cron",
     "/cron-jobs/bao-stale-employment-termination/view",
     "/cron-jobs/bao-stale-employment-termination/run",
     "/cron-jobs/bao-stale-employment-termination/history",
   ],
+  audiences: ["admin"],
   summary: "BAO Stale Employment Termination records non-employed history after twelve full intervening work months without a newer employer report.",
   details: `
     <h3>Purpose</h3>

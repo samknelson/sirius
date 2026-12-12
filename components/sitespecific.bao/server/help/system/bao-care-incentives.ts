@@ -2,7 +2,9 @@ import type { SystemHelpEntry } from "../../../../../server/help/system";
 
 export const baoCareIncentivesHelp: SystemHelpEntry = {
   id: "system:bao-care-incentives",
-  paths: ["/wizards/%", "/ledger/accounts/%/participants"],
+  paths: ["/wizards/%", "/workers/bao-care-incentives"],
+  audiences: ["admin", "staff"],
+  wizardTypes: ["bao_care_incentives"],
   summary: "Import BAO primary-care eligibility appointments as worker ledger credits and internal notes, then review workers with remaining balances.",
   details: `
     <h3>Purpose</h3>

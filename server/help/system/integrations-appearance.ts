@@ -1,9 +1,10 @@
 import type { SystemHelpEntry } from "./index";
+import { editorFormattingDetails } from "./editor-formatting";
 
 export const integrationsAppearanceHelp: SystemHelpEntry[] = [
   {
     id: "system:incoming-web-services",
-    paths: ["/admin/ws", "/admin/ws/services", "/admin/ws/stats", "/admin/ws/clients", "/admin/ws/clients/%"],
+    paths: ["/admin/ws", "/admin/ws/services", "/admin/ws/stats", "/admin/ws/clients", "/admin/ws/clients/%", "/admin/ws/clients/%/logs", "/admin/ws/clients/%/test", "/admin/ws/clients/%/swagger", "/admin/ws/clients/%/ip-rules", "/admin/ws/clients/%/freeman-bearer-authorization", "/admin/ws/clients/%/credentials"],
     summary: "Review incoming web-service capabilities and client access, checking authorization and real request effects before testing an operation.",
     details: `
       <h3>Purpose</h3><p>Inspect services called by external clients and maintain the client settings, allowed access, and IP rules offered here.</p>
@@ -23,7 +24,7 @@ export const integrationsAppearanceHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:sftp-destinations",
-    paths: ["/config/sftp/clients", "/config/sftp/client/%"],
+    paths: ["/config/sftp/clients", "/config/sftp/client/%", "/config/sftp/client/%/connection", "/config/sftp/client/%/test", "/config/sftp/client/%/logs", "/config/sftp/client/%/edit"],
     summary: "Maintain SFTP destinations and inspect connection results carefully, because test-page uploads and remote operations are real network actions.",
     details: `
       <h3>Purpose</h3><p>Review SFTP client destinations, connection settings, logs, and supported test operations.</p>
@@ -34,7 +35,7 @@ export const integrationsAppearanceHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:business-calendars",
-    paths: ["/config/business-calendars", "/config/business-calendars/%"],
+    paths: ["/config/business-calendars", "/config/business-calendars/%", "/config/business-calendars/%/closed-days", "/config/business-calendars/%/vacations", "/config/business-calendars/%/open-days", "/config/business-calendars/%/test"],
     summary: "Maintain business-day rules and dated exceptions, using the calendar test to check the resulting date before relying on a deadline calculation.",
     details: `
       <h3>Purpose</h3><p>Configure business calendars used by workflows that count working days.</p>
@@ -53,17 +54,6 @@ export const integrationsAppearanceHelp: SystemHelpEntry[] = [
       <h3>How to use this page</h3><ol><li>Read the job's description, scope, and current settings.</li><li>Inspect History for an existing running or recent failed attempt.</li><li>Before the Run action, review its warning and inputs; a manual run is not a read-only test.</li><li>Inspect the saved run status, output, and errors after execution.</li></ol>
       <h3>Results and status meanings</h3><p>Enabled or due does not mean the job ran successfully. The site's time and the deployed environment's execution policy affect automatic work. Queued and running are not final results.</p>
       <h3>Limitations and common problems</h3><p>A polling error does not prove the server job stopped. Check retained history before another run. Success at the job level does not independently prove every external recipient or downstream consumer completed.</p>`,
-  },
-  {
-    id: "system:message-provider-configuration",
-    paths: ["/config/email", "/config/postal"],
-    summary: "Find where email and postal delivery connections are managed and maintain the postal return address before changing shared sending behavior.",
-    details: `
-      <h3>Purpose</h3><p>Email Settings and Postal Settings hold message defaults that apply to every delivery connection, and Postal Settings also holds the default return address. Delivery connections, credentials, operation assignments, and provider tests are managed in <strong>Webclient vendor connections</strong>. Separate help on these pages explains the letterhead, footer, and postal layout defaults.</p>
-      <h3>Before you start</h3><p>Administrator access is required. Keep credentials in approved secure settings, not help, letterheads, or template content.</p>
-      <h3>How to use this page</h3><ol><li>Select <strong>Webclient vendor connections</strong> to review or change a delivery connection.</li><li>On Postal Settings, review <strong>Default return address</strong>; it applies to the selected postal delivery connection.</li><li>Complete the required address fields and select <strong>Save return address</strong>.</li></ol>
-      <h3>Results and status meanings</h3><p><strong>Return address saved</strong> confirms the change. <strong>Unable to save return address</strong> means the save was refused or failed; read the message shown with it.</p>
-      <h3>Limitations and common problems</h3><p>If the return address cannot be loaded, an error message replaces the form and nothing can be saved here. A saved setting is not proof a message will reach every contact: offline recording, provider acceptance, delivery, and reading are different outcomes. Do not weaken consent or destination controls to bypass a failure.</p>`,
   },
   {
     id: "system:ledger-authorization-settings",
@@ -89,16 +79,19 @@ export const integrationsAppearanceHelp: SystemHelpEntry[] = [
   {
     id: "system:site-appearance",
     paths: ["/config/site", "/config/terminology"],
+    audiences: ["admin"],
     summary: "Maintain shared site presentation and terminology, checking selected menus and labels without assuming cosmetic changes alter access or business rules.",
     details: `
       <h3>Purpose</h3><p>Configure site presentation, naming, and the offered main-menu selection.</p>
       <h3>Before you start</h3><p>Administrator access is required. Terminology is deployment-specific; use names understood by your organization.</p>
       <h3>How to use this page</h3><ol><li>Review the current site settings and labels.</li><li>Check the intended menu and affected labels before saving.</li><li>Reload the relevant view to inspect presentation after a successful save.</li></ol>
-      <h3>Limitations and common problems</h3><p>Renaming a label does not change permissions, data ownership, or benefit policy. Menu items still depend on access and enabled components. Use dedicated provider defaults for delivered message branding.</p>`,
+      <h3>Limitations and common problems</h3><p>Renaming a label does not change permissions, data ownership, or benefit policy. Menu items still depend on access and enabled components. Use dedicated provider defaults for delivered message branding.</p>
+      ${editorFormattingDetails}`,
   },
   {
     id: "system:component-administration",
     paths: ["/config/components"],
+    audiences: ["admin"],
     summary: "Review component dependencies and availability before enabling or disabling features that can change routes, tabs, configuration, and database requirements.",
     details: `
       <h3>Purpose</h3><p>Control which optional application components are enabled.</p>
@@ -111,13 +104,15 @@ export const integrationsAppearanceHelp: SystemHelpEntry[] = [
   {
     id: "system:help-text-listing",
     paths: ["/config/helps"],
-    summary: "Review built-in and local page guidance, using path and content filters before changing organization-specific help.",
+    audiences: ["admin"],
+    summary: "Review built-in and local page help, preview which guide resolves for a path and audience, and maintain organization-specific procedures.",
     details: `
-      <h3>Purpose</h3><p>Review the help shown inline and in expanded Help dialogs throughout the application.</p>
-      <h3>Before you start</h3><p>Administrator access is required here. Help reads elsewhere require sign-in, but entries are matched by path, not by the reader's role; never put restricted procedures or credentials in help.</p>
-      <h3>How to use this page</h3><ol><li>Use <strong>Filter by path…</strong> and <strong>Filter by content (summary or details)…</strong> to find entries.</li><li>Review Paths, Summary, and Details.</li><li>Before adding or changing local help, check overlapping built-ins and use narrow real browser paths.</li><li>Visit a matching page and select <strong>more</strong> to inspect expanded guidance.</li></ol>
-      <h3>Results and status meanings</h3><p><strong>System</strong> and <strong>Built-in</strong> identify shipped product guidance that cannot be edited here. Local entries remain independently editable and appear alongside built-ins; they do not override them. Yes in Details means expanded content is available.</p>
-      <h3>Limitations and common problems</h3><p>The percent wildcard can match empty text and multiple path segments; it is not limited to one record ID. Check sibling tabs and unrelated paths. Summary is plain text and details are sanitized HTML, not Markdown. Deleting local help permanently removes that guidance; it does not delete a system entry. After a change, reload matching pages to avoid cached lookups.</p>`,
+      <h3>Purpose</h3><p>Manage local organization procedures and inspect which single page guide resolves for any concrete path, effective audience, and optional wizard type.</p>
+      <h3>Before you start</h3><p>Administrator access is required here. Each authenticated page displays at most one help banner and one Help dialog. Audience is derived from the effective user's verified access (admin, staff, employer, worker, or general), respecting masquerading. Never put secrets or restricted credentials in help.</p>
+      <h3>How to use this page</h3><ol><li>Use <strong>Resolution Preview</strong> to test a concrete path, audience, and optional wizard type without accessing real wizard records. Review the selected guide, competing matches, and selection reason.</li><li>Use <strong>Filter by path…</strong> and <strong>Filter by content (summary or details)…</strong> to search the listing below.</li><li>Before adding or editing local help, check whether a built-in guide already owns the page; compatible local entries appear as a labelled <strong>Organization Procedures</strong> section inside the same Help dialog rather than a second banner.</li></ol>
+      <h3>Results and status meanings</h3><p><strong>System</strong> and <strong>Built-in</strong> identify shipped product guidance that cannot be edited here. Local entries remain editable and use PostgreSQL <code>LIKE</code> pattern matching, where <code>%</code> can match across slashes. Built-in entries use segment-bounded matching by default.</p>
+      <h3>Limitations and common problems</h3><p>Listing filters only narrow the table; use Resolution Preview to see actual page matching. Summary is plain text and details are sanitized HTML, not Markdown. Deleting local help permanently removes that row without affecting built-in entries.</p>
+      ${editorFormattingDetails}`,
   },
   {
     id: "system:dashboard-plugin-configuration",

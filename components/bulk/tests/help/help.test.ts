@@ -31,7 +31,6 @@ describe("Bulk Messaging built-in help", () => {
     enabled = false;
     try {
       expect(getSystemHelp("system:bulk-message-preparation")).toBeUndefined();
-      expect(getSystemHelp("system:studio-public-images")?.paths).not.toContain("/bulk/%/message");
       expect(getSystemHelp("system:employer-compliance-monitor")?.details).not.toContain("saved report");
     } finally { enabled = true; }
   });

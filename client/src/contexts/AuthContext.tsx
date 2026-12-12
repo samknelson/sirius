@@ -76,6 +76,10 @@ export function useAuth() {
   return context;
 }
 
+export function useOptionalAuth() {
+  return useContext(AuthContext) ?? null;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [permissions, setPermissions] = useState<string[]>([]);
@@ -169,6 +173,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         menu ? { ...menu, items: [] } : menu,
       );
       await queryClient.invalidateQueries({ queryKey: ['/api/auth/user'] });
+      queryClient.removeQueries({ queryKey: ['/api/helps/lookup'] });
+      await queryClient.invalidateQueries({ queryKey: ['/api/helps'] });
       // Resolve the server-gated menu only after the auth query has picked up
       // the restored account.
       await queryClient.invalidateQueries({ queryKey: ['/api/menu'] });

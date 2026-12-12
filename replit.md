@@ -456,10 +456,17 @@ not require help updates or help-verification work in every task.
 Use [in-app-help-authoring](.agents/skills/in-app-help-authoring/SKILL.md)
 only when the user explicitly requests help-content work.
 
-The existing help framework remains enabled. Preserve existing help unless
-the user asks to change or remove it, including database-backed local guidance.
-This pause remains in effect until the owner explicitly re-enables automatic
-help authoring.
+The existing help framework remains enabled. Every authenticated page renders
+zero or one help banner and one Help dialog, resolved by authorized context,
+pattern specificity, and verified effective-user audience (`admin` → `staff` →
+`employer` → `worker` → `general`), with compatible local database procedures
+preserved intact under **Organization Procedures** in the same Help dialog.
+When the user explicitly requests help changes, load
+[in-app-help-authoring](.agents/skills/in-app-help-authoring/SKILL.md), inspect
+and update the existing page/audience/context owner first rather than adding a
+second banner, and verify single resolution via **Resolution Preview** on
+`/config/helps` or tests. This pause remains in effect until the owner
+explicitly re-enables automatic help authoring.
 
 ## All schema changes MUST ship with a migration
 

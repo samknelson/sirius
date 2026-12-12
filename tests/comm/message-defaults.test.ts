@@ -213,6 +213,6 @@ describe("site-wide message defaults", () => {
       }
     }
     expect(findSystemHelpsForPath("/workers/fixture/comm/send-email")
-      .find((entry) => entry.id === "system:compose-message-defaults")?.details).toContain("Email Footer");
+      .find((entry) => entry.id === "system:direct-communications")?.details).toContain("Email Footer");
   });
 });

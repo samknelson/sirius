@@ -4,6 +4,7 @@ export const baoBenefitsWorkflowHelp: SystemHelpEntry[] = [
   {
     id: "system:bao-enrollment-next",
     paths: ["/wizards/%"],
+    wizardTypes: ["open_enrollment_enrollment", "bao_cobra_enrollment"],
     summary: "BAO enrollment: check Open Enrollment's fixed date and COBRA's case coverage and covered people before selecting Next.",
     details: `
       <h3>Purpose</h3><p>This additional guidance applies to BAO Open Enrollment and COBRA Election, not to unrelated wizards.</p>
@@ -60,8 +61,9 @@ export const baoBenefitsWorkflowHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:bao-cobra-case-setup",
-    paths: ["/cobra/cases", "/cobra/cases/add", "/cobra/cases/%/edit"],
-    summary: "Find or prepare a COBRA case with the correct qualifying event and dates before changing continuation coverage records.",
+    paths: ["/cobra/cases/add"],
+    audiences: ["admin", "staff"],
+    summary: "Prepare a COBRA case with the correct qualifying event and dates before creating continuation coverage records.",
     details: `
       <h3>Purpose</h3><p>Use the staff case list and case form to locate or maintain continuation cases. The accompanying lifecycle help explains payment and status evidence.</p>
       <h3>Before you start</h3><p>BAO and staff case access are required; editing and administrative corrections have additional checks. Search for an existing active case before creating another for the same worker.</p>

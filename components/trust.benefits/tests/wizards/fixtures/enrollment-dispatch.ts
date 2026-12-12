@@ -41,7 +41,9 @@ import { storage } from "../../../../../server/storage";
 import { registerWizardDispatcherRoutes } from "../../../../../server/plugins/wizards/dispatcher";
 import { wizardPluginRegistry } from "../../../../../server/plugins/wizards/registry";
 import { CHILD_ENROLLMENT_RELATIONSHIPS, ADULT_ENROLLMENT_RELATIONSHIPS } from "@shared/utils/enrollment-dependent-age";
-import { findSystemHelpsForPath, systemHelpEntriesHook, type SystemHelpEntry } from "../../../../../server/help/system";
+import { getAllSystemHelps, systemHelpEntriesHook, type SystemHelpEntry } from "../../../../../server/help/system";
+import { resolvePageHelp } from "../../../../../server/help/resolver";
+import { extractWizardIdFromPath } from "../../../../../server/help/path-match";
 
 /** Shared test-only dispatcher, cookie-backed authentication, and ordinary storage doubles. */
 export function createEnrollmentDispatchFixture(
@@ -135,8 +137,18 @@ export function createEnrollmentDispatchFixture(
       const plugin = wizardPluginRegistry.get(row.type)!;
       res.json({ ...row, manifest: await wizardPluginRegistry.computeManifest(plugin, row) });
     });
-    app.get("/api/helps/lookup", requireAuth, (req, res) =>
-      res.json(findSystemHelpsForPath(String(req.query.path))));
+    app.get("/api/helps/lookup", requireAuth, (req, res) => {
+      const path = String(req.query.path);
+      const wizardId = extractWizardIdFromPath(path);
+      const row = wizardId ? state.rows.get(wizardId) : undefined;
+      const { resolved } = resolvePageHelp({
+        path,
+        audience: state.admin ? "admin" : "worker",
+        context: { wizardType: row?.type ?? null, wizardAccessDenied: Boolean(wizardId && !row) },
+        systemEntries: getAllSystemHelps() as any,
+      });
+      res.json(resolved);
+    });
     app.get("/api/auth/user", requireAuth, (_req, res) => res.json({
       user: { id: "fixture-staff", email: null, firstName: "Fixture", lastName: "User", isActive: true },
       permissions: state.admin ? ["staff", "admin"] : ["worker"],

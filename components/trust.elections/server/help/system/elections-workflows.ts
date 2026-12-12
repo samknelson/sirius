@@ -4,6 +4,7 @@ export const electionWorkflowHelp: SystemHelpEntry[] = [
   {
     id: "system:elections-current",
     paths: ["/workers/%/elections/current", "/workers/%/elections/list"],
+    audiences: ["admin", "staff"],
     summary: "Review the worker's current benefit election, selected benefits, dependents, and effective dates without confusing enrollment with recorded coverage.",
     details: `
       <h3>Purpose</h3><p>Review the election currently applicable to this worker.</p>
@@ -14,8 +15,21 @@ export const electionWorkflowHelp: SystemHelpEntry[] = [
       <h3>Limitations and common problems</h3><p>An election expresses selections; it does not establish eligibility, paid premiums, or coverage by itself. No current election may reflect dates or unfinished processing rather than a lost record.</p>`,
   },
   {
+    id: "system:elections-current-worker",
+    paths: ["/workers/%/elections/current", "/workers/%/elections/list"],
+    audiences: ["worker"],
+    summary: "Review your current benefit elections and dependents, or start an eligible guided enrollment when offered.",
+    details: `
+      <h3>Purpose</h3><p>View your recorded benefit elections and start an eligible guided enrollment (First-time Enrollment, Open Enrollment, or Life Event) when available.</p>
+      <h3>Before you start</h3><p>Wait for availability checks to finish before starting an enrollment. If you have an active COBRA case, use your COBRA tab instead. Manual election edits remain staff-only.</p>
+      <h3>How to use this page</h3><ol><li>Check your effective dates, selected benefits, and listed dependents.</li><li>If an enrollment action is offered, complete each step, upload any required supporting documents, and sign before posting.</li><li>Report any incorrect relationship or date to fund staff rather than submitting a second enrollment.</li></ol>
+      <!-- trust-benefits-guided-enrollment -->
+      <h3>Results and status meanings</h3><p>Posting submits your election choices; it does not by itself collect premiums or guarantee monthly coverage. Check your Benefits tab for recorded coverage.</p>`,
+  },
+  {
     id: "system:enrollment-review",
     paths: ["/trust/enrollment-queue", "/trust/election/%", "/trust/election/%/edit"],
+    audiences: ["admin", "staff"],
     summary: "Review enrollment work and election dates, distinguish drafts from posted elections, and check dependents before completing staff actions.",
     details: `
       <h3>Purpose</h3><p>Use the worker election list and enrollment queue to find and review enrollment work.</p>

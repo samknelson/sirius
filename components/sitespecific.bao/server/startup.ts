@@ -4,7 +4,7 @@ import "../shared/access-policies/worker/dp";
 import "../shared/access-policies/worker/dc";
 import { systemHelpEntriesHook } from "../../../server/help/system";
 import { baoCareIncentivesHelp } from "./help/system/bao-care-incentives";
-import { baoCobraHelp } from "./help/system/bao-cobra";
+import { baoCobraHelp, baoCobraWorkerHelp } from "./help/system/bao-cobra";
 import { baoConfigurationHelp } from "./help/system/bao-configuration";
 import { baoExemptionsHelp } from "./help/system/bao-exemptions";
 import { baoNotesHelp } from "./help/system/bao-notes";
@@ -79,7 +79,7 @@ export function register(): void {
     priority: 20, metadata: {},
     description: "Offer BAO built-in guidance while the component is enabled",
     alter: entries => withBaoEdiCoverageGuidance([
-      ...entries, baoCareIncentivesHelp, baoCobraHelp, ...baoConfigurationHelp,
+      ...entries, baoCareIncentivesHelp, baoCobraHelp, baoCobraWorkerHelp, ...baoConfigurationHelp,
       baoExemptionsHelp, baoNotesHelp, baoPaymentAllocationHelp, baoOpenEnrollmentHelp,
       baoOpenEnrollmentWindowsHelp, workerBenefitsSummaryHelp, ...baoBenefitsWorkflowHelp,
       ...baoReportHelp, baoEntityCasesHelp, baoMaskModeHelp,

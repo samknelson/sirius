@@ -59,9 +59,10 @@ describe("online payment help route boundaries", () => {
     expect(likePatternMatches("/pay/%", `/pay/receipt/${session}`)).toBe(true);
     // Regression: the tempting /pay/% pattern overlaps the real receipt route.
     expect(onlineCheckoutHelp.paths.some(pattern => likePatternMatches(pattern, `/pay/receipt/${session}`))).toBe(false);
+    // Segment-bounded patterns do not match nested paths after the receipt session ID.
     for (const path of [`/pay/receipt/${session}/nested`, `/pay/receipt/pay/${ea}`,
       `/pay/receipt/${session}/workers/fictional/ledger/pay`]) {
-      expect(matches(path)).toEqual([receipt]);
+      expect(matches(path)).toEqual([]);
     }
   });
 
@@ -81,15 +82,13 @@ describe("online payment help route boundaries", () => {
     expect(matches(path)).toEqual([]);
   });
 
-  it("explicitly records the existing cross-segment wildcard limitation, not a segment-only fiction", () => {
-    expect(matches("/workers/fictional/nested/ledger/pay")).toEqual([chooser]);
-    expect(matches("/workers/fictional/nested/ledger/payment-methods")).toEqual([methods]);
-    expect(matches(`/pay/${ea}/nested`)).toEqual([checkout]);
-    expect(matches(`/pay/receipt/${session}/nested`)).toEqual([receipt]);
-    // Even a nested receipt-shaped suffix cannot turn a real receipt into checkout.
-    // These malformed paths have no corresponding shipped browser route.
-    expect(matches(`/pay/${ea}/receipt/${session}`)).toEqual([checkout]);
-    expect(matches(`/pay/${ea}/`)).toEqual([checkout]);
+  it("enforces segment-bounded matching so nested malformed paths do not match", () => {
+    expect(matches("/workers/fictional/nested/ledger/pay")).toEqual([]);
+    expect(matches("/workers/fictional/nested/ledger/payment-methods")).toEqual([]);
+    expect(matches(`/pay/${ea}/nested`)).toEqual([]);
+    expect(matches(`/pay/receipt/${session}/nested`)).toEqual([]);
+    expect(matches(`/pay/${ea}/receipt/${session}`)).toEqual([]);
+    expect(matches(`/pay/${ea}/`)).toEqual([]);
   });
 });
 
@@ -154,7 +153,8 @@ describe("payment help through the existing help HTTP handlers", () => {
     registerHelpRoutes(app,
       (req, res, next) => req.headers["x-fixture-signed-in"] === "yes" ? next() : void res.status(401).end(),
       () => (_req, res) => { res.status(403).end(); },
-      { helps: helpStorage } as unknown as IStorage);
+      { helps: helpStorage } as unknown as IStorage,
+      { resolveEffectiveAudience: async () => "admin" });
     server = await new Promise<Server>(resolve => {
       const listening = app.listen(0, "127.0.0.1", () => resolve(listening));
     });
@@ -170,21 +170,23 @@ describe("payment help through the existing help HTTP handlers", () => {
       expect((await fetch(origin + path)).status).toBe(401);
     }
   });
-  it("lists the sanitized built-ins and preserves a matching local entry alongside them", async () => {
+  it("lists the sanitized built-ins and preserves a matching local entry as a same-dialog supplement", async () => {
     const listing = await read("/api/helps");
     expect(listing.status).toBe(200);
     const entries = await listing.json();
     expect(entries.filter((entry: { id: string }) => ids.has(entry.id))).toHaveLength(authored.length);
     expect(entries.find((entry: { id: string }) => entry.id === local.id)).toEqual({ ...local, source: "config" });
     const lookup = await read("/api/helps/lookup?path=" + encodeURIComponent("/workers/fictional/ledger/pay"));
-    expect((await lookup.json()).map((entry: { id: string }) => entry.id)).toEqual([local.id, chooser]);
+    const resolved = await lookup.json();
+    expect(resolved.guide.id).toBe(chooser);
+    expect(resolved.localSupplements.map((entry: { id: string }) => entry.id)).toEqual([local.id]);
     expect(JSON.stringify(local)).toBe(original);
   });
   it("looks up receipt help without checkout procedures through the actual route", async () => {
     const response = await read("/api/helps/lookup?path=" + encodeURIComponent(`/pay/receipt/${session}`));
     expect(response.status).toBe(200);
-    const entries = await response.json();
-    expect(entries.map((entry: { id: string }) => entry.id)).toEqual([receipt]);
-    expect(entries[0].details).not.toContain("Continue to secure confirmation");
+    const resolved = await response.json();
+    expect(resolved.guide.id).toBe(receipt);
+    expect(resolved.guide.details).not.toContain("Continue to secure confirmation");
   });
 });

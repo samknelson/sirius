@@ -2,7 +2,8 @@ import type { SystemHelpEntry } from "./index";
 
 export const denormStatusHelp: SystemHelpEntry = {
   id: "system:denorm-status",
-  paths: ["/admin/denorm", "/admin/denorm/%"],
+  paths: ["/admin/denorm"],
+  audiences: ["admin"],
   summary: "Each denorm plugin keeps a slice of data in sync. These numbers show how many records are up to date (OK), need recomputing (stale), or failed (error).",
   details: `
     <h2>What is denorm?</h2>
@@ -32,6 +33,7 @@ export const denormStatusHelp: SystemHelpEntry = {
 export const denormRelationshipsHelp: SystemHelpEntry = {
   id: "system:denorm-relationships",
   paths: ["/admin/denorm/relationships"],
+  audiences: ["admin"],
   summary: "See what each denorm plugin reads from and writes to. A sole-writer target belongs to one plugin; a shared target can have several cooperating writers.",
   details: `
     <h2>How to read Relationships</h2>

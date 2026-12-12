@@ -1,7 +1,7 @@
 import { alterHooks } from "../../../shared/alter";
 import { systemHelpEntriesHook } from "../../../server/help/system";
 import { benefitsWorkflowHelp, dependentAgeHelp, electionGuidedEnrollmentHelp } from "./help/system/benefits-workflows";
-import { trustBenefitColorOptionsHelp, trustBenefitColorSelectionHelp } from "./help/system/trust-benefit-colors";
+import { trustBenefitColorOptionsHelp } from "./help/system/trust-benefit-colors";
 import { benefitHostGuidance } from "./help/system/host-guidance";
 import { electionOnlyOneReportHelp } from "./help/system/election-only-one-report";
 import { benefitPolicyHelp } from "./help/system/benefit-policy-configuration";
@@ -31,12 +31,12 @@ export function registerBenefitHelp(): void {
   alterHooks.registerSync(systemHelpEntriesHook, {
     id: "trust-benefits.help", component: "trust.benefits", priority: 0, metadata: {},
     description: "Contribute benefit coverage, eligibility, enrollment and color guidance",
-    alter: entries => [...entries, ...benefitsWorkflowHelp, trustBenefitColorSelectionHelp, trustBenefitColorOptionsHelp, electionOnlyOneReportHelp],
+    alter: entries => [...entries, ...benefitsWorkflowHelp, trustBenefitColorOptionsHelp, electionOnlyOneReportHelp],
   });
   alterHooks.registerSync(systemHelpEntriesHook, {
     id: "trust-benefits.election-guidance", component: "trust.benefits", priority: 10, metadata: {},
     description: "Explain guided benefit enrollment only while its owner is available",
-    alter: entries => entries.map(entry => !["system:elections-current", "system:enrollment-review"].includes(entry.id) ? entry : ({
+    alter: entries => entries.map(entry => !["system:elections-current", "system:elections-current-worker", "system:enrollment-review"].includes(entry.id) ? entry : ({
       ...entry,
       details: entry.details
         ?.replace("<!-- trust-benefits-guided-enrollment -->", electionGuidedEnrollmentHelp)

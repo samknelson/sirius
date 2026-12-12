@@ -96,7 +96,7 @@ describe("BAO benefits guidance through the unchanged help handlers", () => {
       ["/reports/report_bao_dc_net_grants", "system:dc-net-grant-report"],
       ["/trust/provider/example/premium-files", "system:bao-premium-files"],
     ]) {
-      expect((await lookup(path)).some((item: any) => item.id === id)).toBe(true);
+      expect((await lookup(path)).guide?.id).toBe(id);
     }
     expect(listed).toContainEqual({ ...localHelp, source: "config" });
     expect(JSON.stringify(localHelp)).toBe(before);
@@ -105,8 +105,9 @@ describe("BAO benefits guidance through the unchanged help handlers", () => {
     expect(local.delete).not.toHaveBeenCalled();
   });
   it("preserves the worker-tab staff handoff and its separate exception-case action", async () => {
-    const matches = await lookup("/workers/example/sitespecific/bao/disability-credit");
-    const entry = matches.find((item: any) => item.id === "system:disability-credit-worker");
+    const resolved = await lookup("/workers/example/sitespecific/bao/disability-credit");
+    const entry = resolved.guide;
+    expect(entry.id).toBe("system:disability-credit-worker");
     for (const text of ["<strong>Start case</strong>", "new case's detail page opens for preparation",
       "separate action does not use", "Workers:"]) expect(entry.details).toContain(text);
   });
@@ -116,7 +117,7 @@ describe("BAO benefits guidance through the unchanged help handlers", () => {
     ["system:disability-credit-staff", ["/bao/dc", "/bao/dc/queue/extra", "/workers/example/benefits/current"]],
   ] as const)("does not offer %s on unrelated or near-miss pages", async (id, paths) => {
     for (const path of paths) {
-      expect((await lookup(path)).some((item: any) => item.id === id)).toBe(false);
+      expect((await lookup(path)).guide?.id).not.toBe(id);
     }
   });
   it("keeps fixed-date, pending-price, exemption-source and hours-purchase distinctions", () => {

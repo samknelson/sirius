@@ -10,6 +10,7 @@ export const benefitsWorkflowHelp: SystemHelpEntry[] = [
   {
     id: "system:enrollment-next",
     paths: ["/wizards/%"],
+    wizardTypes: ["benefit_election_enrollment", "life_event_enrollment"],
     summary: "Next saves the current election choices and supported edits before continuing; posting remains a separate final action.",
     details: `
       <h3>Purpose</h3><p>Use this guidance for enrollment wizards that offer <strong>Next</strong>. Next saves the current step's applicable choices or edits, then advances one step. It does not post an election.</p>

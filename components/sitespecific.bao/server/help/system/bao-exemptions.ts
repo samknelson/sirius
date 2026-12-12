@@ -2,7 +2,9 @@ import type { SystemHelpEntry } from "../../../../../server/help/system";
 
 export const baoExemptionsHelp: SystemHelpEntry = {
   id: "system:bao-exemptions-upload",
-  paths: ["/workers/bao-exemptions", "/wizards/bao-exemptions/%"],
+  paths: ["/workers/bao-exemptions", "/wizards/bao-exemptions/%", "/wizards/%"],
+  audiences: ["admin", "staff"],
+  wizardTypes: ["bao_exemptions"],
   summary: "Upload existing worker identifiers, review benefit-specific eligibility exemptions, and confirm the valid subset before applying grants.",
   details: `
     <h3>Purpose</h3>

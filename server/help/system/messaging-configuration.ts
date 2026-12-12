@@ -1,4 +1,7 @@
 import type { SystemHelpEntry } from "./index";
+import { composeMessageDefaultsDetails } from "./message-defaults";
+import { studioPublicImagesDetails } from "./studio-public-images";
+import { editorFormattingDetails } from "./editor-formatting";
 
 const contactRoots = ["/workers/%", "/users/%", "/employer-contacts/%"];
 
@@ -12,11 +15,14 @@ export const messagingConfigurationHelp: SystemHelpEntry[] = [
       <h3>Before you start</h3><p>You need access to the contact's send action and a configured delivery method. The channel needs a usable address or linked user. Consent, provider restrictions, and destination allowlists still apply.</p>
       <h3>How to use this page</h3><ol><li>Check whose contact record and destination you are using.</li><li>Complete the channel's required fields. Email needs a subject and body; SMS needs text; In-App requires its displayed message fields; postal needs valid mailing and letter settings.</li><li>Use the offered template or Studio tools and review the rendered content with this contact's records.</li><li>Before sending, check destination, content, links, and cost: sending or a real test can notify the contact and incur provider charges.</li><li>Inspect the resulting communication record rather than sending again because a browser request was slow.</li></ol>
       <h3>Results and status meanings</h3><p>Applying a template or previewing content does not send it. A recorded or accepted communication is not proof that a person received or read it; provider status may change later. Offline recording is not online delivery.</p>
-      <h3>Limitations and common problems</h3><p>Unresolved tokens, blank required fields, missing addresses, and refused postal layouts must be corrected before delivery. A saved contact address is not proof of consent. Worker Communications Compliance reports recorded communication evidence; it is not proof of consent or current delivery eligibility.</p>`,
+      <h3>Limitations and common problems</h3><p>Unresolved tokens, blank required fields, missing addresses, and refused postal layouts must be corrected before delivery. A saved contact address is not proof of consent. Worker Communications Compliance reports recorded communication evidence; it is not proof of consent or current delivery eligibility.</p>
+      ${composeMessageDefaultsDetails}
+      ${studioPublicImagesDetails}
+      ${editorFormattingDetails}`,
   },
   {
     id: "system:communication-history",
-    paths: [...contactRoots.map(root => `${root}/comm/history`), "/comm/%"],
+    paths: [...contactRoots.map(root => `${root}/comm/history`), "/comm/%", "/comm/%/edit"],
     summary: "Review saved communication content and delivery status, distinguishing a recorded message from confirmed provider delivery or a recipient reading it.",
     details: `
       <h3>Purpose</h3><p>Find prior communications for the contact and open a communication's details to investigate what was recorded. Calls and visits belong in worker Notes, not Communication History; Call Reasons is no longer an option list.</p>
@@ -34,7 +40,10 @@ export const messagingConfigurationHelp: SystemHelpEntry[] = [
       <h3>Before you start</h3><p>These routes require staff access. Preview records must also pass their own access checks. A template's medium and selected contexts determine where it is offered.</p>
       <h3>How to use this page</h3><ol><li>Choose the intended medium and applicable contexts.</li><li>Open Studio for one selected context and use its offered tokens.</li><li>Review available preview records and loading or missing-data messages; do not assume fictional fallback data represents a worker.</li><li>Inspect Design and Source where offered, then apply the content and save the template.</li></ol>
       <h3>Results and status meanings</h3><p>Preview and Apply do not send a message. Applying Studio content returns it to its host; the host still needs saving or sending. Tokens render against the sending workflow's records and may differ from a preview.</p>
-      <h3>Limitations and common problems</h3><p>Check medium-required fields and token context before reuse. Removing a template does not recall sent messages. Do not delete an uploaded image merely because it was removed from a draft: sent messages and copied HTML can still reference it. Existing defaults guidance explains delivery branding.</p>`,
+      <h3>Limitations and common problems</h3><p>Check medium-required fields and token context before reuse. Removing a template does not recall sent messages. Do not delete an uploaded image merely because it was removed from a draft: sent messages and copied HTML can still reference it.</p>
+      ${composeMessageDefaultsDetails}
+      ${studioPublicImagesDetails}
+      ${editorFormattingDetails}`,
   },
   {
     id: "system:plugin-configuration-list",
@@ -84,7 +93,7 @@ export const messagingConfigurationHelp: SystemHelpEntry[] = [
     paths: ["/admin/plugin-configs/cron"],
     summary: "Maintain scheduled plugin settings while keeping enabled configuration, environment scheduling policy, and actual successful runs separate.",
     details: `
-      <h3>Purpose</h3><p>Configure the supported scheduled work offered by this kind.</p>
+      <h3>Purpose</h3><p>Configure the supported scheduled work offered by this kind. Individual job details and run history (such as BAO Stale Employment Termination) live on each job's own Cron Jobs page.</p>
       <h3>Before you start</h3><p>Administrator access and the plugin's required component are needed. Automatic execution also depends on the real environment's scheduling policy.</p>
       <h3>How to use this page</h3><ol><li>Review the selected job's required configuration and existing entries.</li><li>Check its scope and schedule before saving or enabling.</li><li>Use Cron Jobs history to establish actual execution.</li></ol>
       <h3>Limitations and common problems</h3><p>Enabled does not mean running or completed. Manual run controls can write records or send messages; review their warning before using them. Do not add duplicate configurations to compensate for paused schedules.</p>`,
@@ -102,6 +111,7 @@ export const messagingConfigurationHelp: SystemHelpEntry[] = [
   {
     id: "system:benefit-policy-configuration",
     paths: ["/policies/%", "/policies/%/edit", "/config/policies", "/config/default-policy"],
+    audiences: ["admin"],
     summary: "Maintain policy records and the default policy, checking existing assignments before saving changes.",
     details: `
       <h3>Purpose</h3><p>Maintain policy records and the default policy used by the application.</p>

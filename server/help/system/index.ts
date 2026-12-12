@@ -1,23 +1,21 @@
 import type { Help } from "@shared/schema";
+import type { HelpAudience, HelpPathMatchMode } from "@shared/help";
 import { sanitizeHtml } from "@shared/utils/html";
-import { likePatternMatches } from "../path-match";
 import { alterHooks } from "@shared/alter";
+import { helpPatternMatches } from "../path-match";
 import { oneoffHelp } from "./oneoff";
-import { richEditorFormattingHelp } from "./editor-formatting";
 import { adminUserPermissionsHelp } from "./admin-user-permissions";
-import { emailMessageDefaultsHelp, postalMessageDefaultsHelp, composeMessageDefaultsHelp } from "./message-defaults";
+import { emailMessageDefaultsHelp, postalMessageDefaultsHelp } from "./message-defaults";
 import { workerCommsComplianceHelp } from "./worker-comms-compliance";
 import { workerPaymentChooserHelp, onlineCheckoutHelp, onlinePaymentReceiptHelp, adminTestPaymentHelp, adminAssistedWorkerPaymentHelp } from "./online-checkout";
 import { workerPaymentMethodsHelp } from "./worker-payment-methods";
 import { financeUploadHelp } from "./finance-uploads";
-import { uploadLimitsHelp } from "./upload-limits";
 import { messagingConfigurationHelp } from "./messaging-configuration";
 import { workerRecordHelp } from "./worker-records";
 import { organizationRecordHelp } from "./organization-records";
 import { conditionalDomainHelp } from "./conditional-domains";
 import { importsPensionReportsHelp } from "./imports-pension-reports";
 import { administrationHelp } from "./administration";
-import { studioPublicImagesHelp } from "./studio-public-images";
 import { integrationsAppearanceHelp } from "./integrations-appearance";
 import { additionalPluginKindHelp } from "./additional-plugin-kinds";
 import { reportTypeHelp } from "./report-types";
@@ -34,12 +32,37 @@ import { postalAddressLinesHelp } from "./postal-address-lines";
 export interface SystemHelpEntry {
   id: `system:${string}`;
   paths: string[];
+  /**
+   * Path matching mode for this built-in entry.
+   * - `"segment"`: `%` matches one non-empty path segment (`[^/]+`), never crossing `/`.
+   * - `"like"`: legacy SQL-LIKE `%` matching (`.*`, may cross `/`).
+   */
+  matchMode?: HelpPathMatchMode;
+  /**
+   * Verified effective-user audiences that may see this guide.
+   * Defaults to `["general"]` when omitted.
+   */
+  audiences?: HelpAudience[];
+  /**
+   * Restrict this guide to authorized wizards of the listed persisted wizard type(s).
+   */
+  wizardTypes?: string[];
+  /**
+   * Explicit fallback guide for authorized wizards whose type has no dedicated guide.
+   */
+  wizardFallback?: boolean;
   summary: string;
   details?: string | null;
 }
 
-/** Shape returned to clients: a Help row plus a source discriminator. */
-export type HelpWithSource = Help & { source: "system" | "config" };
+/** Shape returned to clients: a Help row plus source and resolution metadata. */
+export type HelpWithSource = Help & {
+  source: "system" | "config";
+  matchMode?: HelpPathMatchMode;
+  audiences?: HelpAudience[];
+  wizardTypes?: string[];
+  wizardFallback?: boolean;
+};
 
 export const systemHelpEntriesHook = alterHooks.declareSync<SystemHelpEntry[], Record<string, never>>({
   id: "system-help.entries",
@@ -49,7 +72,6 @@ export const systemHelpEntriesHook = alterHooks.declareSync<SystemHelpEntry[], R
 
 const entries: SystemHelpEntry[] = [
   postalAddressLinesHelp,
-  richEditorFormattingHelp,
   maskModeHelp,
   workerPaymentChooserHelp,
   onlineCheckoutHelp,
@@ -61,16 +83,13 @@ const entries: SystemHelpEntry[] = [
   adminUserPermissionsHelp,
   emailMessageDefaultsHelp,
   postalMessageDefaultsHelp,
-  composeMessageDefaultsHelp,
   ...financeUploadHelp,
-  uploadLimitsHelp,
   ...messagingConfigurationHelp,
   ...workerRecordHelp,
   ...organizationRecordHelp,
   ...conditionalDomainHelp,
   ...importsPensionReportsHelp,
   ...administrationHelp,
-  studioPublicImagesHelp,
   ...integrationsAppearanceHelp,
   ...additionalPluginKindHelp,
   ...reportTypeHelp,
@@ -98,12 +117,20 @@ function toHelp(entry: SystemHelpEntry): HelpWithSource {
     details,
     data: null,
     source: "system",
+    matchMode: entry.matchMode ?? "segment",
+    audiences: entry.audiences && entry.audiences.length > 0 ? [...entry.audiences] : ["general"],
+    ...(entry.wizardTypes && entry.wizardTypes.length > 0
+      ? { wizardTypes: [...entry.wizardTypes] }
+      : {}),
+    ...(entry.wizardFallback ? { wizardFallback: true } : {}),
   };
 }
 
 function getRegistry(): Map<string, HelpWithSource> {
   const registry = new Map<string, HelpWithSource>();
-  const contributedEntries = alterHooks.runSync(systemHelpEntriesHook, [...entries], {});
+  const contributedEntries = alterHooks.isClosed()
+    ? alterHooks.runSync(systemHelpEntriesHook, [...entries], {})
+    : [...entries];
   for (const entry of contributedEntries) {
     if (!entry.id.startsWith("system:")) {
       throw new Error(`System help entry id must start with "system:": ${entry.id}`);
@@ -130,6 +157,6 @@ export function getAllSystemHelps(): HelpWithSource[] {
 
 export function findSystemHelpsForPath(path: string): HelpWithSource[] {
   return getAllSystemHelps().filter((help) =>
-    help.paths.some((pattern) => likePatternMatches(pattern, path))
+    help.paths.some((pattern) => helpPatternMatches(pattern, path, help.matchMode ?? "segment"))
   );
 }

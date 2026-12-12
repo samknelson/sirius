@@ -23,7 +23,8 @@ const { read, localHelp } = createHelpRouteFixture();
 describe("S1 monitoring help ownership", () => {
   it.each(s1MigrationMonitoringHelp.paths)("offers summary and sanitized details at %s", async path => {
     const response = await read(`/api/helps/lookup?path=${encodeURIComponent(path)}`);
-    const entry = (await response.json()).find((item: any) => item.id === s1MigrationMonitoringHelp.id);
+    const entry = (await response.json()).guide;
+    expect(entry.id).toBe(s1MigrationMonitoringHelp.id);
     expect(entry.source).toBe("system");
     expect(entry.summary).toBeTruthy();
     expect(entry.details).toContain("<h3>Purpose</h3>");

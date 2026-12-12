@@ -29,7 +29,7 @@ export const workerRecordHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:worker-identity",
-    paths: ["/workers/%/name", "/workers/%/ids", "/workers/%/birth-date", "/workers/%/gender", "/workers/%/work-status", "/workers/%/member-status"],
+    paths: ["/workers/%/name", "/workers/%/birth-date", "/workers/%/gender", "/workers/%/work-status", "/workers/%/member-status"],
     summary: "Review and correct worker identity or dated status information, checking identifiers and history before saving changes used by other workflows.",
     details: `
       <h3>Purpose</h3><p>Maintain the worker's name, identifiers, birth date, gender, and available work or member status history.</p>
@@ -50,8 +50,8 @@ export const workerRecordHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:contact-information",
-    paths: ["/workers/%/email", "/workers/%/phone-numbers", "/workers/%/addresses", "/users/%/contact/email", "/users/%/contact/phone-numbers", "/users/%/contact/addresses", "/employer-contacts/%/email", "/employer-contacts/%/phone-numbers", "/employer-contacts/%/addresses", "/facility/%/email", "/facility/%/phone-numbers", "/facility/%/addresses"],
-    summary: "Maintain the displayed contact's email, phone numbers, or addresses while keeping contact accuracy separate from verification and communication consent.",
+    paths: ["/workers/%/email", "/workers/%/phone-numbers", "/users/%/contact/email", "/users/%/contact/phone-numbers", "/employer-contacts/%/email", "/employer-contacts/%/phone-numbers", "/trust-provider-contacts/%/email", "/trust-provider-contacts/%/phone-numbers", "/facility/%/email", "/facility/%/phone-numbers"],
+    summary: "Maintain the displayed contact's email or phone numbers while keeping contact accuracy separate from verification and communication consent.",
     details: `
       <h3>Purpose</h3><p>Review and update the contact information used by linked records and communication workflows.</p>
       <h3>Before you start</h3><p>Read and edit permissions vary by entity and field. Check whose contact is being edited: a contact may be shared through linked user or organization records.</p>
@@ -70,7 +70,7 @@ export const workerRecordHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:employment-hours",
-    paths: ["/workers/%/employment/current", "/workers/%/employment/history", "/workers/%/employment/monthly", "/workers/%/employment/daily", "/hours/%"],
+    paths: ["/workers/%/employment/current", "/workers/%/employment/history", "/workers/%/employment/monthly", "/workers/%/employment/daily", "/hours/%", "/hours/%/edit", "/hours/%/delete"],
     summary: "Review employer and period-specific work records, and check downstream coverage and ledger effects before correcting or deleting reported hours.",
     details: `
       <h3>Purpose</h3><p>Use Current and History for employment context and Monthly or Daily for reported hours. Open an hours entry to inspect its source fields.</p>
@@ -91,7 +91,7 @@ export const workerRecordHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:worker-skills-certifications",
-    paths: ["/workers/%/skills", "/workers/%/certifications", "/worker-certification/%"],
+    paths: ["/workers/%/skills", "/workers/%/certifications", "/worker-certification/%", "/worker-certification/%/edit"],
     summary: "Review worker skills and dated certifications, distinguishing a recorded qualification from current validity or eligibility for a particular assignment.",
     details: `
       <h3>Purpose</h3><p>Maintain offered skills and certification records and inspect individual certification details.</p>
@@ -123,7 +123,7 @@ export const workerRecordHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:union-records",
-    paths: ["/workers/%/union/bargaining-unit", "/workers/%/union/steward", "/bargaining-units", "/bargaining-units/%", "/stewards", "/config/bargaining-units", "/config/steward-settings", "/employers/%/union/stewards"],
+    paths: ["/workers/%/union/bargaining-unit", "/workers/%/union/steward", "/bargaining-units", "/bargaining-units/%", "/bargaining-units/%/delete", "/stewards", "/config/bargaining-units", "/config/steward-settings", "/employers/%/union/stewards"],
     summary: "Review bargaining-unit and steward assignments with their employer scope and dates before changing shared union records or settings.",
     details: `
       <h3>Purpose</h3><p>Maintain available bargaining-unit and steward records and inspect assignments from worker or employer tabs.</p>
@@ -144,7 +144,7 @@ export const workerRecordHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:worker-linked-user",
-    paths: ["/workers/%/user", "/employer-contacts/%/user", "/users/%"],
+    paths: ["/workers/%/user", "/employer-contacts/%/user", "/trust-provider-contacts/%/user", "/users/%", "/users/%/session_history"],
     summary: "Review the linked sign-in account and access settings before creating or changing a user associated with a worker or organization contact.",
     details: `
       <h3>Purpose</h3><p>Review the user account associated with the displayed person or contact.</p>

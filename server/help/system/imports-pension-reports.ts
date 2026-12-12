@@ -3,7 +3,7 @@ import type { SystemHelpEntry } from "./index";
 export const importsPensionReportsHelp: SystemHelpEntry[] = [
   {
     id: "system:btu-reference-maintenance",
-    paths: ["/sitespecific/btu/csgs", "/sitespecific/btu/csgs/new", "/sitespecific/btu/csg/%", "/sitespecific/btu/employer-map", "/sitespecific/btu/territories", "/sitespecific/btu/school-types", "/sitespecific/btu/regions"],
+    paths: ["/sitespecific/btu/csgs", "/sitespecific/btu/csgs/new", "/sitespecific/btu/csg/%", "/sitespecific/btu/csg/%/edit", "/sitespecific/btu/employer-map", "/sitespecific/btu/territories", "/sitespecific/btu/school-types", "/sitespecific/btu/regions"],
     summary: "Maintain BTU reference records and employer mappings, checking shared uses before changes affect organizing views, imports, or class-size grievance records.",
     details: `
       <h3>Purpose</h3><p>Review BTU CSG records, geographic lists, school types, and employer mappings.</p>

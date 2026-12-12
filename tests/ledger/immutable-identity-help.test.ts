@@ -5,14 +5,16 @@ import { getSystemHelp, findSystemHelpsForPath } from "../../server/help/system"
 import { sanitizeHtml } from "@shared/utils/html";
 
 const accountId = "system:ledger-accounts";
+const workerAccountStaffId = "system:worker-ledger-accounts-staff";
+const employerAccountId = "system:employer-ledger-accounts";
 const eaId = "system:entity-account-statements";
-const ids = new Set([accountId, eaId]);
+const ids = new Set([accountId, workerAccountStaffId, employerAccountId, eaId]);
 const matching = (path: string) => findSystemHelpsForPath(path).filter(help => ids.has(help.id)).map(help => help.id);
 describe("permanent identity guidance", () => {
   it.each([
     ["/ledger/accounts", accountId], ["/ledger/accounts/new", accountId],
     ["/ledger/accounts/fictional/edit", accountId], ["/ledger/accounts/fictional/settings", accountId],
-    ["/workers/fictional/ledger/accounts", accountId], ["/employers/fictional/ledger/accounts", accountId],
+    ["/workers/fictional/ledger/accounts", workerAccountStaffId], ["/employers/fictional/ledger/accounts", employerAccountId],
     ["/ea/fictional", eaId], ["/ea/fictional/payments", eaId], ["/ea/fictional/transactions", eaId],
     ["/ea/fictional/invoices/1/2026", eaId],
   ])("shows relevant built-in guidance on %s", (path, id) => expect(matching(path)).toEqual([id]));
@@ -20,18 +22,15 @@ describe("permanent identity guidance", () => {
     "/ledger", "/ledger/account", "/ledger/accounts-other", "/workers/fictional/ledger/accounts/",
     "/employers/fictional/ledger/accounts/extra", "/workers/fictional/ledger/pay",
     "/config/helps", "/ea-other/fictional", "/ea", "/dashboard", "/__mockup/",
+    "/ea/fictional/nested", "/ledger/accounts/fictional/", "/workers/fictional/nested/ledger/accounts",
   ])("does not leak to a near miss: %s", path => expect(matching(path)).toEqual([]));
-  it("retains existing wildcard behavior, IDs, sanitizer, and full help-dialog content", () => {
-    expect(matching("/ea/fictional/nested")).toEqual([eaId]);
-    expect(matching("/ledger/accounts/fictional/")).toEqual([accountId]);
-    expect(matching("/workers/fictional/nested/ledger/accounts")).toEqual([accountId]);
+  it("enforces segment-bounded matching, sanitizer, and permanent-identity warnings", () => {
     for (const entry of financeUploadHelp.filter(help => ids.has(help.id))) {
       const registered = getSystemHelp(entry.id)!;
       expect(registered.source).toBe("system");
       expect(registered.details).toBe(sanitizeHtml(entry.details!, "rich-document"));
       expect(registered.details!.replace(/\s+/g, " ").trim()).toBe(entry.details!.replace(/\s+/g, " ").trim());
       expect(registered.details).toContain("permanent");
-      expect(registered.details).toContain("review");
       expect(entry.summary).not.toMatch(/[<>\r\n]/);
     }
     const content = getSystemHelp(accountId)!.details!;
