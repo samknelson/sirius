@@ -19,6 +19,7 @@ import {
   ER_HOURLY_RATE_UUIDS,
   HWP_HOURLY_RATE_UUIDS,
   extractShopHourlyRatesForFamily,
+  parseRate,
 } from "../../scripts/s1-migration/lib/employer-rate-sync";
 import {
   HourlyImpactAggregator,
@@ -287,10 +288,9 @@ describe("per-account hourly config classification & rate isolation", () => {
   it("extracts ER and HWP employer rates strictly from their own UUID allow-lists without cross-account reuse", () => {
     const shopSettings = {
       [ER_UH_UUID]: { rates: { history: [{ date: "2025-01-01", rate: "6.50" }] } },
-      [HWP_EC_UUID]: { rates: { history: [{ date: "2025-01-01", rate: "0.75" }] } },
+      [HWP_EC_UUID]: { rates: { history: [{ date: "2025-01-01", rate: ".14" }] } },
     };
     const toYmd = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? s : null);
-    const parseRate = (v: unknown) => (/^\d+(\.\d+)?$/.test(String(v)) ? Number(v).toFixed(4) : null);
 
     const er = extractShopHourlyRatesForFamily({
       shopNid: 1001,
@@ -308,7 +308,7 @@ describe("per-account hourly config classification & rate isolation", () => {
     });
 
     expect(er.entries).toEqual([{ date: "2025-01-01", rate: "6.5000", uuid: ER_UH_UUID, ts: null }]);
-    expect(hwp.entries).toEqual([{ date: "2025-01-01", rate: "0.7500", uuid: HWP_EC_UUID, ts: null }]);
+    expect(hwp.entries).toEqual([{ date: "2025-01-01", rate: "0.1400", uuid: HWP_EC_UUID, ts: null }]);
   });
 });
 
