@@ -1,4 +1,7 @@
 import { alterHooks } from "@shared/alter";
+import "../shared/access-policies/worker/cobra";
+import "../shared/access-policies/worker/dp";
+import "../shared/access-policies/worker/dc";
 import { systemHelpEntriesHook } from "../../../server/help/system";
 import { baoCareIncentivesHelp } from "./help/system/bao-care-incentives";
 import { baoCobraHelp } from "./help/system/bao-cobra";
