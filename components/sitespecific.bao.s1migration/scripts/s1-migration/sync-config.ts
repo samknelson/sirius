@@ -298,7 +298,7 @@ export const FLEET: FleetStep[] = [
     id: "ledger",
     script: "load-ledger.ts",
     loader: "t18-ledger",
-    logicVersion: 8,
+    logicVersion: 9,
     supportsForceReconcile: true,
     supportsAllowFindings: true,
     supportsAllowRejects: true,

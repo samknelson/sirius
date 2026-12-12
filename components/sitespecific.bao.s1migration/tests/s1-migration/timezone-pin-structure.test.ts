@@ -38,6 +38,7 @@ const NO_S1_TIMESTAMPS = new Set([
   // Read-only DNS/session probes.
   "preflight-private-connectivity.ts",
   "preflight-write-fence.ts",
+  "report-hourly-status-impact.ts", // Read-only decision-impact report; writes no DB rows or S1 instants.
   "run-scheduled-daily.ts", // Delegates timestamp writes to the gated sync command.
   "seed-bao-production-baseline.ts",
   "seed-employment-statuses.ts",
