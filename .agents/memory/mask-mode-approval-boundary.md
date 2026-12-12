@@ -44,3 +44,16 @@ structured worker identity, not the case's unstructured content.
 **How to apply:** Classify the displayed identity by its person/entity type,
 not by whether the containing page is a case or ledger screen. Preserve
 organization names and identifier fallbacks.
+
+State sync is event-driven, never polled: checks run at start, on identity
+change (sign-in/out, masquerade), on cross-tab BroadcastChannel or server
+socket invalidation (component enable/disable), and when a long-hidden tab
+returns. A failed check keeps the last confirmed state and retries quietly.
+
+**Why:** 5-second polling with no retry turned every slow response, restart or
+laptop wake into a red "not confirmed" alarm, even on the sign-in page.
+
+**How to apply:** Never show content unmasked because a check failed (last
+confirmed ON stays ON; never-confirmed signed-in + component on = masked).
+Warn only when masking could be wrong on screen or a toggle went unconfirmed;
+never for signed-out visitors.

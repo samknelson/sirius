@@ -11,6 +11,7 @@ import { captureLoginDestination } from "@/lib/login-destination";
 import { TerminologyProvider } from "@/contexts/TerminologyContext";
 import { PageTitleProvider } from "@/contexts/PageTitleContext";
 import { WebSocketProvider } from "@/contexts/WebSocketContext";
+import { MaskModeAuthSync } from "@/privacy/MaskMode";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import AuthenticatedLayout from "@/components/layouts/AuthenticatedLayout";
 import { useEffect, useState, lazy, Suspense } from "react";
@@ -3138,6 +3139,7 @@ function App() {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <AuthProvider>
+          <MaskModeAuthSync />
           {componentBrowserContributions.flatMap(p => p.lifecycle ?? []).map((Observer, index) => <Observer key={index} />)}
           <TerminologyProvider>
             <PageTitleProvider>

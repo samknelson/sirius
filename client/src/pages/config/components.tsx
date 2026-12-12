@@ -14,6 +14,7 @@ import { Info, Database, AlertTriangle, Loader2, Archive, Trash2, Shield, Chevro
 import { apiRequest , getApiErrorMessage } from "@/lib/queryClient";
 import type { ComponentDefinition, ComponentConfig } from "@shared/components";
 import { usePageTitle } from "@/contexts/PageTitleContext";
+import { MASK_COMPONENT_ID, useMaskMode } from "@/privacy/MaskMode";
 
 interface EnvVarInfo {
   name: string;
@@ -54,6 +55,7 @@ export default function ComponentsConfigPage() {
   usePageTitle("Components");
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const { invalidate: invalidateMaskMode } = useMaskMode();
   
   const { data: componentConfigs = [], isLoading, isFetching, isError, refetch } = useQuery<ComponentConfig[]>({
     queryKey: ["/api/components/config"],
@@ -165,7 +167,9 @@ export default function ComponentsConfigPage() {
     onSuccess: async (data, variables) => {
       setLastError(null);
       queryClient.invalidateQueries({ queryKey: ["/api/components/presentation"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/mask-mode/state"] });
+      // Mask Mode keeps its own state (not the query cache): re-read it here
+      // and in this browser's other tabs; the server pushes to other browsers.
+      if (variables.componentId === MASK_COMPONENT_ID) void invalidateMaskMode();
       if (await refreshConfirmedState(variables.componentId, data.enabled)) toast({
         title: "Component Updated",
         description: `Component ${data.enabled ? "enabled" : "disabled"} successfully.`,

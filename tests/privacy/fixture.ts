@@ -52,7 +52,7 @@ export async function startPrivacyFixture() {
     },
     async permissions(req) {
       if (controls.failPermissions) throw new Error(CANARY);
-      return { canToggle: (req.user as any)?.dbUser?.id === "fixture-admin", canRead: true };
+      return { canToggle: (req.user as any)?.dbUser?.id === "fixture-admin" };
     },
   }));
   app.all("/api/domain", (_req, res) => { controls.effects++; res.json(RAW); });

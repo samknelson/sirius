@@ -5,7 +5,9 @@ export interface MaskModeDependencies {
   component(): Promise<{ enabled: boolean; epoch: string | null }>;
   read(sid: string): Promise<unknown>;
   transition(sid: string, expected: number, mode: "on" | "off"): Promise<MaskPolicy | null>;
-  permissions(req: Request, session: unknown): Promise<{ canToggle: boolean; canRead: boolean }>;
+  permissions(req: Request, session: unknown): Promise<{ canToggle: boolean }>;
+  /** Records why the state could not be answered; the response stays generic. */
+  reportFailure?(error: unknown, req: Request): void;
 }
 
 export const PRESENTATION_BOOTSTRAP = "/api/components/presentation";
@@ -26,6 +28,13 @@ export function createMaskModeMiddleware(deps: MaskModeDependencies): RequestHan
       if (!component.enabled && req.method === "GET") {
         return res.json({ version: 1, revision: 0, mode: "off", enabled: false, canToggle: false });
       }
+      // Signed-out visitors cannot have masking on: answer without session or
+      // permission reads (sign-in pages call this before any login exists).
+      if (req.method === "GET" && !req.user) {
+        return res.json({ version: 1, revision: 0, mode: "off", enabled: component.enabled,
+          canToggle: false, authenticated: false });
+      }
+      // The authoritative row read: its revision is what cross-tab CAS uses.
       const session = await deps.read(req.sessionID) as any;
       const authenticated = Boolean(req.user && session?.passport?.user);
       const state = readMaskState(session?.maskMode);
@@ -48,7 +57,8 @@ export function createMaskModeMiddleware(deps: MaskModeDependencies): RequestHan
       const after = await deps.transition(req.sessionID, body.revision, body.mode);
       if (!after) return error(409, "Mask Mode changed in another tab. Retry.");
       return res.json(after);
-    } catch {
+    } catch (cause) {
+      try { deps.reportFailure?.(cause, req); } catch { /* never mask the 503 */ }
       return error(503, "Mask Mode state could not be checked. Screen masking is not confirmed; retry before recording.");
     }
   };

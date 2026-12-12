@@ -44,7 +44,12 @@ interface BadgeGrantMessage {
   payload: { badgeName: string };
 }
 
-type WebSocketMessage = AlertUpdateMessage | NotificationSummaryMessage | BadgeGrantMessage;
+/** Invalidation only: each tab re-reads its own cookie-bound preference. */
+interface MaskModeChangedMessage {
+  type: "mask_mode_changed";
+}
+
+type WebSocketMessage = AlertUpdateMessage | NotificationSummaryMessage | BadgeGrantMessage | MaskModeChangedMessage;
 
 const connections: Map<string, Set<UserConnection>> = new Map();
 let wss: WebSocketServer | null = null;
@@ -492,6 +497,14 @@ export function broadcastNotificationSummary(
     id,
     payload: { counts },
   });
+}
+
+/** Tell every connected tab to re-read Mask Mode state once. No data is sent. */
+export async function broadcastMaskModeChanged(): Promise<number> {
+  const users = [...connections.keys()];
+  const results = await Promise.all(users.map(userId =>
+    broadcastToUser(userId, { type: "mask_mode_changed" }).catch(() => false)));
+  return results.filter(Boolean).length;
 }
 
 export function getConnectionCount(): number {

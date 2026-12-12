@@ -7,9 +7,6 @@
 - [Build tool peer resolution](build-tool-peer-resolution.md) — coordinated peer upgrades, stale lockfile conflicts, and clean-install verification during package security-block recovery.
 - [Environment configuration](environment-configuration-index.md) — override precedence, PUBLIC_URL, registry, shared UI and reload rules; owner requires ALL registered variables remain overridable.
 - [Entity metadata eligibility](entity-metadata-eligibility.md) — record history is for directly maintained records; central policy rejects process families at writes, reads, registry, and cleanup.
-- [Employer compliance gating](employer-compliance-gating.md) — /employers/compliance is staff+ledger gated, never bulk.edit (bulk.edit is unsatisfiable: no staff.bulk perm, bulk component often off).
-- [Employer route registration order](employer-route-registration-order.md) — new literal /api/employers/<word> routes must live in routes.ts before its /:id, else captured as :id → 404.
-- [Wizard framework](wizard-framework.md) — integration lessons cover registration, read-only flags, launch/run sequencing and navigation.
 - [Financial contact identity](financial-contact-worker-authority.md) — S1 contact NIDs represent workers financially; exact source-worker mapping proves identity.
 - [Employer upload rejects](employer-upload-reject-policy.md) — operator superseded the fixed-ID cohort with reason-based missing-parent/employer allowances for ad hoc and fleet runs.
 - [Relationship date authority](relationship-date-authority.md) — missing start permits only a start fallback; active source-open relationships stay open; eligibility plugins own entitlement.
@@ -187,7 +184,6 @@
 - [Permanent test cost](permanent-test-cost.md) — propose tests only when regression value clearly justifies maintaining and running them on every build; do not default to UI tests.
 - [Test cost measurement](test-cost-measurement.md) — separate elapsed, collection, case and fixture cost; parent hook-event intervals can measure IPC batching rather than execution.
 - [Source audit budgets](source-audit-resolution-budget.md) — static resolution can retain unrelated AST graphs; measure memory and preserve explicit unresolved/excluded evidence when bounding it.
-- [Comm vendor cutovers](comm-vendor-cutovers.md) — local plugins omit delivery operations; legacy migrations preserve effective env/override selections without copying credential values.
 - [Vendor cache cutovers](vendor-cache-cutovers.md) — keep legacy namespaces, but never reuse unscoped cache hashes when the originating config cannot be proven.
 - [Comm vendor cutovers](comm-vendor-cutovers.md) — local plugins omit delivery ops; preserve env selections, never copy credentials. See also [cache cutovers](vendor-cache-cutovers.md).
 - [Nullable usage attribution deletion](nullable-usage-attribution-deletion.md) — NULLS-NOT-DISTINCT counters need merge-before-delete and count-time locking or configuration deletion loses or blocks counts.

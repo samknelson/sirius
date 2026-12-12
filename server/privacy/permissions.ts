@@ -5,7 +5,11 @@ interface PermissionStore {
   userHasPermission(id: string, permission: string): Promise<boolean>;
 }
 
-/** Admin-only alternative approved by the presenter; no role grants or cache. */
+/**
+ * Admin-only alternative approved by the presenter; no role grants or cache.
+ * Only the original (non-masqueraded) active administrator may toggle, so the
+ * effective actor is never consulted here.
+ */
 export function maskModePermissions(users: PermissionStore) {
   return async (_req: Request, authoritativeSession: unknown) => {
     const session = authoritativeSession as any;
@@ -13,11 +17,6 @@ export function maskModePermissions(users: PermissionStore) {
     const presenter = id ? await users.getUser(id) : undefined;
     const canToggle = Boolean(presenter?.isActive &&
       await users.userHasPermission(presenter.id, "admin"));
-    const effectiveId = session?.masqueradeUserId ?? id;
-    // A missing target is a refusal, not a fallback to a privileged presenter.
-    const effective = effectiveId ? await users.getUser(effectiveId) : undefined;
-    const canRead = Boolean(presenter?.isActive && effective?.isActive &&
-      await users.userHasPermission(effective.id, "staff"));
-    return { canToggle, canRead };
+    return { canToggle };
   };
 }

@@ -221,7 +221,8 @@ try {
   fixture.controls.enabled = false;
   // Real lifecycle resets mode to OFF. Simulate the same transaction result here.
   fixture.rows.get("presenter").maskMode = { version: 1, mode: "off", revision: 99 };
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  // Event-driven sync: another tab's invalidation (no polling, no focus refresh).
+  await page.evaluate(() => { const c = new BroadcastChannel("sirius-screen-mask"); c.postMessage("changed"); c.close(); });
   await until(page, '[data-testid="worker-name"]', "Morgan Lancaster");
   assert.equal(await page.$('[data-testid="mask-mode-on-indicator"]'), null);
   assert.equal(await page.$('[data-testid="button-mask-mode"]'), null, "OFF control is hidden when the component is unavailable");
@@ -230,8 +231,9 @@ try {
   await until(page, '[data-testid="worker-name"]', "Morgan Lancaster");
   fixture.controls.failComponent = true;
   await page.bringToFront();
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await page.waitForFunction(() => document.body.innerText.includes("Mask Mode state unavailable"));
+  // Event-driven sync: another tab's invalidation (no polling, no focus refresh).
+  await page.evaluate(() => { const c = new BroadcastChannel("sirius-screen-mask"); c.postMessage("changed"); c.close(); });
+  await page.waitForFunction(() => document.body.innerText.includes("Mask Mode state could not be confirmed"));
   assert.ok(page.url().endsWith("/config/components/near-miss"));
   assert.deepEqual(errors, []);
   console.log("PASS screen masking, raw HTTP/WebSocket/downloads, actual name edit integrity, exclusions, header icon/tooltip/accessibility states, ON/OFF, reload/tab sync, component transitions, error recovery, built-in/local help listing and dialog.");

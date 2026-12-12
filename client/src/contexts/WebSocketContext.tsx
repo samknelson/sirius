@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
+import { useMaskMode } from "@/privacy/MaskMode";
 
 interface AlertUpdatePayload {
   unreadCount: number;
@@ -24,7 +25,7 @@ interface BadgeGrantPayload {
 }
 
 interface WebSocketMessage {
-  type: "connected" | "ping" | "alert_update" | "notification_summary" | "badge_granted";
+  type: "connected" | "ping" | "alert_update" | "notification_summary" | "badge_granted" | "mask_mode_changed";
   id?: string;
   payload?: AlertUpdatePayload | NotificationSummaryPayload | BadgeGrantPayload;
 }
@@ -113,6 +114,10 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
   // socket the browser had already abandoned), so we de-dupe here to guarantee
   // exactly one toast per action even if an ack was lost after the toast showed.
   const seenSummaryIdsRef = useRef<Set<string>>(new Set());
+  // Read through a ref so a new callback identity never reconnects the socket.
+  const { refresh: refreshMaskMode } = useMaskMode();
+  const refreshMaskModeRef = useRef(refreshMaskMode);
+  refreshMaskModeRef.current = refreshMaskMode;
 
   const connect = useCallback(() => {
     if (!user || wsRef.current?.readyState === WebSocket.OPEN) {
@@ -153,6 +158,10 @@ export function WebSocketProvider({ children }: { children: React.ReactNode }) {
                 previousAlertCountRef.current = newCount;
                 setAlertCount(newCount);
               }
+              break;
+            case "mask_mode_changed":
+              // Invalidation only (component enabled/disabled): re-read once.
+              void refreshMaskModeRef.current();
               break;
             case "badge_granted": {
               const badgeName = (message.payload as BadgeGrantPayload | undefined)?.badgeName;

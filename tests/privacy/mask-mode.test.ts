@@ -73,4 +73,12 @@ describe("preference-only controls", () => {
     expect((await fixture.request("/api/mask-mode/state")).status).toBe(503);
     expect((await fixture.request("/api/domain")).status).toBe(200);
   });
+  it("answers signed-out visitors OFF without session or permission reads", async () => {
+    fixture = await startPrivacyFixture();
+    fixture.controls.failRead = true;
+    fixture.controls.failPermissions = true;
+    const response = await fixture.request("/api/mask-mode/state", {}, "anonymous");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ mode: "off", canToggle: false, authenticated: false });
+  });
 });

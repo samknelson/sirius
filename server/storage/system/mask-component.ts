@@ -1,10 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { getClient, runInTransaction } from "../transaction-context";
+import { getClient, onAfterCommit, runInTransaction } from "../transaction-context";
 
 const COMPONENT = "system.mask_mode";
 const EPOCH = "mask_mode_component_epoch";
 const LOCK = "mask-mode-component-lifecycle";
+
+type ComponentChangeListener = (enabled: boolean) => void;
+const changeListeners = new Set<ComponentChangeListener>();
+
+/**
+ * Notified once after a committed enable/disable so open browser tabs can
+ * re-read their preference instead of polling. Carries no session data.
+ */
+export function onMaskComponentChanged(listener: ComponentChangeListener): () => void {
+  changeListeners.add(listener);
+  return () => { changeListeners.delete(listener); };
+}
 
 /** Database authority, not a process-local component cache. No private values. */
 export async function readMaskComponent(): Promise<{ enabled: boolean; epoch: string | null }> {
@@ -48,6 +60,10 @@ export async function withMaskComponentChange<T>(write: () => Promise<T>): Promi
             THEN (sess::jsonb -> 'maskMode' ->> 'revision')::bigint + 1 ELSE 1 END))
         WHERE sess::jsonb -> 'maskMode' ->> 'mode' = 'on'
       `);
+      const enabled = after.enabled;
+      onAfterCommit(() => changeListeners.forEach(listener => {
+        try { listener(enabled); } catch { /* a notifier never undoes the commit */ }
+      }));
     }
     return result;
   });

@@ -29,11 +29,11 @@ export async function verifyMaskScenarios({ page, fixture, scenarios }) {
     fixture.controls.enabled = false;
     const prior = fixture.rows.get("presenter").maskMode;
     fixture.rows.get("presenter").maskMode = { version: 1, mode: "off", revision: prior.revision + 1 };
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.evaluate(() => { const c = new BroadcastChannel("sirius-screen-mask"); c.postMessage("changed"); c.close(); });
     await page.waitForSelector('[data-testid="button-mask-mode"]', { hidden: true });
     await verify(false);
     fixture.controls.enabled = true;
-    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.evaluate(() => { const c = new BroadcastChannel("sirius-screen-mask"); c.postMessage("changed"); c.close(); });
     await page.waitForSelector('[data-testid="button-mask-mode"]');
     await toggle(page);
     await verify(true);
