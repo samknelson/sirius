@@ -52,7 +52,7 @@ as build arguments. The build needs no database.
 
 `docker/Dockerfile.universal` is the authoritative production recipe. Freeman,
 BAO, T631 and GBHET Legal are **byte-identical ordinary-file copies**.
-They preserve the Node/npm pins, two-stage compilation, production dependency
+They preserve the Node 24.24.0/npm 11.21.3 pins, two-stage compilation, production dependency
 pruning, non-root runtime user and role-aware health check.
 
 Docker selects the adjacent `<Dockerfile name>.dockerignore` when `-f` selects

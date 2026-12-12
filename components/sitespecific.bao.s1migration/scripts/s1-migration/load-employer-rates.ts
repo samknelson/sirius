@@ -77,9 +77,11 @@
  *   bad_json             — field_sirius_json present but unparseable (whole shop)
  *   shop_unmapped        — no (non-stub) employer id_map row (whole shop)
  *   bad_date             — entry date not a valid YYYY-MM-DD (entry skipped)
- *   bad_rate             — entry rate not a plain decimal (entry skipped; prod
- *                          has known colon typos "6:00"/"6:75", both cleanly
- *                          re-entered under another uuid — verified vs report)
+ *   bad_rate             — entry rate not a valid decimal (entry skipped;
+ *                          leading-dot decimals like ".14" are valid; confirmed
+ *                          S1 typos must be explicitly listed by (shopNid, uuid,
+ *                          date) in ALLOWED_BAD_RATE_ENTRIES rather than
+ *                          blanket-allowing bad_rate)
  *   rate_conflict        — same uuid, same date, different rates (whole shop;
  *                          known: 1 prod shop — fix in S1 or allow explicitly)
  *   rate_exists_foreign  — a non-migration row occupies (employer, account,
@@ -112,11 +114,14 @@ import {
   sweepDeletions,
 } from "./lib/sync";
 import {
+  ALLOWED_BAD_RATE_ENTRIES,
   ER_HOURLY_RATE_UUIDS,
   HWP_HOURLY_RATE_UUIDS,
   buildEmployerRateSnapshot,
+  checkFamilyZeroLoadedGuard,
   employerRatesMatchDesired,
   extractShopHourlyRatesForFamily,
+  parseRate,
 } from "./lib/employer-rate-sync";
 import { resolveEnabledHourlyConfigs } from "./lib/category-accounts";
 import {
@@ -130,7 +135,7 @@ const LOADER = "t-employer-rates";
 const ID_MAP_ENTITY_ER = "employer-rate";
 const ID_MAP_ENTITY_HWP = "employer-rate-hwp";
 /** BUMP whenever transform logic changes so unchanged S1 rows reprocess. */
-const LOGIC_VERSION = 2;
+const LOGIC_VERSION = 3;
 const ALLOWED_REJECTS: string[] = (() => {
   const i = process.argv.indexOf("--allow-rejects");
   return i >= 0 && process.argv[i + 1] ? process.argv[i + 1].split(",").map((s) => s.trim()).filter(Boolean) : [];
@@ -232,16 +237,6 @@ function parseShopJson(fields: Record<string, unknown>): { json: unknown; presen
   return { json: v, present: true, parseError: false };
 }
 
-/** Strict decimal parse — rejects the known S1 colon typos ("6:75") rather
- * than guessing; those rows were re-entered cleanly under another uuid. */
-function parseRate(v: unknown): string | null {
-  const s = String(v ?? "").trim();
-  if (!/^\d+(\.\d+)?$/.test(s)) return null;
-  const n = Number(s);
-  if (!Number.isFinite(n)) return null;
-  return n.toFixed(4);
-}
-
 interface FamilyRunResult {
   report: Record<string, unknown>;
   verifyFailures: number;
@@ -279,6 +274,8 @@ async function runFamilyLoad(
   let entriesOtherUuid = 0;
   let entriesDeduped = 0;
   let tiesResolvedByPrecedence = 0;
+  let badRates = 0;
+  let badRatesAllowListed = 0;
 
   for (const s of shops) {
     const { json, present, parseError } = parseShopJson(s.fields);
@@ -301,11 +298,14 @@ async function runFamilyLoad(
       allowedUuids,
       toYmd,
       parseRate,
+      allowedBadRates: ALLOWED_BAD_RATE_ENTRIES,
     });
     entriesSeen += extracted.entriesSeen;
     entriesOtherUuid += extracted.entriesOtherUuid;
     entriesDeduped += extracted.entriesDeduped;
     tiesResolvedByPrecedence += extracted.tiesResolvedByPrecedence;
+    badRates += extracted.badRates;
+    badRatesAllowListed += extracted.badRatesAllowListed;
     for (const rj of extracted.rejects) {
       rejects.add(rj.reason, { ...rj.detail, family }, s.nid);
     }
@@ -326,6 +326,8 @@ async function runFamilyLoad(
   familyReport.entriesNonHourlySkipped = entriesOtherUuid;
   familyReport.entriesDeduped = entriesDeduped;
   familyReport.tiesResolvedByPrecedence = tiesResolvedByPrecedence;
+  familyReport.badRates = badRates;
+  familyReport.badRatesAllowListed = badRatesAllowListed;
 
   // ── Batched employer + anchor resolution ─────────────────────────────────
   const employerMap = await getMappings("employer", withRates.map((s) => s.nid));
@@ -488,6 +490,17 @@ async function runFamilyLoad(
 
   // ── Verify ───────────────────────────────────────────────────────────────
   let verifyFailures = 0;
+  const zeroLoadedGuard = checkFamilyZeroLoadedGuard({
+    family,
+    entriesSeen,
+    employersLoaded: okShops.length,
+    fastPathSkips,
+  });
+  familyReport.zeroLoadedGuardFailed = !zeroLoadedGuard.ok;
+  if (!zeroLoadedGuard.ok) {
+    console.error(zeroLoadedGuard.message);
+    verifyFailures++;
+  }
   if (!DRY_RUN) {
     progress.phase(`${family}:verify`, okShops.length);
     for (const ok of okShops) {

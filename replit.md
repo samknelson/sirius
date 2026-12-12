@@ -4,7 +4,7 @@ Sirius is a full-stack web application designed for comprehensive worker managem
 
 ## Run & Operate
 
--   **Runtime:** Node **24.22.3** (LTS), npm **11.19.1** (bundled).
+-   **Runtime:** Node **24.24.0** (LTS), npm **11.21.3** (bundled).
     `.node-version` and `package.json` record the exact supported versions.
     Use Replit's standard Node 24 module. The owner selected its supplied
     patch rather than custom runtime provisioning.

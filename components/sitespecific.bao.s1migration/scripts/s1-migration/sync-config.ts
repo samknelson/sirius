@@ -224,7 +224,7 @@ export const FLEET: FleetStep[] = [
     id: "employer-rates",
     script: "load-employer-rates.ts",
     loader: "t-employer-rates",
-    logicVersion: 2,
+    logicVersion: 3,
     supportsForceReconcile: true,
     supportsAllowFindings: true,
     supportsAllowRejects: true,
@@ -522,7 +522,7 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
       "employer-wizards": { allowRejects: ["missing_upload_parent", "missing_employer_node"] },
       policies: { allowRejects: ["policy_unmatched_unreferenced"] }, // synthetic workers_v1 node
       "employer-policies": {},
-      "employer-rates": { allowRejects: ["bad_rate"] }, // §4 row 5c
+      "employer-rates": {},
       relationships: {},
       "employee-ids": { allowRejects: ["duplicate_code"] }, // 2 synthetic
       elections: { allowRejects: ["relation_unmapped"] }, // synthetic dangling relation refs
@@ -641,10 +641,11 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
       "employer-wizards": { allowRejects: ["missing_upload_parent", "missing_employer_node"] },
       policies: { allowRejects: ["policy_unmatched_unreferenced"] },
       "employer-policies": {},
-      // §4 row 5c: bad_rate=2 known colon typos (`6:00`/`6:75`), cleanly
-      // re-entered under another uuid — ruled allow. rate_conflict is NEVER
+      // §4 row 5c: no blanket bad_rate allowance (masked leading-dot HWP rates).
+      // Confirmed unparseable S1 entries must be allow-listed explicitly by
+      // (shopNid, uuid, date) in ALLOWED_BAD_RATE_ENTRIES. rate_conflict is NEVER
       // allowed (dropping it loses the whole shop's rate history).
-      "employer-rates": { allowRejects: ["bad_rate"] },
+      "employer-rates": {},
       // Fund ruling 2026-08-26 (mmcdermott4): future-dated relationship
       // starts are valid source data and may load; keep the reject visible in
       // the report while allowing the fleet to complete.

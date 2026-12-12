@@ -16,6 +16,35 @@ export const HWP_HOURLY_RATE_UUIDS: readonly string[] = [
   "d1a35aeb-027a-4678-838b-b012538af557", // RESTAURANT + Kaiser Appeal HWP
 ];
 
+/**
+ * Strict decimal parse — accepts integers ("6"), standard decimals ("6.50"),
+ * and leading-dot decimals (".14", used by S1 HWP rates), normalizing valid
+ * numbers to four decimal places. Rejects colon typos ("6:75"), empty strings,
+ * bare ".", trailing dots ("6."), negatives, and non-numeric inputs.
+ */
+export function parseRate(v: unknown): string | null {
+  const s = String(v ?? "").trim();
+  if (!/^(?:\d+(?:\.\d+)?|\.\d+)$/.test(s)) return null;
+  const n = Number(s);
+  if (!Number.isFinite(n)) return null;
+  return n.toFixed(4);
+}
+
+export interface AllowedBadRateEntry {
+  shopNid: number;
+  uuid: string;
+  date: string;
+  reason?: string;
+}
+
+/**
+ * Explicit `(shopNid, uuid, date)` allow-list for confirmed unparseable S1
+ * rate entries (for example, typos cleanly re-entered under another UUID).
+ * Shipped empty so any unparseable rate fails the reject gate unless
+ * explicitly verified and listed here.
+ */
+export const ALLOWED_BAD_RATE_ENTRIES: readonly AllowedBadRateEntry[] = [];
+
 export interface ExtractedRateEntry {
   date: string;
   rate: string;
@@ -36,7 +65,13 @@ export interface ShopRateExtractionResult {
   entriesOtherUuid: number;
   entriesDeduped: number;
   tiesResolvedByPrecedence: number;
+  badRates: number;
+  badRatesAllowListed: number;
   rejects: ShopRateExtractionReject[];
+}
+
+function badRateKey(shopNid: number, uuid: string, date: string): string {
+  return `${shopNid}|${uuid}|${date}`;
 }
 
 /**
@@ -50,8 +85,14 @@ export function extractShopHourlyRatesForFamily(params: {
   allowedUuids: readonly string[];
   toYmd: (raw: string) => string | null;
   parseRate: (raw: unknown) => string | null;
+  allowedBadRates?: readonly AllowedBadRateEntry[];
 }): ShopRateExtractionResult {
   const rankMap = new Map(params.allowedUuids.map((u, i) => [u, i]));
+  const allowedBadRateKeys = new Set(
+    (params.allowedBadRates ?? ALLOWED_BAD_RATE_ENTRIES).map((entry) =>
+      badRateKey(entry.shopNid, entry.uuid, entry.date),
+    ),
+  );
   const byDate = new Map<string, { rank: number; date: string; rate: string; uuid: string; ts: unknown }>();
   const rejects: ShopRateExtractionReject[] = [];
   let sawAny = false;
@@ -60,6 +101,8 @@ export function extractShopHourlyRatesForFamily(params: {
   let entriesOtherUuid = 0;
   let entriesDeduped = 0;
   let tiesResolvedByPrecedence = 0;
+  let badRates = 0;
+  let badRatesAllowListed = 0;
 
   for (const [uuid, cfgRaw] of Object.entries(params.settings)) {
     let cfg: unknown = cfgRaw;
@@ -90,7 +133,12 @@ export function extractShopHourlyRatesForFamily(params: {
       }
       const rate = params.parseRate((h as { rate?: unknown } | null)?.rate);
       if (rate == null) {
-        rejects.push({ reason: "bad_rate", detail: { nid: params.shopNid, uuid, date: ymd } });
+        if (allowedBadRateKeys.has(badRateKey(params.shopNid, uuid, ymd))) {
+          badRatesAllowListed++;
+        } else {
+          badRates++;
+          rejects.push({ reason: "bad_rate", detail: { nid: params.shopNid, uuid, date: ymd } });
+        }
         continue;
       }
       const ts = (h as { ts?: unknown } | null)?.ts ?? null;
@@ -123,8 +171,41 @@ export function extractShopHourlyRatesForFamily(params: {
     entriesOtherUuid,
     entriesDeduped,
     tiesResolvedByPrecedence,
+    badRates,
+    badRatesAllowListed,
     rejects,
   };
+}
+
+export interface FamilyZeroLoadedCheckInput {
+  family: "er" | "hwp";
+  entriesSeen: number;
+  employersLoaded: number;
+  fastPathSkips: number;
+}
+
+export interface FamilyZeroLoadedCheckResult {
+  ok: boolean;
+  message?: string;
+}
+
+/**
+ * Fail closed when an enabled rate family saw entries in S1 but produced zero
+ * loaded and zero fast-path-verified employers. Steady-state incremental
+ * re-runs that fast-path-skip all unchanged employers still pass.
+ */
+export function checkFamilyZeroLoadedGuard(
+  input: FamilyZeroLoadedCheckInput,
+): FamilyZeroLoadedCheckResult {
+  if (input.entriesSeen > 0 && input.employersLoaded + input.fastPathSkips === 0) {
+    return {
+      ok: false,
+      message:
+        `VERIFY (${input.family}): saw ${input.entriesSeen} rate entries in S1 ` +
+        `but loaded 0 employers and fast-path-verified 0 employers`,
+    };
+  }
+  return { ok: true };
 }
 
 export interface ExistingEmployerRate {

@@ -4,10 +4,10 @@
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": "24.22.3",
-    "npm": "11.19.1"
+    "node": "24.24.0",
+    "npm": "11.21.3"
   },
-  "packageManager": "npm@11.19.1",
+  "packageManager": "npm@11.21.3",
   "scripts": {
     "components:discover": "tsx scripts/optional-components.ts",
     "components:prerequisites": "tsx scripts/check-component-prerequisites.ts",
