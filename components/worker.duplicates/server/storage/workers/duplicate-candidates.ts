@@ -179,15 +179,96 @@ function side(prefix: "a" | "b"): SQL {
     c.${sql.raw(`worker_${prefix}_id`)} AS ${sql.raw(`${prefix}_id`)}`;
 }
 
-function toPair(r: PairSqlRow): DuplicatePairRow {
-  const worker = (p: "a" | "b"): DuplicatePairWorker => ({
-    id: r[`${p}_id`],
-    exists: r[`${p}_exists`],
-    name: r[`${p}_name`],
-    siriusId: r[`${p}_sirius`],
-    ssnLast4: r[`${p}_ssn4`],
-    birthDate: r[`${p}_dob`],
-  });
+interface WorkerRecordCounts {
+  hoursRows: number;
+  firstHoursMonth: string | null;
+  lastHoursMonth: string | null;
+  benefitRows: number;
+  lastBenefitMonth: string | null;
+}
+
+const EMPTY_COUNTS: WorkerRecordCounts = {
+  hoursRows: 0,
+  firstHoursMonth: null,
+  lastHoursMonth: null,
+  benefitRows: 0,
+  lastBenefitMonth: null,
+};
+
+async function tableExists(table: string): Promise<boolean> {
+  const [row] = await rows<{ present: boolean }>(sql`SELECT to_regclass(${`public.${table}`}) IS NOT NULL AS present`);
+  return !!row?.present;
+}
+
+async function loadWorkerRecordCounts(workerIds: readonly string[]): Promise<Map<string, WorkerRecordCounts>> {
+  const counts = new Map<string, WorkerRecordCounts>();
+  const uniqueIds = [...new Set(workerIds)];
+  if (uniqueIds.length === 0) return counts;
+
+  const idList = sql.join(uniqueIds.map((id) => sql`${id}`), sql`, `);
+  const ensure = (id: string): WorkerRecordCounts => {
+    let entry = counts.get(id);
+    if (!entry) {
+      entry = { ...EMPTY_COUNTS };
+      counts.set(id, entry);
+    }
+    return entry;
+  };
+
+  if (await tableExists("worker_hours")) {
+    const hours = await rows<{ worker_id: string; n: number; first_month: string | null; last_month: string | null }>(sql`
+      SELECT worker_id,
+             count(*)::int AS n,
+             min(lpad(year::text, 4, '0') || '-' || lpad(month::text, 2, '0')) AS first_month,
+             max(lpad(year::text, 4, '0') || '-' || lpad(month::text, 2, '0')) AS last_month
+      FROM worker_hours
+      WHERE worker_id IN (${idList})
+      GROUP BY worker_id`);
+    for (const r of hours) {
+      const entry = ensure(r.worker_id);
+      entry.hoursRows = Number(r.n ?? 0);
+      entry.firstHoursMonth = r.first_month ?? null;
+      entry.lastHoursMonth = r.last_month ?? null;
+    }
+  }
+
+  if (await tableExists("trust_wmb")) {
+    const benefits = await rows<{ worker_id: string; n: number; last_month: string | null }>(sql`
+      SELECT worker_id,
+             count(*)::int AS n,
+             max(lpad(year::text, 4, '0') || '-' || lpad(month::text, 2, '0')) AS last_month
+      FROM ${sql.identifier("trust_wmb")}
+      WHERE worker_id IN (${idList})
+      GROUP BY worker_id`);
+    for (const r of benefits) {
+      const entry = ensure(r.worker_id);
+      entry.benefitRows = Number(r.n ?? 0);
+      entry.lastBenefitMonth = r.last_month ?? null;
+    }
+  }
+
+  return counts;
+}
+
+function toPair(r: PairSqlRow, countsByWorker: ReadonlyMap<string, WorkerRecordCounts>): DuplicatePairRow {
+  const worker = (p: "a" | "b"): DuplicatePairWorker => {
+    const id = r[`${p}_id`];
+    const exists = r[`${p}_exists`];
+    const c = exists ? (countsByWorker.get(id) ?? EMPTY_COUNTS) : EMPTY_COUNTS;
+    return {
+      id,
+      exists,
+      name: r[`${p}_name`],
+      siriusId: r[`${p}_sirius`],
+      ssnLast4: r[`${p}_ssn4`],
+      birthDate: r[`${p}_dob`],
+      hoursRows: c.hoursRows,
+      firstHoursMonth: c.firstHoursMonth,
+      lastHoursMonth: c.lastHoursMonth,
+      benefitRows: c.benefitRows,
+      lastBenefitMonth: c.lastBenefitMonth,
+    };
+  };
   return {
     id: r.id,
     level: r.level,
@@ -232,7 +313,13 @@ export async function listOpenDuplicateCandidates(opts: {
     ${pairSelect(where)}
     ORDER BY ${LEVEL_RANK}, c.first_seen, c.id
     LIMIT ${opts.pageSize} OFFSET ${(opts.page - 1) * opts.pageSize}`);
-  return { rows: found.map(toPair), total: Number(count?.n ?? 0) };
+  const workerIds: string[] = [];
+  for (const r of found) {
+    if (r.a_exists) workerIds.push(r.a_id);
+    if (r.b_exists) workerIds.push(r.b_id);
+  }
+  const countsByWorker = await loadWorkerRecordCounts(workerIds);
+  return { rows: found.map((r) => toPair(r, countsByWorker)), total: Number(count?.n ?? 0) };
 }
 
 export interface DuplicateCandidateRecord {

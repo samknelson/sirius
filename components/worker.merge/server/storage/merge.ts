@@ -771,6 +771,7 @@ function movesOf(inv: Inventory): WorkerMergeMove[] {
 
 async function summaryOf(w: WorkerRow, schema: SchemaInfo, logins: number): Promise<WorkerMergeWorkerSummary> {
   let hoursRows = 0, first: string | null = null, last: string | null = null, employerCount = 0, electionCount = 0;
+  let benefitRows = 0, lastBenefitMonth: string | null = null;
   if (await schema.has("worker_hours")) {
     const [h] = await rows<{ n: number; first: string | null; last: string | null; e: number }>(sql`
       SELECT count(*)::int AS n,
@@ -780,6 +781,13 @@ async function summaryOf(w: WorkerRow, schema: SchemaInfo, logins: number): Prom
       FROM worker_hours WHERE worker_id = ${w.id}`);
     hoursRows = Number(h?.n ?? 0); first = h?.first ?? null; last = h?.last ?? null; employerCount = Number(h?.e ?? 0);
   }
+  if (await schema.has("trust_wmb")) {
+    const [b] = await rows<{ n: number; last: string | null }>(sql`
+      SELECT count(*)::int AS n,
+             max(lpad(year::text, 4, '0') || '-' || lpad(month::text, 2, '0')) AS last
+      FROM ${sql.identifier("trust_wmb")} WHERE worker_id = ${w.id}`);
+    benefitRows = Number(b?.n ?? 0); lastBenefitMonth = b?.last ?? null;
+  }
   if (await schema.has("worker_trust_elections")) {
     const [e] = await rows<{ n: number }>(sql`SELECT count(*)::int AS n FROM ${sql.identifier('worker_trust_elections')} WHERE worker_id = ${w.id}`);
     electionCount = Number(e?.n ?? 0);
@@ -787,7 +795,7 @@ async function summaryOf(w: WorkerRow, schema: SchemaInfo, logins: number): Prom
   return {
     id: w.id, contactId: w.contact_id, siriusId: w.sirius_id, name: displayName(w), birthDate: w.birth_date,
     email: w.email, hasSsn: !!w.ssn, hoursRows, firstHoursMonth: first, lastHoursMonth: last,
-    employerCount, electionCount, loginCount: logins,
+    benefitRows, lastBenefitMonth, employerCount, electionCount, loginCount: logins,
   };
 }
 

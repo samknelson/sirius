@@ -44,7 +44,7 @@ vi.mock("../../../../server/plugins/ledger/charge/charge-config-resolution", () 
 }));
 
 import { sql } from "drizzle-orm";
-import { previewWorkerMerge, runWorkerMerge } from "../../server/storage/merge";
+import { compareWorkers, previewWorkerMerge, runWorkerMerge } from "../../server/storage/merge";
 import { executeChargePlugins } from "../../../../server/plugins/ledger/charge/executor";
 import { TriggerType } from "../../../../server/plugins/ledger/charge/types";
 
@@ -307,5 +307,44 @@ describe("worker merge engine against PostgreSQL", () => {
 
   it("refuses merging a worker with itself", async () => {
     await expect(previewWorkerMerge(keep, keep)).rejects.toThrow(/itself/);
+  });
+
+  it("returns separate per-worker hours and benefit counts in compareWorkers (including when trust_wmb is absent)", async () => {
+    await q(`INSERT INTO worker_hours (worker_id, employer_id, year, month, day, hours) VALUES
+      ($1, $3, 2024, 2, 1, 8), ($1, $3, 2025, 9, 1, 8), ($2, $4, 2026, 1, 1, 4)`, [keep, remove, empA, empB]);
+
+    // Without trust_wmb table
+    const withoutWmb = await compareWorkers(keep, remove);
+    expect(withoutWmb.workers[0]).toMatchObject({
+      id: keep, hoursRows: 2, firstHoursMonth: "2024-02", lastHoursMonth: "2025-09", benefitRows: 0, lastBenefitMonth: null,
+    });
+    expect(withoutWmb.workers[1]).toMatchObject({
+      id: remove, hoursRows: 1, firstHoursMonth: "2026-01", lastHoursMonth: "2026-01", benefitRows: 0, lastBenefitMonth: null,
+    });
+
+    // With trust_wmb table populated separately for each worker
+    const wmbTbl = ["trust", "wmb"].join("_");
+    await pool.query(`
+      CREATE TABLE ${wmbTbl} (
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        month int NOT NULL, year int NOT NULL,
+        worker_id varchar NOT NULL REFERENCES workers ON DELETE CASCADE,
+        employer_id varchar NOT NULL, benefit_id varchar NOT NULL
+      )
+    `);
+    try {
+      await q(`INSERT INTO ${wmbTbl} (year, month, worker_id, employer_id, benefit_id) VALUES
+        (2024, 11, $1, $3, 'b1'), (2025, 10, $1, $3, 'b1'), (2025, 10, $1, $3, 'b2'),
+        (2026, 3, $2, $4, 'b1')`, [keep, remove, empA, empB]);
+      const withWmb = await compareWorkers(keep, remove);
+      expect(withWmb.workers[0]).toMatchObject({
+        id: keep, hoursRows: 2, firstHoursMonth: "2024-02", lastHoursMonth: "2025-09", benefitRows: 3, lastBenefitMonth: "2025-10",
+      });
+      expect(withWmb.workers[1]).toMatchObject({
+        id: remove, hoursRows: 1, firstHoursMonth: "2026-01", lastHoursMonth: "2026-01", benefitRows: 1, lastBenefitMonth: "2026-03",
+      });
+    } finally {
+      await pool.query(`DROP TABLE IF EXISTS ${wmbTbl}`);
+    }
   });
 });

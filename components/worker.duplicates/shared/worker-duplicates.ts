@@ -26,6 +26,11 @@ export interface DuplicatePairWorker {
   siriusId: string | null;
   ssnLast4: string | null;
   birthDate: string | null;
+  hoursRows: number;
+  firstHoursMonth: string | null;
+  lastHoursMonth: string | null;
+  benefitRows: number;
+  lastBenefitMonth: string | null;
 }
 
 export interface DuplicatePairRow {

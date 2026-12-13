@@ -50,6 +50,19 @@ const LEVEL_BADGE: Record<DuplicateCandidateLevel, "destructive" | "default" | "
   medium: "secondary",
 };
 
+function formatHoursSummary(count: number, first: string | null, last: string | null): string {
+  if (count === 0) return "0 records";
+  const label = `${count} ${count === 1 ? "record" : "records"}`;
+  if (!first || !last) return label;
+  return first === last ? `${label} (${first})` : `${label} (${first} to ${last})`;
+}
+
+function formatBenefitSummary(count: number, last: string | null): string {
+  if (count === 0) return "0 records";
+  const label = `${count} ${count === 1 ? "record" : "records"}`;
+  return last ? `${label} (latest ${last})` : label;
+}
+
 function WorkerCell({ worker, testId }: { worker: DuplicatePairWorker; testId: string }) {
   if (!worker.exists) {
     return <span className="text-sm text-muted-foreground" data-testid={testId}>Worker no longer exists</span>;
@@ -61,6 +74,11 @@ function WorkerCell({ worker, testId }: { worker: DuplicatePairWorker; testId: s
       </Link>
       <div className="text-xs text-muted-foreground">
         Sirius ID {worker.siriusId ?? "none"} · SSN {worker.ssnLast4 ? `ends ${worker.ssnLast4}` : "none"} · DOB {formatDob(worker.birthDate)}
+      </div>
+      <div className="text-xs text-muted-foreground" data-testid={`${testId}-counts`}>
+        Hours: {formatHoursSummary(worker.hoursRows, worker.firstHoursMonth, worker.lastHoursMonth)}
+        {" · "}
+        Benefits: {formatBenefitSummary(worker.benefitRows, worker.lastBenefitMonth)}
       </div>
     </div>
   );

@@ -19,6 +19,8 @@ export interface WorkerMergeWorkerSummary {
   hoursRows: number;
   firstHoursMonth: string | null;
   lastHoursMonth: string | null;
+  benefitRows: number;
+  lastBenefitMonth: string | null;
   employerCount: number;
   electionCount: number;
   loginCount: number;
