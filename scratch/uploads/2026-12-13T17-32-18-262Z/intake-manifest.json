@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "file": "Pasted--Duplicate-checker-changes-from-John-s-review-Dec-9-For_1797173934694.txt",
+      "bytes": 7464,
+      "sha256": "5cd2a3aaeca16c332e95d023c6fdab3080d6395f52cca39c19945fbadd0b053b"
+    },
+    {
+      "file": "Pasted--Move-invalid-SSNs-out-of-the-SSN-field-importer-one-ti_1797173846086.txt",
+      "bytes": 2756,
+      "sha256": "7cf67d1531c511777606b40f47bc7e771fd1e3ddcbc2991cd95b7e698f402bcb"
+    },
+    {
+      "file": "Screenshot_2026-12-13_at_12.30.07_PM_1797183008467.png",
+      "bytes": 10597,
+      "sha256": "37a741723938f2504ac66943d95fd298defcc3f77c2b01a82381c8964b1b1463"
+    }
+  ]
+}

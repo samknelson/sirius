@@ -13,8 +13,9 @@ import {
   type S1LeftoverListResponse,
   type S1LeftoverWorker,
 } from "../../../shared/worker-duplicates";
-import { workerMergeUrl } from "../../../../worker.merge/shared/worker-merge";
+import { WORKER_MERGE_PERMISSION, workerMergeUrl } from "../../../../worker.merge/shared/worker-merge";
 import { formatYmd, isValidYmd } from "@shared/utils/date";
+import { useAuth } from "@/contexts/AuthContext";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -351,9 +352,25 @@ function LeftoversSection() {
 }
 
 export default function WorkerPossibleDuplicates() {
+  const { hasPermission } = useAuth();
+  const canMerge = hasPermission(WORKER_MERGE_PERMISSION);
+
   return (
     <>
-      <PageHeader title="Possible Duplicate Workers" icon={<Users className="h-4 w-4 text-primary-foreground" />} />
+      <PageHeader
+        title="Possible Duplicate Workers"
+        icon={<Users className="h-4 w-4 text-primary-foreground" />}
+        actions={
+          canMerge ? (
+            <Button asChild size="sm" data-testid="button-merge-duplicate-adhoc">
+              <Link href={workerMergeUrl()}>
+                <GitMerge className="mr-1 h-4 w-4" />
+                Merge duplicate workers
+              </Link>
+            </Button>
+          ) : undefined
+        }
+      />
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
         <PairsSection />
         <LeftoversSection />
