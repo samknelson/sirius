@@ -1,0 +1,96 @@
+# Duplicate checker: changes from John's review (Dec 9)
+
+For: Replit (S2, bao-replit-main). Background: `john-feedback-dec9.md` in this folder.
+
+> **Status Dec 12 (checked at 399e68a79):** none of this is built yet. Since this was written, the BAO/main merge (Phases 0-6, Dec 10-11) moved the code into components. Current locations:
+> - Verify step server: `components/sitespecific.bao/server/plugins/wizards/plugins/bao-verify-step.ts` (`employerOptions`)
+> - Verify step UI: `components/sitespecific.bao/client/src/components/wizards/framework/VerifyNewWorkers.tsx` (the monthly-hours and correction plugins re-export it)
+> - Scenario rules: `components/worker.duplicates/server/services/worker-match/scenario.ts`
+> - Possible pairs page: `components/worker.duplicates/client/src/pages/worker-possible-duplicates.tsx` and `components/worker.duplicates/server/modules/workers/possible-duplicates.ts`
+> - Merge wizard: `components/worker.merge/client/src/pages/worker-merge.tsx`
+> - Identity review and SSN services: `components/worker.identity/server/...` (`services/worker-identity-review.ts`, `storage/workers/ssn-identity.ts`)
+> - Help: `server/help/system/finance-uploads.ts`, `components/worker.identity/server/help/system/worker-identity-review.ts`
+>
+> Current behavior to change: B3 still attaches the row to the worker whose name and DOB match (round-2 fix), and D8 still posts with a review item (it now skips the alias). Put new code in the component that owns it, not back in core.
+
+Build everything below.
+
+The guiding rule: **the employer fixes its own bad data by correcting the file.** S2 only accepts a different answer than the file gives when the fund's data is the thing that's wrong, and then the employer must say so explicitly.
+
+---
+
+## 1. Employer UX on a stopped or flagged row
+
+Applies to every flagged row in the employer view of Verify New Workers (paths above).
+
+- Keep the detail card ("here's what we found").
+- Change the headline to: **"We think you need to fix your file and upload it again."**
+- Remove "How to resolve this row" as an open list. Show only **Fix file and re-upload** as the main action. Put every other option behind a collapsed link, **"See other ways to resolve this"**.
+- Rows that are hard rejects (section 3) have no expandable options at all.
+
+## 2. Options per case (employer)
+
+| Case | Employer options behind "See other ways" |
+|---|---|
+| **Scenario A, strong** (SSN one digit off or transposed; name and DOB match a worker at this employer) | **Contact the fund**, and the reworded acknowledgment below |
+| **A, medium** (SSN one digit off, DOB off or different) | **Contact the fund** only. Remove pick-worker. |
+| **Scenario B** (same or very similar name, same DOB, unrelated SSN, worker at this employer) | **This is the same worker, and the SSN changed** (document optional, see below); **This is a different person, create a new worker**; **Contact the fund** |
+| **New worker with a possible duplicate** (Medium name match, unrelated SSN) | **This is a new worker**; **Contact the fund** |
+| Anything else flagged | **Contact the fund** |
+
+**Reword the A acknowledgment** (today "Pick the worker this row is for"). It must name the consequence. For example:
+
+> "The SSN on file for [Name, SSN ending 1112] is wrong. Use the SSN in this file (ending 1113) for this worker from now on."
+
+Under the wording, list the employer's earlier uploads that reported the SSN on file for this worker (month and upload link), so the employer sees what they are saying was wrong. Record who clicked it and when on the review item and the worker's log. This acknowledgment is the employer's attestation; there is no separate attestation step.
+
+Choosing it does what the current option does: post to that worker, save the reported SSN as **Reported SSN (unconfirmed)**, and open the "Which SSN is right?" review item.
+
+**Scenario B "SSN changed":** never replace the worker's actual SSN from the upload. Save the new SSN as **Reported SSN (unconfirmed)**, post the hours to the worker, and open a fund review item: "Employer reports this worker's SSN changed". Attach the document if one was uploaded. Staff then decide whether to replace the actual SSN (the existing confirm/replace service). The document is optional, but the review item shows whether one was given.
+
+**"Different person, create a new worker":** create the worker with the uploaded SSN and record the pair as not a duplicate. Same as the staff option today.
+
+Staff keep every option they have now.
+
+## 3. Hard rejects (validation errors in every mode)
+
+These replace the current behavior. The row's message says clearly that the data looks wrong. It shouldn't read like a routine confirmation.
+
+| Case | Message |
+|---|---|
+| **B3**: the row's SSN belongs to worker X, and the row's name and DOB match a different worker Y | "This SSN belongs to a different worker in our records. Please correct the SSN in your file." |
+| **D8**: the row's SSN matches worker X exactly, but both the name and the DOB are different | "This SSN is on file for someone with a different name and date of birth. Please correct your file. A date of birth can't be changed without documentation; contact the fund if our records are wrong." |
+
+- **Undo round-2 fix 3** (812caa23e, "route B3 to strong name+DOB match", now in `scenario.ts` under worker.duplicates): B3 no longer attaches to Y.
+- D8 no longer posts to X or saves an alias.
+- Neither is affected by `workerMatch.uploadMode` or the stop levels.
+- **D8 extra check:** also look for a worker **at this employer** (has hours here) whose name and DOB match the row at Strong or Medium. If one exists, add to the reject message, for the employer: "A worker you report, [Name, SSN ending 1234], has this name and date of birth. Did you mean their SSN?" Staff see the same hint with the worker linked. It's still a hard reject; this only helps the employer fix the file. Never name a worker the employer doesn't report.
+- Hard rejects show on the Validate step with the other validation errors, so the employer sees them before Verify.
+
+## 4. Possible duplicate pairs: record counts
+
+On `/workers/possible-duplicates`, and on step 1 of the merge wizard, show for **each** worker in the pair, side by side:
+- the number of hours records, and the range of months they cover
+- the number of benefit records (WMB/coverage months), and the latest one
+
+Keep the two workers' counts separate. Never show a combined total.
+
+## 5. Report an ID change outside the upload (nice-to-have)
+
+On the employer's worker list (and the worker page as the employer sees it), add **Report an SSN change** for workers they report. The employer enters the new SSN and may attach the SSN card or SSA letter.
+
+It does the same thing as Scenario B "SSN changed": save the new SSN as Reported SSN (unconfirmed) and open the fund review item. Uploads after that match the worker through the reported SSN with no flag. Never replace the actual SSN directly.
+
+## 6. Help and tests
+
+- Update the finance-uploads and Worker Identity Review help text to the new wording and options.
+- Tests:
+  - employer options per case in section 2
+  - B3 and D8 are rejected in all three modes
+  - B "SSN changed" never changes the actual SSN
+  - the pairs page shows separate counts
+  - Report an SSN change opens a review item
+
+## Related
+
+- Moving existing invalid SSNs into alternate tax ID is a separate request: `replit-invalid-ssn-to-alt-tax-id.md`.

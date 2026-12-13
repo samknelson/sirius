@@ -84,6 +84,8 @@ export interface EcsTaskMetadata {
    * and nothing else in the document distinguishes them.
    */
   serviceName?: string;
+  /** Task memory limit in MiB from `Limits.Memory`, when present in task metadata. */
+  memoryLimitMb?: number;
 }
 
 export interface EcsLookup {
@@ -235,6 +237,17 @@ export async function fetchEcsMetadata(uri: string): Promise<EcsLookup> {
       const value = body[key];
       return typeof value === "string" && value !== "" ? value : undefined;
     };
+    const limits = body.Limits;
+    const rawMemoryLimit =
+      limits && typeof limits === "object"
+        ? (limits as Record<string, unknown>).Memory
+        : undefined;
+    const memoryLimitMb =
+      typeof rawMemoryLimit === "number" &&
+      Number.isFinite(rawMemoryLimit) &&
+      rawMemoryLimit > 0
+        ? rawMemoryLimit
+        : undefined;
     return {
       reachable: true,
       metadata: {
@@ -247,6 +260,7 @@ export async function fetchEcsMetadata(uri: string): Promise<EcsLookup> {
         launchType: str("LaunchType"),
         availabilityZone: str("AvailabilityZone"),
         serviceName: str("ServiceName"),
+        ...(memoryLimitMb !== undefined ? { memoryLimitMb } : {}),
       },
     };
   } catch (error) {

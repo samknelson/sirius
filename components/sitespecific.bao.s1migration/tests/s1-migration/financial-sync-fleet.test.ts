@@ -131,7 +131,7 @@ beforeEach(() => {
           input: value, diagnostics: evidence.report(), projectVerificationDiagnostics,
           getTimeZoneEvidence: () => value.runtime.timeZone,
           getEnvironmentVariable: () => options.env.S1_RESULT_JSON_PATH,
-          writeFileSync: emitted, console: { log() {} },
+          writeFileSync: emitted, console: { log() {} }, process,
         });
         expect((result as any).exit).toBe(1);
         expect(JSON.parse(emitted.mock.calls[0][1]).verify.diagnostics.counts.worker_ssn_mismatch).toBe(31);

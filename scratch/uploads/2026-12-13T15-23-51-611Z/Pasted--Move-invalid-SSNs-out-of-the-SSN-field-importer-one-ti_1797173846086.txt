@@ -1,0 +1,32 @@
+# Move invalid SSNs out of the SSN field (importer + one-time cleanup)
+
+For: Replit (S2, bao-replit-main). Separate from the duplicate-checker UX request.
+Status Dec 12 (checked at 399e68a79): not built. The validity rule and `altTaxIdSubtype` now live in `components/worker.duplicates/server/services/worker-match/` and `components/worker.identity/server/storage/workers/ssn-identity.ts`.
+
+Ruling (Mitchell, Dec 10, agreeing with John Dec 9): a worker's **actual SSN field only ever holds a valid SSN**. Any invalid or placeholder number goes into the **Alternate tax ID** worker ID type (already seeded, used by upload scenario C).
+
+"Invalid" uses the same rule as the upload check (`validateSSN` plus WORKER_MATCH_CONFIG): area 000, 666 or 9xx (ITINs), group 00, serial 0000, all one digit, 123456789, and anything not 9 digits after normalizing. ITINs get subtype "itin"; everything else "invalid_ssn", same as `altTaxIdSubtype`.
+
+## 1. Importer (`components/sitespecific.bao.s1migration/scripts/s1-migration/load-contacts-workers.ts`)
+
+When the staged S1 `field_sirius_ssn` normalizes to 9 digits but fails the validity rule:
+- load the worker with `ssn = null`
+- write the value to `worker_ids` as Alternate tax ID (subtype as above), idempotently keyed to the worker
+- emit a report-only finding `invalid_ssn_moved_to_alt_tax_id` (counts only, never the value)
+
+Values that aren't 9 digits keep today's behavior (ssn null, existing reject/finding). Existing collision handling for valid SSNs is unchanged. On later syncs: if S1 corrects the SSN to a valid one, set it as the actual SSN as usual; leave the old alternate tax ID in place.
+
+If two workers carry the same invalid value, `worker_ids` is unique on (type, value): keep it on the first, emit `invalid_ssn_alt_id_collision` for the rest, and load their ssn as null.
+
+## 2. One-time cleanup of workers already in S2
+
+A script in the same style as the other s1-migration repair tools: dry run by default, prints counts by subtype and the number of collisions, then `--wet` moves each invalid actual SSN into Alternate tax ID and clears the SSN field, in one transaction per batch, with an audit log entry per worker. Never prints SSNs.
+
+After it runs, rebuild the match index for touched workers (bump `worker_match_index_state` or call the index refresh) so the matcher sees the alternate tax IDs.
+
+## 3. Checks and tests
+
+- Unit tests for each invalid pattern going to alt tax ID, and a valid SSN staying put.
+- Re-running the importer and the cleanup changes nothing the second time.
+- A later upload with the same invalid number matches the worker through Alternate tax ID with no flag.
+- Report the dry-run counts (from staging, then production) to Mitchell before `--wet` on production.

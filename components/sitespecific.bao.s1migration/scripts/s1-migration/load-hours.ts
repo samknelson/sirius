@@ -241,6 +241,10 @@ async function main() {
   // mode all writes run charge-suppressed; without it, refuse to write while
   // any charge plugin is runnable — otherwise the load double-bills.
   if (!DRY_RUN && !MIGRATION_MODE) {
+    // Register BAO hour-driven charge plugins lazily for the non-migration
+    // preflight (trimmed `script-bootstrap` skips `component-server-modules`).
+    await import("../../../sitespecific.bao/server/plugins/ledger/charge/plugins/sitespecific-bao-hourly");
+    await import("../../../sitespecific.bao/server/plugins/ledger/charge/plugins/sitespecific-bao-echp");
     if (getAllChargePlugins().length === 0) {
       // The preflight is only meaningful if the plugin registry actually
       // loaded. The barrel import above registers >0 plugins statically, so

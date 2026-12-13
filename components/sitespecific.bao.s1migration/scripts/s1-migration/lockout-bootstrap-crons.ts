@@ -1,3 +1,9 @@
+// Register every component cron plugin before `script-bootstrap` closes
+// `alterHooks` (trimmed `script-bootstrap` intentionally skips
+// `component-startups` and `component-server-modules` to keep fleet loader RSS
+// low). `server/storage/database` must still be imported first.
+import "../../../../server/storage/database";
+import "../../../../server/generated/component-startups";
 import "./lib/script-bootstrap";
 /**
  * Materialize every singleton cron configuration registered by the current

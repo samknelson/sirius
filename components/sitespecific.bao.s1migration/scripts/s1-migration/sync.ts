@@ -97,6 +97,12 @@ import { assertFleetVersions } from "./lib/fleet-version-check";
 import { emptyWmbPhase, runWmbEventPhase } from "./lib/wmb-event-phase";
 import { parseFinancialSyncApprovals, financialApprovalArgs, financialIdentitySummary } from "./lib/financial-sync-contract";
 import { projectBalanceDiagnostics, projectPaymentRejects, projectVerificationDiagnostics, type VerificationDiagnostics } from "./lib/report-diagnostics";
+import {
+  evaluateLoaderMemoryWarning,
+  formatChildProcessFailure,
+  isOomKillExit,
+  resolveEcsTaskMemoryMb,
+} from "./lib/sync-memory";
 
 // ---------------------------------------------------------------------------
 // CLI
@@ -143,6 +149,7 @@ const BASE = path.dirname(new URL(import.meta.url).pathname);
 // ---------------------------------------------------------------------------
 interface ChildRun {
   exitCode: number;
+  signal: NodeJS.Signals | null;
   durationSec: number;
   result: unknown | null; // parsed result file (null = missing/unparseable)
   resultError: string | null;
@@ -160,7 +167,8 @@ function runChild(script: string, args: string[], resultFile: string): ChildRun 
     env: { ...getRawProcessEnv(), S1_RESULT_JSON_PATH: resultFile, S1_SYNC_LOCK_HELD: "1" },
   });
   const durationSec = Math.round((Date.now() - t0) / 100) / 10;
-  const exitCode = res.status ?? (res.signal ? 1 : 1);
+  const signal = res.signal ?? null;
+  const exitCode = res.status ?? (signal === "SIGKILL" ? 137 : 1);
   let result: unknown | null = null;
   let resultError: string | null = null;
   try {
@@ -168,7 +176,7 @@ function runChild(script: string, args: string[], resultFile: string): ChildRun 
   } catch (e) {
     resultError = fs.existsSync(resultFile) ? "result file unparseable" : "result file missing";
   }
-  return { exitCode, durationSec, result, resultError };
+  return { exitCode, signal, durationSec, result, resultError };
 }
 
 function validateStageResult(run: ChildRun): { result: StageResultLike | null; errors: string[] } {
@@ -193,7 +201,10 @@ interface EnvelopeLike {
   verify: { status: "pass" | "fail"; failures: number; diagnostics?: VerificationDiagnostics };
   findings: Array<{ kind: string }>;
   blockingFindings: Array<{ kind: string }>;
-  runtime: { timeZone: { runtimeTimeZone: string; dbSessionTimeZone: string | null; expected: string } | null };
+  runtime: {
+    timeZone: { runtimeTimeZone: string; dbSessionTimeZone: string | null; expected: string } | null;
+    memory?: { peakRssMb?: number; maxRssKb?: number; memoryUsage?: Record<string, number> };
+  };
   detail: Record<string, unknown>;
 }
 
@@ -271,11 +282,16 @@ async function main() {
   const profile = PROFILES[PROFILE_NAME];
   const startedAt = new Date();
   const failures: string[] = [];
+  const warnings: string[] = [];
+  const taskMemoryMb = await resolveEcsTaskMemoryMb();
   const horizon = resolveOpenEndThrough(profile, startedAt);
   const months = parityMonths(profile, startedAt);
 
   console.log(`[sync] target: ${describeDatabaseTarget(resolveDatabaseUrl())}`);
   console.log(`[sync] mode=${MODE} profile=${PROFILE_NAME} dryRun=${DRY_RUN} skipStage=${SKIP_STAGE} skipSeeders=${SKIP_SEEDERS} keepGoing=${KEEP_GOING}`);
+  if (taskMemoryMb != null) {
+    console.log(`[sync] task memory limit: ${taskMemoryMb} MB (ECS task metadata)`);
+  }
   console.log(`[sync] open-end horizon: ${horizon}${profile.openEndThrough === "current-la-month" ? " (current LA month — advances per sync)" : " (pinned)"}`);
   console.log(`[sync] parity months: ${months.join(", ")} (open-span month = ${currentLaMonth(startedAt)})`);
   if (FORCE_RECONCILE) {
@@ -328,6 +344,8 @@ async function main() {
     openEndThrough: horizon,
     parityMonths: months,
     timeZone, // aggregate runtime evidence — diagnose a mismatched run from s1_staging.runs alone
+    taskMemoryMb,
+    warnings,
     target: describeDatabaseTarget(resolveDatabaseUrl()),
     wmbEvents: { ...emptyWmbPhase(DRY_RUN),
       ...(profile.historicalWmbEvents ? {} : { status: "disabled", reason: "awaiting-tested-image-activation" }) },
@@ -360,10 +378,11 @@ async function main() {
       if (STAGE_RESUME_GENERATION) stageArgs.push("--resume-generation", STAGE_RESUME_GENERATION);
       const run = runChild("stage.ts", stageArgs, path.join(tmpDir, "stage.json"));
       const validation = validateStageResult(run);
-      const ok = run.exitCode === 0 && validation.errors.length === 0 && validation.result?.status === "pass";
+      const ok = run.exitCode === 0 && run.signal === null && validation.errors.length === 0 && validation.result?.status === "pass";
       report.stage = {
         status: ok ? "pass" : "fail",
         exitCode: run.exitCode,
+        ...(run.signal ? { signal: run.signal } : {}),
         durationSec: run.durationSec,
         mismatches: validation.result?.mismatches ?? null,
         acceptedLiveDrifts: validation.result?.acceptedLiveDrifts ?? null,
@@ -374,9 +393,11 @@ async function main() {
       };
       if (!ok) {
         failures.push(
-          run.resultError
-            ? `stage: ${run.resultError} (exit ${run.exitCode})`
-            : `stage: evidence gate failed (exit ${run.exitCode}): ${validation.errors.join("; ") || validation.result?.failureReason || "stage reported failure"} — aborting before any loader runs`,
+          isOomKillExit(run.exitCode, run.signal)
+            ? `stage: ${formatChildProcessFailure(run.exitCode, run.signal, taskMemoryMb)} — aborting before any loader runs`
+            : run.resultError
+              ? `stage: ${run.resultError} (${formatChildProcessFailure(run.exitCode, run.signal, taskMemoryMb)})`
+              : `stage: evidence gate failed (${formatChildProcessFailure(run.exitCode, run.signal, taskMemoryMb)}): ${validation.errors.join("; ") || validation.result?.failureReason || "stage reported failure"} — aborting before any loader runs`,
         );
         return; // stage gate: abort everything
       }
@@ -434,8 +455,19 @@ async function main() {
 
       const stepFailures: string[] = [];
       let stepIdentity: ReturnType<typeof financialIdentitySummary> | undefined;
-      if (run.exitCode !== 0) stepFailures.push(`process exit ${run.exitCode}`);
+      if (run.exitCode !== 0 || run.signal !== null) {
+        stepFailures.push(formatChildProcessFailure(run.exitCode, run.signal, taskMemoryMb));
+      }
       for (const ce of contractErrors) stepFailures.push(`result contract: ${ce}`);
+      const peakRssMb =
+        typeof env?.runtime?.memory?.peakRssMb === "number" && Number.isFinite(env.runtime.memory.peakRssMb)
+          ? env.runtime.memory.peakRssMb
+          : null;
+      const memWarning = evaluateLoaderMemoryWarning(step.id, peakRssMb, taskMemoryMb);
+      if (memWarning) {
+        warnings.push(memWarning.message);
+        console.warn(`[sync] ⚠ WARNING: ${memWarning.message}`);
+      }
       if (env) {
         if (!DRY_RUN && (step.id === "payments" || step.id === "ledger")) {
           try {
@@ -470,7 +502,9 @@ async function main() {
         loader: step.loader,
         logicVersion: env?.logicVersion ?? null,
         exitCode: run.exitCode,
+        ...(run.signal ? { signal: run.signal } : {}),
         durationSec: run.durationSec,
+        peakRssMb,
         status: stepFailures.length === 0 ? "pass" : "fail",
         failures: stepFailures,
         forceReconcile: env?.forceReconcile ?? forcedThisRun,
@@ -502,6 +536,7 @@ async function main() {
         console.log(
           `[sync] ✓ ${step.id} ${run.durationSec}s created=${s.created} updated=${s.updated} unchanged=${s.unchanged} deleted=${s.deleted} ` +
             `deactivated=${s.deactivated} reportOnly=${s.reportOnly} rejected=${s.rejected}` +
+            (peakRssMb != null ? ` peakRss=${peakRssMb}MB` : "") +
             (env!.findings.length ? ` findings=${JSON.stringify(countByKind(env!.findings))}` : ""),
         );
         // Dev-only staged-fake re-seeds gated on this step's id_map rows (a
@@ -516,9 +551,9 @@ async function main() {
             const sr = runChild(seed.script, [], path.join(tmpDir, "seed.json"));
             seedRuns.push({ script: seed.script, afterStep: seed.afterStep, exitCode: sr.exitCode });
             report.seeds = seedRuns;
-            if (sr.exitCode !== 0) {
+            if (sr.exitCode !== 0 || sr.signal !== null) {
               failures.push(
-                `seed ${seed.script} (after ${step.id}) failed (exit ${sr.exitCode}) — aborting: later fleet steps consume the seeded staged fakes`,
+                `seed ${seed.script} (after ${step.id}) failed (${formatChildProcessFailure(sr.exitCode, sr.signal, taskMemoryMb)}) — aborting: later fleet steps consume the seeded staged fakes`,
               );
               aborted = true;
               report.fleetAbortedAt = step.id;
@@ -628,8 +663,13 @@ async function main() {
       }
       report.financialIdentity = identity ?? { status: "fail", reason: identityError };
       if (identityError) failures.push(`financial identity: ${identityError}`);
-      const balOk = bal.exitCode === 0 && balRes.result === "PASS" && !identityError;
-      if (!balOk) failures.push(`balance parity FAILED (exit ${bal.exitCode}${bal.resultError ? `, ${bal.resultError}` : ""})`);
+      const balOk = bal.exitCode === 0 && bal.signal === null && balRes.result === "PASS" && !identityError;
+      if (!balOk) {
+        const balDetail = isOomKillExit(bal.exitCode, bal.signal)
+          ? formatChildProcessFailure(bal.exitCode, bal.signal, taskMemoryMb)
+          : `exit ${bal.exitCode}${bal.resultError ? `, ${bal.resultError}` : ""}`;
+        failures.push(`balance parity FAILED (${balDetail})`);
+      }
 
       // Month parity mirrors the benefit-history allowances EXACTLY (§6).
       const t17Allows = profile.steps["benefit-history"]?.allowRejects ?? [];
@@ -641,9 +681,14 @@ async function main() {
         console.log(`\n[sync] ── month parity ${month} (${mArgs.join(" ")})`);
         const mp = runChild("verify-month-parity.ts", mArgs, path.join(tmpDir, `parity-month-${month}.json`));
         const mpRes = (mp.result ?? {}) as { result?: string };
-        const mpOk = mp.exitCode === 0 && mpRes.result === "PASS";
-        monthRecords.push({ month, status: mpOk ? "pass" : "fail", exitCode: mp.exitCode, durationSec: mp.durationSec });
-        if (!mpOk) failures.push(`month parity ${month} FAILED (exit ${mp.exitCode}${mp.resultError ? `, ${mp.resultError}` : ""})`);
+        const mpOk = mp.exitCode === 0 && mp.signal === null && mpRes.result === "PASS";
+        monthRecords.push({ month, status: mpOk ? "pass" : "fail", exitCode: mp.exitCode, ...(mp.signal ? { signal: mp.signal } : {}), durationSec: mp.durationSec });
+        if (!mpOk) {
+          const mpDetail = isOomKillExit(mp.exitCode, mp.signal)
+            ? formatChildProcessFailure(mp.exitCode, mp.signal, taskMemoryMb)
+            : `exit ${mp.exitCode}${mp.resultError ? `, ${mp.resultError}` : ""}`;
+          failures.push(`month parity ${month} FAILED (${mpDetail})`);
+        }
       }
       report.parity = {
         status: balOk && monthRecords.every((m) => m.status === "pass") ? "pass" : "fail",
@@ -684,6 +729,7 @@ async function main() {
     const durationSec = Math.round((Date.now() - startedAt.getTime()) / 100) / 10;
     report.durationSec = durationSec;
     report.failures = failures;
+    report.warnings = warnings;
     report.result = failures.length === 0 ? "PASS" : "FAIL";
     const gates = {
       stage: (report.stage as { status?: string } | undefined)?.status ?? "not-run",
@@ -705,6 +751,9 @@ async function main() {
     console.log("\n[sync] ════════════════════════════════════════════════");
     console.log(`[sync] gates: stage=${gates.stage} fleet=${gates.fleet} findings[${MODE}]=${gates.findingsMode} parity=${gates.parity}`);
     if (FORCE_RECONCILE) console.log("[sync] ⚠ this was a FORCE-RECONCILE run");
+    if (warnings.length > 0) {
+      console.warn(`[sync] warnings:\n${warnings.map((w) => `  - ${w}`).join("\n")}`);
+    }
     console.log(`[sync] RESULT: ${String(report.result)} (${durationSec}s)${failures.length ? `\n[sync] failures:\n${failures.map((f) => `  - ${f}`).join("\n")}` : ""}`);
 
   const resultPath = getEnvironmentVariable("S1_RESULT_JSON_PATH");

@@ -346,6 +346,21 @@ export function emptySummary(): SyncSummary {
   return { created: 0, updated: 0, unchanged: 0, deleted: 0, deactivated: 0, reportOnly: 0, rejected: 0 };
 }
 
+export interface LoaderMemoryEvidence {
+  /** Peak resident set size in MiB (derived from process.resourceUsage().maxRSS). */
+  peakRssMb: number;
+  /** Raw process.resourceUsage().maxRSS value in KiB on Linux. */
+  maxRssKb: number;
+  /** Snapshot of process.memoryUsage() at result-build time (bytes). */
+  memoryUsage: {
+    rss: number;
+    heapTotal: number;
+    heapUsed: number;
+    external: number;
+    arrayBuffers: number;
+  };
+}
+
 export interface LoaderResult {
   loader: string;
   logicVersion: number;
@@ -367,12 +382,13 @@ export interface LoaderResult {
   /** Existing domain detail (per-vocab stats, reject samples, ...) — nested,
    * never discarded. */
   detail: Record<string, unknown>;
-  /** Runtime evidence the gate collected (lib/timezone-contract.ts): the zone
-   * this loader process actually ran in, where it came from, the DB session
-   * zone and the DST fingerprint. Null only when the gate never ran in this
-   * process (a dev utility that skipped ensureStagingSchema). Aggregate
-   * facts only — no source data. */
-  runtime: { timeZone: TimeZoneEvidence | null };
+  /** Runtime evidence the gate collected (lib/timezone-contract.ts) plus
+   * process memory telemetry (peak RSS and memoryUsage). Aggregate facts
+   * only — no source data. */
+  runtime: {
+    timeZone: TimeZoneEvidence | null;
+    memory: LoaderMemoryEvidence;
+  };
 }
 
 export function buildLoaderResult(args: {
@@ -407,7 +423,26 @@ export function buildLoaderResult(args: {
     findings,
     blockingFindings: findings.filter((f) => !allowedFindings.has(f.kind)),
     detail: args.detail ?? {},
-    runtime: { timeZone: getTimeZoneEvidence() },
+    runtime: {
+      timeZone: getTimeZoneEvidence(),
+      memory: captureMemoryEvidence(),
+    },
+  };
+}
+
+export function captureMemoryEvidence(): LoaderMemoryEvidence {
+  const maxRssKb = process.resourceUsage().maxRSS;
+  const mem = process.memoryUsage();
+  return {
+    peakRssMb: Math.round((maxRssKb / 1024) * 10) / 10,
+    maxRssKb,
+    memoryUsage: {
+      rss: mem.rss,
+      heapTotal: mem.heapTotal,
+      heapUsed: mem.heapUsed,
+      external: mem.external,
+      arrayBuffers: mem.arrayBuffers,
+    },
   };
 }
 
