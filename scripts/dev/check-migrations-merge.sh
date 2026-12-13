@@ -24,7 +24,25 @@ cd "$ROOT"
 # Best-effort refresh of remote refs; offline is fine (stale refs still guard).
 git fetch origin --quiet 2>/dev/null || true
 
+# Select the trunk this workspace actually merges into. On the BAO fork,
+# origin/bao-replit-main mirrors local main while origin/main tracks upstream
+# Sirius (which can advance its own migration counter before the next upstream
+# merge). Pick whichever ref is closer to HEAD so BAO merges guard against
+# BAO's deployed counter without false-failing on unmerged upstream migrations,
+# and upstream workspaces keep checking origin/main.
 ref=origin/main
+if git rev-parse --verify --quiet origin/bao-replit-main >/dev/null; then
+  if ! git rev-parse --verify --quiet "$ref" >/dev/null; then
+    ref=origin/bao-replit-main
+  else
+    bao_dist=$(git rev-list --count origin/bao-replit-main..HEAD 2>/dev/null || echo 999999)
+    main_dist=$(git rev-list --count origin/main..HEAD 2>/dev/null || echo 999999)
+    if [ "$bao_dist" -lt "$main_dist" ]; then
+      ref=origin/bao-replit-main
+    fi
+  fi
+fi
+
 if ! git rev-parse --verify --quiet "$ref" >/dev/null; then
   echo "[check-migrations-merge] skipping $ref (not present)"
   exit 0

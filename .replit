@@ -78,12 +78,12 @@ isValidation = true
 name = "migrations"
 author = "agent"
 
-[[workflows.workflow.tasks]]
-task = "shell.exec"
-args = "npx tsx scripts/check-migrations.ts --base=origin/main"
-
 [workflows.workflow.metadata]
 isValidation = true
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npx tsx scripts/check-migrations.ts --base=origin/bao-replit-main"
 
 [[workflows.workflow]]
 name = "Push to bao-prd"
