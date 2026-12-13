@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import type { WizardStepContext, WizardStepHandler } from "../../../../../../server/plugins/wizards/types";
 import type { BaoMonthlyHoursWizard } from "../engine/types/bao_monthly_hours";
 import {
+  EMPLOYER_REPORTS_SSN_CHANGED_REVIEW_REASON,
   VERIFY_SCAN_VERSION,
+  WHICH_SSN_REVIEW_REASON,
   blockingRows,
   currentVerifyMode,
   decisionFor,
@@ -13,6 +15,7 @@ import {
   readScan,
   ssnQuestionReviewReason,
   verifyProcessBlocker,
+  type EmployerAcknowledgment,
   type StoredDecision,
   type VerifyImpact,
   type VerifyRow,
@@ -40,7 +43,7 @@ import { uploadLaunchArguments } from "../../../../shared/s1-imported-upload";
 import { resolveHoursBenefitLag } from "../../../services/sitespecific/bao/dc-grant";
 import { getEntityFileContext } from "../../../../../../server/services/entity-files/registry";
 import { uploadEntityAttachment } from "../../../../../../server/services/entity-files/upload";
-import { logger } from "../../../../../../server/logger";
+import { logger, storageLogger } from "../../../../../../server/logger";
 import { runInTransaction } from "../../../../../../server/storage/transaction-context";
 import { forbidden, refused } from "../../../../../../server/plugins/wizards/step-refusal";
 
@@ -105,9 +108,14 @@ async function isStaff(ctx: WizardStepContext): Promise<boolean> {
   }
 }
 
-async function actorId(ctx: WizardStepContext): Promise<string | null> {
+async function actorInfo(ctx: WizardStepContext): Promise<{ userId: string | null; userEmail: string | null; userName: string | null }> {
   const { dbUser } = await getEffectiveUser((ctx.req as any).session ?? {}, (ctx.req as any).user);
-  return dbUser?.id ?? null;
+  const userName = [dbUser?.firstName, dbUser?.lastName].filter(Boolean).join(" ").trim() || dbUser?.email || null;
+  return {
+    userId: dbUser?.id ?? null,
+    userEmail: dbUser?.email ?? null,
+    userName,
+  };
 }
 
 /** The stored (value-free) form of a classifier decision: the SSN is re-read from the file at Process. */
@@ -222,15 +230,25 @@ export async function reconcileResolvedReviews(ctx: Pick<WizardStepContext, "sto
   });
 }
 
-/** What an employer may do on a stopped row, in the spec's order. */
-function employerOptions(row: VerifyRow): string[] {
-  const out = ["fix_file"];
-  if (row.reportedWorkerIds.length > 0) out.push("pick_worker");
-  if (row.scenario === "A" && row.provisional.workerId && row.reportedWorkerIds.includes(row.provisional.workerId)) {
-    out.push("ssn_document");
+/** What an employer may do on a stopped row, per John's Dec 9 review. */
+export function employerOptions(row: VerifyRow): string[] {
+  if (row.hardReject || row.provisional.action === "reject") {
+    return ["fix_file"];
   }
-  out.push("contact_fund");
-  return out;
+  const targetReported = !!row.provisional.workerId && row.reportedWorkerIds.includes(row.provisional.workerId);
+  if (row.scenario === "A" && row.level === "strong" && targetReported) {
+    return ["fix_file", "contact_fund", "acknowledge_a"];
+  }
+  if (row.scenario === "A" && row.level === "medium") {
+    return ["fix_file", "contact_fund"];
+  }
+  if (row.scenario === "B" && targetReported) {
+    return ["fix_file", "ssn_changed", "create_new_b", "contact_fund"];
+  }
+  if (row.scenario === "new_worker" && row.level === "medium") {
+    return ["fix_file", "create_new_possible_dup", "contact_fund"];
+  }
+  return ["fix_file", "contact_fund"];
 }
 
 export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandler {
@@ -393,6 +411,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
           reviewReason: result.reviewReason,
           stops: result.stops,
           stopReason: result.stopReason,
+          ...(result.hardReject ? { hardReject: true } : {}),
           provisional: storedDecision(result.decision),
           candidateIds: result.candidateIds,
           reportedWorkerIds: [],
@@ -434,7 +453,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
       const keepItems: number[] = [];
       if (mode === "stop_and_resolve") {
         for (const r of rows) {
-          if (!r.stops) continue;
+          if (!r.stops || r.hardReject) continue;
           const priorRow = priorScan?.rows.find((x) => x.rowIndex === r.rowIndex && x.rowKey === r.rowKey);
           const decided = kept[String(r.rowIndex)];
           if (priorRow?.reviewItemId) {
@@ -522,18 +541,50 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         }
       }
 
+      // For Scenario A strong stopped rows (employer view), load earlier uploads
+      // by this employer that reported the matched worker's SSN on file.
+      const earlierUploadsByWorker = new Map<string, Array<{ wizardId: string; year: number; month: number; monthLabel: string; href: string }>>();
+      const employerId = ctx.wizard.entityId ?? null;
+      if (!staff && employerId && typeof ctx.storage.workerIdentityReview.earlierUploadsForWorker === "function") {
+        const scenarioAWorkerIds = new Set<string>();
+        for (const row of scan.rows) {
+          const d = decisionFor(row, decisions);
+          const stopped = !!(row.hardReject || row.provisional.action === "reject" || (scan.mode === "stop_and_resolve" && row.stops)) && !d;
+          if (stopped && !row.hardReject && row.scenario === "A" && row.level === "strong"
+            && row.provisional.workerId && row.reportedWorkerIds.includes(row.provisional.workerId)) {
+            scenarioAWorkerIds.add(row.provisional.workerId);
+          }
+        }
+        for (const workerId of scenarioAWorkerIds) {
+          const uploads = await ctx.storage.workerIdentityReview.earlierUploadsForWorker(employerId, workerId, ctx.wizardId, 6);
+          earlierUploadsByWorker.set(
+            workerId,
+            uploads.map((u) => ({
+              wizardId: u.wizardId,
+              year: u.year,
+              month: u.month,
+              monthLabel: monthLabel(`${u.year}-${String(u.month).padStart(2, "0")}-01`) ?? `${u.year}-${String(u.month).padStart(2, "0")}`,
+              href: u.href,
+            })),
+          );
+        }
+      }
+
       const workMonth = monthLabel(scan.workMonthYmd);
       const rows = scan.rows.map((row) => {
         const d = decisionFor(row, decisions);
         const effective = d?.result ?? row.provisional;
         const scenario = d?.scenario ?? row.scenario;
-        const stopped = scan.mode === "stop_and_resolve" && row.stops && !d;
+        const isHardReject = !!(row.hardReject || row.provisional.action === "reject");
+        const stopped = (isHardReject || (scan.mode === "stop_and_resolve" && row.stops)) && !d;
         const reportedTarget = effective.action === "attach" && !!effective.workerId && row.reportedWorkerIds.includes(effective.workerId);
         const isCrossEmployerD = !staff && scenario === "D" && !reportedTarget && effective.action === "attach" && !stopped;
         const target = effective.action === "attach" ? visibleWorker(row, effective.workerId) : null;
         const workerLabel = effective.action === "create"
           ? "a new worker"
-          : target?.name ?? (staff ? "the matched worker" : "an existing worker");
+          : effective.action === "reject"
+            ? "no worker (rejected)"
+            : target?.name ?? (staff ? "the matched worker" : "an existing worker");
         const ssnEnd = row.ssnMasked.slice(-4);
         const targetIdent = effective.action === "attach" && effective.workerId ? identities.get(effective.workerId) : undefined;
         const targetHasValidSsn = targetIdent
@@ -541,7 +592,9 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
           : row.reviewReason === SCENARIO_REVIEW_REASONS.invalidSsnOnValidWorker;
         // Worker record outcome, in plain words.
         const recordLines: string[] = [];
-        if (effective.action === "create") {
+        if (effective.action === "reject") {
+          recordLines.push("Row cannot be posted: fix the file and upload it again");
+        } else if (effective.action === "create") {
           recordLines.push(effective.createWithoutSsn ? "Creates a new worker with no actual SSN" : "Creates a new worker");
         } else {
           recordLines.push(`Posts to ${workerLabel}`);
@@ -620,7 +673,14 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
               : `Counts toward ${workerLabel === "a new worker" ? "the new worker" : workerLabel}'s eligibility under the plan's usual rules for ${workMonth ?? "this month"}'s hours`,
             employerBalance,
             followUp: reviewLine,
-            stop: stopped ? { reason: row.stopReason, resolve: "Fix the file and re-upload, pick the worker, upload an SSN document, or contact the fund." } : null,
+            stop: stopped
+              ? {
+                reason: row.stopReason,
+                resolve: isHardReject
+                  ? "Fix the file and upload it again."
+                  : "Fix the file and upload it again, or open other ways to resolve this.",
+              }
+              : null,
             hoursValue: row.impact.hours,
             billedValue: billed,
             workerDependent: row.impact.workerDependentCharges.length > 0,
@@ -629,6 +689,10 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
           employerNote: isCrossEmployerD || (!staff && scan.mode === "post_and_flag" && effective.action === "attach")
             ? "We matched this row to an existing worker. The fund may follow up." : null,
           minimalEmployerPanel: isCrossEmployerD,
+          hardReject: isHardReject,
+          earlierUploads: !staff && stopped && !isHardReject && row.scenario === "A" && row.level === "strong" && row.provisional.workerId && reportedTarget
+            ? (earlierUploadsByWorker.get(row.provisional.workerId) ?? [])
+            : [],
           target,
           workers: (staff ? [...new Set([...row.candidateIds, ...(row.ssnWorkerId ? [row.ssnWorkerId] : [])])] : row.reportedWorkerIds)
             .map((id) => visibleWorker(row, id)).filter(Boolean),
@@ -638,7 +702,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
             : stopped ? employerOptions(row)
               : scan.mode === "stop_and_resolve" && d && !d.byStaff && d.kind !== "review_resolved" ? ["clear"] : [],
           canUploadDocument: staff ? scan.mode !== null
-            : stopped && row.scenario === "A" && reportedTarget,
+            : stopped && !isHardReject && row.scenario === "B" && reportedTarget,
           decision: d ? { kind: d.kind, byStaff: d.byStaff, decidedAt: d.decidedAt } : null,
           ...(staff && row.reviewItemId ? { reviewItemId: row.reviewItemId, reviewStatus: review?.status ?? null,
             employerWaiting: review?.employerWaiting ?? false } : {}),
@@ -680,7 +744,8 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
       if (scan.mode === null) throw refused("The duplicate-worker upload mode is not set: rows post as before and need no decision");
       if (scan.mode !== (await currentVerifyMode())) throw refused("The duplicate-worker upload setting changed. Run Verify Workers again.");
       const staff = await isStaff(ctx);
-      const userId = await actorId(ctx);
+      const actor = await actorInfo(ctx);
+      const userId = actor.userId;
       const body = (ctx.req as any).body ?? {};
       const input = ctx.file
         ? { rowIndex: Number(body.rowIndex), action: "ssn_changed", workerId: typeof body.workerId === "string" ? body.workerId : null }
@@ -690,7 +755,8 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
       const key = String(row.rowIndex);
       const existing = decisionFor(row, readDecisions(data));
       if (existing?.kind === "review_resolved") throw refused("The fund already resolved this row");
-      const stopped = scan.mode === "stop_and_resolve" && row.stops && !existing;
+      const isHardReject = !!(row.hardReject || row.provisional.action === "reject");
+      const stopped = (isHardReject || (scan.mode === "stop_and_resolve" && row.stops)) && !existing;
 
       if (input.action === "clear") {
         if (!existing) return { data: {} };
@@ -707,7 +773,8 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         return { data: {} };
       }
 
-      // Employers only act on stopped rows, and only with the section 3 options.
+      // Employers only act on stopped rows, never on hard-reject rows.
+      if (!staff && isHardReject) throw forbidden("This row must be fixed in your file and re-uploaded.");
       if (!staff && !stopped) throw forbidden("Only the fund can change how this row is matched");
 
       const { mappedRows } = await engine.loadMappedRows(ctx.wizardId);
@@ -716,16 +783,40 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         throw refused("The file changed since Verify Workers ran. Run it again.");
       }
       const ssnValid = !!p.padded && validateSSN(p.padded).valid;
+      const targetReported = !!row.provisional.workerId && row.reportedWorkerIds.includes(row.provisional.workerId);
       let result: VerifyRowDecision;
       let scenario: VerifyScenario = row.scenario;
+      let employerAcknowledgment: EmployerAcknowledgment | null = null;
+      let documentAttached: boolean | undefined;
+      let explicitReviewReason: string | null = null;
 
-      if (input.action === "attach") {
-        const workerId = typeof input.workerId === "string" ? input.workerId : "";
-        if (!staff && !row.reportedWorkerIds.includes(workerId)) throw forbidden("Choose one of the workers you report");
-        if (staff && !(await ctx.storage.workers.getWorker(workerId))) throw refused("That worker does not exist");
-        if (row.ssnWorkerId && row.ssnWorkerId !== workerId && ssnValid && staff === false) {
-          throw forbidden("This SSN belongs to another worker. Fix the file or contact the fund.");
+      if (input.action === "acknowledge_a") {
+        if (staff) throw refused("Use Attach to choose a worker as staff");
+        if (row.scenario !== "A" || row.level !== "strong" || !row.provisional.workerId || !targetReported) {
+          throw forbidden("Acknowledgment is only available for a Scenario A strong match on a worker you report");
         }
+        const workerId = row.provisional.workerId;
+        const acknowledgedAt = new Date().toISOString();
+        employerAcknowledgment = {
+          userId: actor.userId,
+          userEmail: actor.userEmail,
+          userName: actor.userName,
+          acknowledgedAt,
+        };
+        scenario = "A";
+        result = {
+          action: "attach",
+          workerId,
+          recordAlias: false,
+          replaceSsn: false,
+          createWithoutSsn: false,
+          recordSystemId: { kind: "reported_unconfirmed" },
+        };
+        explicitReviewReason = WHICH_SSN_REVIEW_REASON;
+      } else if (input.action === "attach") {
+        if (!staff) throw forbidden("Use the available resolution options for this row or contact the fund");
+        const workerId = typeof input.workerId === "string" ? input.workerId : "";
+        if (!(await ctx.storage.workers.getWorker(workerId))) throw refused("That worker does not exist");
         const holderMatches = row.ssnWorkerId === workerId;
         result = {
           action: "attach", workerId, recordAlias: true, replaceSsn: false, createWithoutSsn: false,
@@ -733,7 +824,13 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
             : ssnValid ? { kind: "reported_unconfirmed" } : { kind: "alt_tax_id" },
         };
       } else if (input.action === "create") {
-        if (!staff) throw forbidden("Only the fund can create a new worker for a stopped row");
+        if (!staff) {
+          const allowedB = row.scenario === "B" && targetReported && !row.ssnWorkerId && ssnValid;
+          const allowedMediumDup = row.scenario === "new_worker" && row.level === "medium" && !row.ssnWorkerId && ssnValid;
+          if (!allowedB && !allowedMediumDup) {
+            throw forbidden("Only the fund can create a new worker for a stopped row");
+          }
+        }
         result = {
           action: "create", workerId: null, recordAlias: false, replaceSsn: false,
           createWithoutSsn: !ssnValid || !!row.ssnWorkerId,
@@ -743,10 +840,9 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         const workerId = typeof input.workerId === "string" && input.workerId ? input.workerId : row.provisional.workerId;
         if (!workerId) throw refused("Choose the worker whose SSN changed");
         if (!staff) {
-          if (row.scenario !== "A" || workerId !== row.provisional.workerId || !row.reportedWorkerIds.includes(workerId)) {
-            throw forbidden("An SSN document can only be uploaded for a worker you report on a Scenario A row");
+          if (row.scenario !== "B" || workerId !== row.provisional.workerId || !row.reportedWorkerIds.includes(workerId)) {
+            throw forbidden("SSN change can only be reported for a worker you report on a Scenario B row");
           }
-          if (!ctx.file) throw refused("Upload the SSN card or SSA letter");
         }
         // Check B3 ownership refusal BEFORE saving any uploaded document so
         // a refused attempt never leaves a stray file on the worker.
@@ -759,8 +855,12 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
             middle: w.middle, family: w.family, ssn: w.ssn, birthDate: w.birthDate })) });
         }
         const settings = await getWorkerMatchSettings();
+        // Employer Scenario B "SSN changed" from an upload NEVER replaces the
+        // worker's actual SSN directly: always pass hasDocument: false for
+        // employers so replaceSsn stays false and Reported SSN (unconfirmed) is
+        // recorded for fund review. Staff keep their existing documented path.
         const r = classifyUploadRowScenario({ row: p.identity, candidates, settings: classifierSettings(settings),
-          override: { kind: "ssn_changed", workerId, hasDocument: !!ctx.file } });
+          override: { kind: "ssn_changed", workerId, hasDocument: staff ? !!ctx.file : false } });
         if (r.refused) {
           const details = r.refusedOwnerWorkerId
             ? {
@@ -783,6 +883,16 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         }
         scenario = "B";
         result = storedDecision(r.decision, documentFileId);
+        if (!staff) {
+          result = {
+            ...result,
+            replaceSsn: false,
+            recordSystemId: { kind: "reported_unconfirmed" },
+            ...(documentFileId ? { documentFileId } : {}),
+          };
+          documentAttached = !!documentFileId;
+          explicitReviewReason = EMPLOYER_REPORTS_SSN_CHANGED_REVIEW_REASON;
+        }
       } else {
         throw refused(`Unknown action "${String(input.action)}"`);
       }
@@ -802,29 +912,71 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
             await ctx.storage.workerIdentityReview.resolve(freshRow.reviewItemId, { status: same ? "confirmed" : "changed",
               resolvedBy: userId, decision: input.action! });
           } else {
-            await ctx.storage.workerIdentityReview.setEmployerWaiting(freshRow.reviewItemId, false);
+            const patch: Record<string, unknown> = {};
+            if (employerAcknowledgment) patch.employerAcknowledgment = employerAcknowledgment;
+            if (explicitReviewReason) {
+              patch.reason = explicitReviewReason;
+              patch.reviewReason = explicitReviewReason;
+            }
+            if (typeof documentAttached === "boolean") {
+              patch.documentAttached = documentAttached;
+              patch.documentFileId = result.documentFileId ?? null;
+            }
+            if (Object.keys(patch).length > 0 && typeof ctx.storage.workerIdentityReview.updateOpenProvisional === "function") {
+              await ctx.storage.workerIdentityReview.updateOpenProvisional(freshRow.reviewItemId, patch, false);
+            } else {
+              await ctx.storage.workerIdentityReview.setEmployerWaiting(freshRow.reviewItemId, false);
+            }
           }
         }
+        const computedReviewReason = explicitReviewReason
+          ?? (leavesSsnQuestion(result) || (scenario === "B" && !result.replaceSsn)
+            ? ssnQuestionReviewReason(scenario, freshRow.reviewReason)
+            : freshRow.reviewReason);
         decisions[key] = {
           kind: input.action as StoredDecision["kind"],
           result,
           scenario,
-          // A staff decision is the review. An employer's choice (including a
-          // documented SSN change) stays open for the fund, and Process turns
-          // the stopped item into a posted one.
+          // A staff decision is the review. An employer's choice stays open for
+          // the fund, and Process turns the stopped item into a posted one.
           // A staff decision answers "which worker" only: a reported SSN saved
           // unconfirmed still leaves an SSN review item for the fund.
           openReview: !staff || leavesSsnQuestion(result),
-          reviewReason: leavesSsnQuestion(result) || (scenario === "B" && !result.replaceSsn)
-            ? ssnQuestionReviewReason(scenario, freshRow.reviewReason)
-            : freshRow.reviewReason,
+          reviewReason: computedReviewReason,
           rowKey: freshRow.rowKey,
           decidedBy: userId,
           byStaff: staff,
           decidedAt: new Date().toISOString(),
+          ...(employerAcknowledgment ? { employerAcknowledgment } : {}),
+          ...(typeof documentAttached === "boolean" ? { documentAttached } : {}),
         };
         return true;
       });
+
+      // Scenario A strong acknowledgment: also record actor and timestamp on
+      // the worker's log (never logging full SSN digits).
+      if (employerAcknowledgment && result.workerId) {
+        storageLogger.info("Employer acknowledged Scenario A SSN mismatch", {
+          module: "workers.identity-review",
+          operation: "employerAcknowledgment",
+          entity_id: result.workerId,
+          host_entity_id: result.workerId,
+          user_id: employerAcknowledgment.userId,
+          user_email: employerAcknowledgment.userEmail,
+          description: `Employer user ${employerAcknowledgment.userName ?? employerAcknowledgment.userEmail ?? employerAcknowledgment.userId ?? "unknown"} acknowledged Scenario A SSN mismatch (uploaded SSN ending ${last4(p.padded) ?? "????"}) on upload row ${row.rowIndex + 1} at ${employerAcknowledgment.acknowledgedAt}`,
+          meta: {
+            wizardId: ctx.wizardId,
+            rowIndex: row.rowIndex,
+            employerId: ctx.wizard.entityId ?? null,
+            reviewItemId: row.reviewItemId ?? null,
+            uploadedSsnLast4: last4(p.padded),
+            acknowledgedBy: employerAcknowledgment.userId,
+            acknowledgedByEmail: employerAcknowledgment.userEmail,
+            acknowledgedByName: employerAcknowledgment.userName,
+            acknowledgedAt: employerAcknowledgment.acknowledgedAt,
+          },
+        });
+      }
       return { data: {} };
     },
   };

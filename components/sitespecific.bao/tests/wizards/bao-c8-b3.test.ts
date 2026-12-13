@@ -53,7 +53,10 @@ vi.mock("../../../../server/storage/transaction-context", () => ({
 
 import { storage } from "../../../../server/storage";
 import {
+  B3_SSN_BELONGS_TO_DIFFERENT_WORKER_MESSAGE,
+  BaoMonthlyHoursCorrectionWizard,
   BaoMonthlyHoursWizard,
+  SSN_BELONGS_TO_DIFFERENT_PERSON_MESSAGE,
   UNMATCHED_INVALID_SSN_MESSAGE,
 } from "../../server/plugins/wizards/engine/types/bao_monthly_hours";
 import {
@@ -90,7 +93,11 @@ beforeEach(() => {
   vi.spyOn(storage.wizards, "getById").mockResolvedValue({ id: "wiz-1", entityId: "emp-1" } as any);
   vi.spyOn(storage.wizards, "mergeData").mockResolvedValue({ id: "wiz-1" } as any);
   vi.spyOn(storage.wizardEmploymentStatusMappings, "getByEmployer").mockResolvedValue([]);
+  vi.spyOn(storage.workers, "getWorkersBySSNs").mockResolvedValue(new Map());
+  vi.spyOn(storage.workers, "getWorkerBySSN").mockResolvedValue(undefined);
   vi.spyOn(storage.workers, "findWorkerMatchCandidates").mockImplementation(async () => state.candidates);
+  vi.spyOn(storage.workerIdentityReview, "loadWorkerIdentities").mockImplementation(async () => state.identities);
+  vi.spyOn(storage.workerIdentityReview, "workersReportedByEmployer").mockResolvedValue(new Set());
 });
 
 describe("C8: unmatched invalid SSN validation", () => {
@@ -326,4 +333,149 @@ describe("Worker Identity Review: B3 detail and deferred alias confirm", () => {
       decision: "confirmed",
     });
   });
+
+  it("getIdentityReviewDetail surfaces Scenario A employerAcknowledgment and Scenario B documentAttached status", async () => {
+    const item = {
+      id: "rev-b-doc",
+      scenario: "B",
+      wizardId: "wiz-1",
+      rowIndex: 0,
+      employerId: "emp-1",
+      workerId: "wY",
+      payload: { firstName: "Patricia", lastName: "Lindqvist", ssn: "534-12-9876", dateOfBirth: "1971-11-30" },
+      provisional: {
+        action: "attach",
+        workerId: "wY",
+        reviewReason: "Employer reports this worker's SSN changed",
+        documentAttached: true,
+        documentFileId: "file-99",
+        employerAcknowledgment: {
+          userId: "u-1",
+          userEmail: "hr@example.org",
+          userName: "Jamie HR",
+          acknowledgedAt: "2026-12-10T15:00:00.000Z",
+        },
+      },
+      status: "open",
+      employerWaiting: false,
+      resolvedBy: null,
+      resolvedAt: null,
+      note: null,
+      createdAt: new Date("2026-12-10T15:00:00Z"),
+      employerName: "Test Employer",
+      uploadYear: 2026,
+      uploadMonth: 11,
+      wizardType: "bao_monthly_hours",
+      wizardStatus: "completed",
+      resolvedByEmail: null,
+    };
+    vi.spyOn(storage.workerIdentityReview, "listView").mockResolvedValue([item] as any);
+    vi.spyOn(storage.workerIdentityReview, "loadWorkerIdentities").mockResolvedValue(new Map([
+      ["wY", { workerId: "wY", siriusId: "1001", displayName: "Patricia Lindqvist", given: "Patricia", middle: null, family: "Lindqvist", birthDate: "1971-11-30", ssn: "523456789" }],
+    ]) as any);
+    vi.spyOn(storage.workerSsnIdentity, "listSystemIds").mockResolvedValue([
+      { id: "sys-1", workerId: "wY", typeId: "system:ssn-reported-unconfirmed", value: "534129876", data: {} } as any,
+    ]);
+    const detail = await getIdentityReviewDetail("rev-b-doc", true);
+    expect(detail.reason).toBe("Employer reports this worker's SSN changed");
+    expect(detail.documentAttached).toBe(true);
+    expect(detail.documentFileId).toBe("file-99");
+    expect(detail.employerAcknowledgment).toEqual({
+      userId: "u-1",
+      userEmail: "hr@example.org",
+      userName: "Jamie HR",
+      acknowledgedAt: "2026-12-10T15:00:00.000Z",
+    });
+  });
+});
+
+describe("B3 and D8 hard validation rejects across all upload modes + employer-scoped D8 hint", () => {
+  const WORKER_X = {
+    workerId: "wX",
+    siriusId: "1001",
+    displayName: "Michael Alvarez",
+    given: "Michael",
+    middle: null,
+    family: "Alvarez",
+    birthDate: "1985-03-02",
+    ssn: "199111112",
+  };
+  const WORKER_Y = {
+    workerId: "wY",
+    siriusId: "1002",
+    displayName: "Patricia Lindqvist",
+    given: "Patricia",
+    middle: null,
+    family: "Lindqvist",
+    birthDate: "1971-11-30",
+    ssn: "523456789",
+  };
+
+  for (const mode of [null, "post_and_flag", "stop_and_resolve"] as const) {
+    it(`rejects D8 on Validate in mode=${String(mode)} and appends hint ONLY when matched worker is reported by uploading employer`, async () => {
+      state.uploadMode = mode;
+      const incoming = normalizeIdentity({
+        given: "P", family: "Lindqvist", birthDate: "1971-11-30", ssn: "199111112",
+      });
+      const yNorm = normalizeIdentity({
+        given: WORKER_Y.given, family: WORKER_Y.family, birthDate: WORKER_Y.birthDate, ssn: WORKER_Y.ssn,
+      });
+      state.candidates = [{ workerId: WORKER_Y.workerId, score: scoreWorkerMatch(incoming, yNorm) }];
+      state.identities = new Map([
+        [WORKER_X.workerId, WORKER_X],
+        [WORKER_Y.workerId, WORKER_Y],
+      ]);
+      vi.mocked(storage.workers.getWorkersBySSNs).mockResolvedValue(new Map([[WORKER_X.ssn, { id: WORKER_X.workerId }]]) as any);
+
+      // Case 1: Uploading employer does NOT report worker Y -> no hint, no worker name leak.
+      vi.mocked(storage.workerIdentityReview.workersReportedByEmployer).mockResolvedValue(new Set());
+      const wizard = new BaoMonthlyHoursWizard();
+      const row = validRow({ ssn: "199-11-1112", firstName: "P", lastName: "Lindqvist", dateOfBirth: "1971-11-30" });
+      vi.spyOn(wizard, "loadMappedRows").mockResolvedValue({ mappedRows: [row], mode: "create" } as any);
+      const resNoHint = await wizard.validateFeedData("wiz-1");
+      expect(resNoHint.invalidRows).toBe(1);
+      expect(resNoHint.errors[0].message).toBe(SSN_BELONGS_TO_DIFFERENT_PERSON_MESSAGE);
+      expect(resNoHint.errors[0].message).not.toContain("Patricia");
+      expect(resNoHint.errors[0].message).not.toContain("Michael");
+      expect((resNoHint.errors[0] as any).hintWorkerId).toBeUndefined();
+
+      // Case 2: Uploading employer DOES report worker Y -> appends hint with name + SSN last 4 + hintWorkerId.
+      vi.mocked(storage.workerIdentityReview.workersReportedByEmployer).mockResolvedValue(new Set([WORKER_Y.workerId]));
+      const resWithHint = await wizard.validateFeedData("wiz-1");
+      expect(resWithHint.invalidRows).toBe(1);
+      expect(resWithHint.errors[0].message).toBe(
+        `${SSN_BELONGS_TO_DIFFERENT_PERSON_MESSAGE} A worker you report, Patricia Lindqvist, SSN ending 6789, has this name and date of birth. Did you mean their SSN?`,
+      );
+      expect((resWithHint.errors[0] as any).hintWorkerId).toBe(WORKER_Y.workerId);
+    });
+
+    it(`rejects B3 on Validate in mode=${String(mode)} for both monthly uploads and corrections`, async () => {
+      state.uploadMode = mode;
+      const incoming = normalizeIdentity({
+        given: "Patricia", family: "Lindqvist", birthDate: "1971-11-30", ssn: "199111112",
+      });
+      const yNorm = normalizeIdentity({
+        given: WORKER_Y.given, family: WORKER_Y.family, birthDate: WORKER_Y.birthDate, ssn: WORKER_Y.ssn,
+      });
+      state.candidates = [{ workerId: WORKER_Y.workerId, score: scoreWorkerMatch(incoming, yNorm) }];
+      state.identities = new Map([
+        [WORKER_X.workerId, WORKER_X],
+        [WORKER_Y.workerId, WORKER_Y],
+      ]);
+      vi.mocked(storage.workers.getWorkersBySSNs).mockResolvedValue(new Map([[WORKER_X.ssn, { id: WORKER_X.workerId }]]) as any);
+      vi.mocked(storage.workerIdentityReview.workersReportedByEmployer).mockResolvedValue(new Set());
+
+      const row = validRow({ ssn: "199-11-1112", firstName: "Patricia", lastName: "Lindqvist", dateOfBirth: "1971-11-30" });
+      for (const wizard of [new BaoMonthlyHoursWizard(), new BaoMonthlyHoursCorrectionWizard()]) {
+        vi.spyOn(wizard, "loadMappedRows").mockResolvedValue({ mappedRows: [row], mode: "create" } as any);
+        const res = await wizard.validateFeedData("wiz-1");
+        expect(res.invalidRows).toBe(1);
+        expect(res.errors[0]).toMatchObject({
+          rowIndex: 0,
+          field: "ssn",
+          message: B3_SSN_BELONGS_TO_DIFFERENT_WORKER_MESSAGE,
+        });
+      }
+    });
+  }
 });

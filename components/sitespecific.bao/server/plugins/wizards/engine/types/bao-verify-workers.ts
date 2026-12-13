@@ -35,12 +35,12 @@ export function currentVerifyModeSync(): VerifyMode {
 
 /** What Process does with a row's worker. The SSN value is re-read from the file. */
 export interface VerifyRowDecision {
-  action: "attach" | "create";
+  action: "attach" | "create" | "reject";
   workerId: string | null;
   recordAlias: boolean;
   recordSystemId: { kind: AltSsnKind; subtype?: AltTaxIdSubtype } | null;
   replaceSsn: boolean;
-  /** replaceSsn: the SSN document (worker entity file id). */
+  /** replaceSsn or employer-reported SSN change: the SSN document (worker entity file id). */
   documentFileId?: string | null;
   createWithoutSsn: boolean;
 }
@@ -74,6 +74,8 @@ export interface VerifyRow {
   reviewReason: string | null;
   stops: boolean;
   stopReason: string | null;
+  /** Hard validation reject (B3/D8) independent of upload mode and stop levels. */
+  hardReject?: boolean;
   provisional: VerifyRowDecision;
   /** Workers the library matched (ids only). */
   candidateIds: string[];
@@ -97,8 +99,15 @@ export interface VerifyScan {
   impactKey?: string;
 }
 
-export type VerifyDecisionKind = "attach" | "create" | "ssn_changed" | "provisional" | "review_resolved";
-export const VERIFY_DECISION_KINDS: readonly VerifyDecisionKind[] = ["attach", "create", "ssn_changed", "provisional", "review_resolved"];
+export type VerifyDecisionKind = "attach" | "create" | "ssn_changed" | "acknowledge_a" | "provisional" | "review_resolved";
+export const VERIFY_DECISION_KINDS: readonly VerifyDecisionKind[] = ["attach", "create", "ssn_changed", "acknowledge_a", "provisional", "review_resolved"];
+
+export interface EmployerAcknowledgment {
+  userId: string | null;
+  userEmail: string | null;
+  userName: string | null;
+  acknowledgedAt: string;
+}
 
 export interface StoredDecision {
   kind: VerifyDecisionKind;
@@ -112,15 +121,23 @@ export interface StoredDecision {
   decidedBy: string | null;
   byStaff: boolean;
   decidedAt: string;
+  /** Scenario A strong employer acknowledgment (actor + timestamp). */
+  employerAcknowledgment?: EmployerAcknowledgment | null;
+  /** Scenario B employer SSN change: whether a supporting document was provided. */
+  documentAttached?: boolean;
 }
 
 export const WHICH_SSN_REVIEW_REASON = "Which SSN is right?";
 export const POSSIBLE_CHANGED_SSN_REVIEW_REASON = "New SSN reported for this worker: SSN changed or a different person?";
+export const EMPLOYER_REPORTS_SSN_CHANGED_REVIEW_REASON = "Employer reports this worker's SSN changed";
 export const REPORTED_SSN_BELONGS_TO_OTHER_REVIEW_REASON = "Reported SSN belongs to another worker";
 
 /** Review title for a row that leaves an unconfirmed reported SSN for staff. */
 export function ssnQuestionReviewReason(scenario: VerifyScenario, existingReason?: string | null): string {
   if (scenario === "B") {
+    if (existingReason === EMPLOYER_REPORTS_SSN_CHANGED_REVIEW_REASON) {
+      return EMPLOYER_REPORTS_SSN_CHANGED_REVIEW_REASON;
+    }
     if (existingReason && existingReason.startsWith(REPORTED_SSN_BELONGS_TO_OTHER_REVIEW_REASON)) {
       return existingReason;
     }
@@ -180,6 +197,9 @@ export interface EffectivePlan {
   openReview: boolean;
   reviewReason: string | null;
   source: "provisional" | "staff" | "employer" | "review";
+  decidedBy?: string | null;
+  employerAcknowledgment?: EmployerAcknowledgment | null;
+  documentAttached?: boolean;
 }
 
 /** What processing does with one uploaded row. */
@@ -200,19 +220,30 @@ export function planRow(data: any, rowIndex: number): VerifyRowPlan | null {
   if (!scan) return null;
   const row = scan.rows.find((r) => r.rowIndex === rowIndex);
   if (!row) return null;
+  const d = decisionFor(row, readDecisions(data));
+  if ((row.hardReject || row.provisional.action === "reject") && !d) {
+    return { action: "block", row, message: row.stopReason ?? "This SSN belongs to someone with a different name and birth date. Please check your file." };
+  }
   if (scan.mode === null) {
     return row.flagged ? { action: "warn", warning: `warning: ${NOT_REVIEWED_WARNING}`, row } : null;
   }
-  const d = decisionFor(row, readDecisions(data));
   if (!d && scan.mode === "stop_and_resolve" && row.stops) {
     return { action: "block", row, message: `Stopped in Verify Workers: ${row.stopReason ?? "this row must be resolved first"}` };
   }
   const plan: EffectivePlan = d
-    ? { row, decision: d.result, scenario: d.scenario, openReview: d.openReview, reviewReason: d.reviewReason,
-      source: d.kind === "review_resolved" ? "review" : d.byStaff ? "staff" : "employer" }
+    ? {
+      row, decision: d.result, scenario: d.scenario, openReview: d.openReview, reviewReason: d.reviewReason,
+      source: d.kind === "review_resolved" ? "review" : d.byStaff ? "staff" : "employer",
+      decidedBy: d.decidedBy,
+      employerAcknowledgment: d.employerAcknowledgment ?? null,
+      documentAttached: d.documentAttached,
+    }
     : { row, decision: row.provisional, scenario: row.scenario, openReview: row.openReview,
       reviewReason: row.reviewReason, source: "provisional" };
   const label = scenarioShortLabel(plan.scenario);
+  if (plan.decision.action === "reject") {
+    return { action: "block", row, message: row.stopReason ?? "This SSN belongs to someone with a different name and birth date. Please check your file." };
+  }
   if (plan.decision.action === "attach" && plan.decision.workerId) {
     return { action: "use", workerId: plan.decision.workerId, ...plan,
       message: `${label}: posted to the existing worker${plan.openReview ? " (flagged for fund review)" : ""}` };
@@ -225,22 +256,30 @@ export function scenarioShortLabel(s: VerifyScenario): string {
   return s === "exact" ? "Matched by an alternate ID" : s === "new_worker" ? "Possible duplicate" : `Scenario ${s}`;
 }
 
-/** Stopped rows with no decision yet (stop_and_resolve only). */
+/** Stopped rows with no decision yet (stop_and_resolve, plus any hard-reject row in every mode). */
 export function blockingRows(data: any): VerifyRow[] {
   const scan = readScan(data);
-  if (!scan || scan.mode !== "stop_and_resolve") return [];
+  if (!scan) return [];
   const decisions = readDecisions(data);
-  return scan.rows.filter((r) => r.stops && !decisionFor(r, decisions));
+  return scan.rows.filter((r) =>
+    (r.hardReject || r.provisional.action === "reject" || (scan.mode === "stop_and_resolve" && r.stops))
+    && !decisionFor(r, decisions));
 }
 
 /**
  * Why Process must not run yet, from Verify's point of view. `mode` is the
  * setting NOW: a scan made under another mode must be redone. With the mode
- * unset nothing is ever refused (today's behaviour).
+ * unset nothing is ever refused unless a hard-reject row is present.
  */
 export function verifyProcessBlocker(data: any, mode: VerifyMode = currentVerifyModeSync()): string | undefined {
-  if (mode === null) return undefined;
   const scan = readScan(data);
+  if (mode === null) {
+    const hardBlocked = blockingRows(data).length;
+    if (hardBlocked > 0) {
+      return `${hardBlocked} row${hardBlocked === 1 ? " is" : "s are"} rejected in Verify Workers. Fix the file and upload it again.`;
+    }
+    return undefined;
+  }
   if (!scan) return "Run Verify Workers before processing: duplicate-worker checks are required.";
   if (scan.mode !== mode) return "The duplicate-worker upload setting changed. Run Verify Workers again before processing.";
   const blocked = blockingRows(data).length;

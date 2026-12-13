@@ -163,6 +163,19 @@ function toListItem(item: WorkerIdentityReviewView, identities: Map<string, Work
     const otherName = other ? (other.displayName || [other.given, other.family].filter(Boolean).join(" ") || null) : null;
     if (otherName) reason = `${(uploadBridge?.reportedSsnBelongsToOtherReason ?? 'Reported SSN belongs to another worker')} (${otherName})`;
   }
+  const rawAck = p.employerAcknowledgment && typeof p.employerAcknowledgment === "object"
+    ? p.employerAcknowledgment as Record<string, unknown>
+    : null;
+  const employerAcknowledgment = rawAck && typeof rawAck.acknowledgedAt === "string"
+    ? {
+      userId: typeof rawAck.userId === "string" ? rawAck.userId : null,
+      userEmail: typeof rawAck.userEmail === "string" ? rawAck.userEmail : null,
+      userName: typeof rawAck.userName === "string" ? rawAck.userName : null,
+      acknowledgedAt: rawAck.acknowledgedAt,
+    }
+    : null;
+  const documentAttached = typeof p.documentAttached === "boolean" ? p.documentAttached : null;
+  const documentFileId = typeof p.documentFileId === "string" && p.documentFileId ? p.documentFileId : null;
   return {
     id: item.id,
     scenario: item.scenario,
@@ -176,6 +189,9 @@ function toListItem(item: WorkerIdentityReviewView, identities: Map<string, Work
     uploaded,
     worker: workerId ? summary(workerId, identities.get(workerId)) : null,
     employerWaiting: item.employerWaiting,
+    employerAcknowledgment,
+    documentAttached,
+    documentFileId,
     createdAt: created.toISOString(),
     daysOpen: Math.max(0, Math.floor((now - created.getTime()) / DAY_MS)),
   };

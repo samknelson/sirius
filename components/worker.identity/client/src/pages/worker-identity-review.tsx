@@ -9,7 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiRequest, getApiErrorMessage } from "@/lib/queryClient";
 import {
-  REVIEW_ITEMS_KEY, UploadedIdentity, WorkerIdentity, formatUploadMonth,
+  REVIEW_ITEMS_KEY, UploadedIdentity, WorkerIdentity, formatInstant, formatUploadMonth,
 } from "../components/worker-identity-review/format";
 
 /** Staff list of open Worker Identity Review items (duplicate-workers v2, section 6). */
@@ -66,6 +66,16 @@ export default function WorkerIdentityReviewPage() {
                           )}
                           <div className="text-sm font-medium">{item.scenarioLabel}</div>
                           {item.reason && <div className="text-xs text-muted-foreground">{item.reason}</div>}
+                          {item.employerAcknowledgment && (
+                            <div className="text-xs text-muted-foreground" data-testid={`text-ack-${item.id}`}>
+                              Acknowledged by {item.employerAcknowledgment.userName || item.employerAcknowledgment.userEmail || item.employerAcknowledgment.userId || "employer"} ({formatInstant(item.employerAcknowledgment.acknowledgedAt)})
+                            </div>
+                          )}
+                          {typeof item.documentAttached === "boolean" && (
+                            <Badge variant={item.documentAttached ? "secondary" : "outline"} data-testid={`badge-doc-${item.id}`}>
+                              {item.documentAttached ? "SSN document provided" : "No SSN document provided"}
+                            </Badge>
+                          )}
                         </div>
                       </TableCell>
                       <TableCell className="align-top text-sm">

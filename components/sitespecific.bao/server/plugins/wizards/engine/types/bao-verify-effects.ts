@@ -121,6 +121,12 @@ export async function applyVerifySideEffects(plan: PostedPlan, ctx: {
           createWithoutSsn: d.createWithoutSsn,
           candidateIds: plan.row.candidateIds,
           ssnWorkerId: plan.row.ssnWorkerId ?? null,
+          ...(plan.employerAcknowledgment ? { employerAcknowledgment: plan.employerAcknowledgment } : {}),
+          ...(typeof plan.documentAttached === "boolean"
+            ? { documentAttached: plan.documentAttached, documentFileId: d.documentFileId ?? null }
+            : d.documentFileId
+              ? { documentAttached: true, documentFileId: d.documentFileId }
+              : {}),
           problems,
           applied: done,
         },
@@ -133,13 +139,28 @@ export async function applyVerifySideEffects(plan: PostedPlan, ctx: {
     }
   }
 
-  // Staff deciding "a new worker" also records that the matched workers are
-  // different people, so the pair is not flagged again.
-  if (plan.source === "staff" && d.action === "create" && ctx.isNewWorker) {
-    for (const other of plan.row.candidateIds) {
-      if (other === workerId) continue;
-      await storage.workerIdentityReview.recordNotDuplicate(workerId, other, null,
-        "Recorded as a different person in the monthly hours upload Verify Workers step");
+  // Staff deciding "a new worker" — or an employer choosing "This is a
+  // different person, create a new worker" on Scenario B — records that the
+  // matched workers are different people, so the pair is not flagged again.
+  if (d.action === "create" && ctx.isNewWorker) {
+    if (plan.source === "staff") {
+      for (const other of plan.row.candidateIds) {
+        if (other === workerId) continue;
+        await storage.workerIdentityReview.recordNotDuplicate(workerId, other, plan.decidedBy ?? null,
+          "Recorded as a different person in the monthly hours upload Verify Workers step");
+      }
+    } else if (plan.source === "employer" && plan.scenario === "B") {
+      const shownIds = [...new Set([
+        ...(plan.row.provisional.workerId && plan.row.reportedWorkerIds.includes(plan.row.provisional.workerId)
+          ? [plan.row.provisional.workerId]
+          : []),
+        ...plan.row.reportedWorkerIds,
+      ])];
+      for (const other of shownIds) {
+        if (other === workerId) continue;
+        await storage.workerIdentityReview.recordNotDuplicate(workerId, other, plan.decidedBy ?? null,
+          "Employer confirmed different person in the monthly hours upload Verify Workers step");
+      }
     }
   }
   return problems;

@@ -147,6 +147,29 @@ export default function WorkerIdentityReviewItemPage() {
                   {d.worker ? <WorkerIdentity worker={d.worker} testId="text-went-to" />
                     : <p className="text-sm text-muted-foreground">{d.heldRow ? "Not posted yet: the employer is waiting for this decision." : "No worker"}</p>}
                 </div>
+                {d.employerAcknowledgment && (
+                  <div className="space-y-1 sm:col-span-2" data-testid="text-employer-acknowledgment">
+                    <div className="text-xs font-medium uppercase text-muted-foreground">Employer acknowledgment</div>
+                    <p className="text-sm">
+                      Confirmed by {d.employerAcknowledgment.userName || d.employerAcknowledgment.userEmail || d.employerAcknowledgment.userId || "employer user"}
+                      {d.employerAcknowledgment.userEmail && d.employerAcknowledgment.userName && d.employerAcknowledgment.userName !== d.employerAcknowledgment.userEmail
+                        ? ` (${d.employerAcknowledgment.userEmail})`
+                        : ""}
+                      {" · "}
+                      {formatInstant(d.employerAcknowledgment.acknowledgedAt)}
+                    </p>
+                  </div>
+                )}
+                {typeof d.documentAttached === "boolean" && (
+                  <div className="space-y-1 sm:col-span-2" data-testid="text-ssn-document-status">
+                    <div className="text-xs font-medium uppercase text-muted-foreground">SSN document</div>
+                    <p className="text-sm">
+                      {d.documentAttached
+                        ? "Document provided by the employer (attached to this worker's Files tab)."
+                        : "No SSN document was provided by the employer."}
+                    </p>
+                  </div>
+                )}
                 {!open && (
                   <div className="space-y-1 sm:col-span-2" data-testid="text-resolution">
                     <div className="text-xs font-medium uppercase text-muted-foreground">Decision</div>

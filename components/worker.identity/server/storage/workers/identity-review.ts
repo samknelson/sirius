@@ -120,7 +120,17 @@ export interface WorkerIdentityReviewStorage {
    */
   lockWizard(wizardId: string): Promise<void>;
   setEmployerWaiting(id: string, waiting: boolean): Promise<boolean>;
+  /** Merge fields into an OPEN item's provisional JSON and optionally update employer_waiting. */
+  updateOpenProvisional(id: string, patch: Record<string, unknown>, employerWaiting?: boolean): Promise<boolean>;
   getById(id: string): Promise<WorkerIdentityReview | undefined>;
+  /** Completed monthly uploads by this employer for months where this worker has hours reported. */
+  earlierUploadsForWorker(employerId: string, workerId: string, excludeWizardId?: string | null, limit?: number): Promise<Array<{
+    wizardId: string;
+    year: number;
+    month: number;
+    type: string;
+    href: string;
+  }>>;
   /** Of `workerIds`, those with any hours ever reported by this employer. */
   workersReportedByEmployer(employerId: string, workerIds: string[]): Promise<Set<string>>;
   /** Identity fields of the given workers, for match comparison and staff display. */
@@ -252,9 +262,46 @@ export function createWorkerIdentityReviewStorage(): WorkerIdentityReviewStorage
       return rows.length > 0;
     },
 
+    async updateOpenProvisional(id, patch, employerWaiting) {
+      const provisional = Object.keys(patch).length
+        ? sql`coalesce(nullif(provisional, 'null'::jsonb), '{}'::jsonb) || ${JSON.stringify(patch)}::jsonb`
+        : sql`provisional`;
+      const rows = await getClient().update(workerIdentityReview)
+        .set({
+          provisional,
+          ...(employerWaiting !== undefined ? { employerWaiting } : {}),
+        })
+        .where(and(eq(workerIdentityReview.id, id), eq(workerIdentityReview.status, "open")))
+        .returning({ id: workerIdentityReview.id });
+      return rows.length > 0;
+    },
+
     async getById(id) {
       const [row] = await getClient().select().from(workerIdentityReview).where(eq(workerIdentityReview.id, id));
       return row;
+    },
+
+    async earlierUploadsForWorker(employerId, workerId, excludeWizardId = null, limit = 6) {
+      const result = await getClient().execute(sql`
+        SELECT DISTINCT w.id AS wizard_id, m.year, m.month, w.type
+        FROM worker_hours h
+        JOIN wizard_employer_monthly m
+          ON m.employer_id = h.employer_id AND m.year = h.year AND m.month = h.month
+        JOIN wizards w ON w.id = m.wizard_id
+        WHERE h.employer_id = ${employerId}
+          AND h.worker_id = ${workerId}
+          AND w.status = 'completed'
+          AND (${excludeWizardId ? sql`w.id <> ${excludeWizardId}` : sql`true`})
+        ORDER BY m.year DESC, m.month DESC
+        LIMIT ${limit}
+      `);
+      return (result.rows as Array<{ wizard_id: string; year: number; month: number; type: string }>).map((r) => ({
+        wizardId: r.wizard_id,
+        year: Number(r.year),
+        month: Number(r.month),
+        type: r.type,
+        href: `/wizards/${r.wizard_id}`,
+      }));
     },
 
     async workersReportedByEmployer(employerId, workerIds) {
@@ -345,6 +392,12 @@ export const workerIdentityReviewLoggingConfig: StorageLoggingConfig<WorkerIdent
       enabled: true,
       getEntityId: (args) => args[0] as string,
       getDescription: (args) => (args[1] ? "Employer now waiting on this review item" : "Employer no longer waiting on this review item"),
+    },
+    updateOpenProvisional: {
+      enabled: true,
+      getEntityId: (args) => args[0] as string,
+      logArgs: (args) => [args[0], { keys: Object.keys(args[1] ?? {}), employerWaiting: args[2] }],
+      getDescription: () => "Updated open identity review item details",
     },
     recordNotDuplicate: {
       enabled: true,

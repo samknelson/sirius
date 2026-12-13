@@ -80,7 +80,7 @@ export interface ClassifyScenarioInput {
 }
 
 export interface ProvisionalDecision {
-  action: "attach" | "create";
+  action: "attach" | "create" | "reject";
   /** The worker the row attaches to (attach only). */
   workerId: string | null;
   /** Save the row's name as an alias of the worker. */
@@ -101,10 +101,14 @@ export interface ScenarioResult {
   reviewReason: string | null;
   /** Match level that drives stop_and_resolve (null: no library level). */
   level: "strong" | "medium" | null;
-  /** True only in stop_and_resolve. */
+  /** True in stop_and_resolve when stopped, and always true on hard rejects. */
   stops: boolean;
-  /** Message for the employer when the row stops. */
+  /** Message for the employer when the row stops or is hard-rejected. */
   stopReason: string | null;
+  /** Hard validation reject (B3/D8) independent of upload mode and stop levels. */
+  hardReject: boolean;
+  /** Specific hard-reject rule code, when hardReject is true. */
+  hardRejectCode: "B3" | "D8" | null;
   /** Override refused (scenario B onto an SSN that belongs to another worker). */
   refused: string | null;
   /** Worker already holding the SSN when a Scenario B override is refused. */
@@ -130,7 +134,8 @@ export const SCENARIO_REVIEW_REASONS = {
 
 export const SCENARIO_STOP_MESSAGES = {
   invalidSsn: "This SSN isn't valid. Please check your file.",
-  differentPerson: "This SSN belongs to someone with a different name and birth date. Please check your file.",
+  differentPerson: "This SSN is on file for someone with a different name and date of birth. Please correct your file. A date of birth can't be changed without documentation; contact the fund if our records are wrong.",
+  ssnBelongsToDifferentWorker: "This SSN belongs to a different worker in our records. Please correct the SSN in your file.",
   keyingError: "This SSN differs slightly from a worker already on file. Please check your file.",
   possibleDuplicate: "This worker may already be in our system. Please check your file or contact the fund.",
 } as const;
@@ -158,13 +163,22 @@ export function classifyUploadRowScenario(input: ClassifyScenarioInput): Scenari
   const levelStops = (level: "strong" | "medium" | null) =>
     stopMode && !!level && settings.stopLevels.includes(level);
 
-  const finish = (r: Omit<ScenarioResult, "stops" | "stopReason" | "refused" | "refusedOwnerWorkerId"> & { forceStop?: string | null; stopMessage?: string }): ScenarioResult => {
-    const { forceStop, stopMessage, ...rest } = r;
-    const stops = stopMode && (!!forceStop || (r.openReview && levelStops(r.level)));
+  const finish = (
+    r: Omit<ScenarioResult, "stops" | "stopReason" | "hardReject" | "hardRejectCode" | "refused" | "refusedOwnerWorkerId"> & {
+      forceStop?: string | null;
+      stopMessage?: string;
+      hardReject?: boolean;
+      hardRejectCode?: "B3" | "D8" | null;
+    },
+  ): ScenarioResult => {
+    const { forceStop, stopMessage, hardReject = false, hardRejectCode = null, ...rest } = r;
+    const stops = hardReject || (stopMode && (!!forceStop || (r.openReview && levelStops(r.level))));
     return {
       ...rest,
       stops,
       stopReason: stops ? (forceStop || stopMessage || SCENARIO_STOP_MESSAGES.possibleDuplicate) : null,
+      hardReject,
+      hardRejectCode,
       refused: null,
       refusedOwnerWorkerId: null,
     };
@@ -185,6 +199,8 @@ export function classifyUploadRowScenario(input: ClassifyScenarioInput): Scenari
         scenario: "B",
         decision: decision({ action: "attach", workerId }),
         openReview: false, reviewReason: null, level: null, stops: stopMode, stopReason: stopMode ? SCENARIO_STOP_MESSAGES.possibleDuplicate : null,
+        hardReject: false,
+        hardRejectCode: null,
         refused: owner
           ? "This SSN belongs to another worker. That is a possible duplicate pair for the merge wizard, not an SSN change."
           : "A changed SSN must be a valid SSN.",
@@ -274,38 +290,45 @@ export function classifyUploadRowScenario(input: ClassifyScenarioInput): Scenari
         && c.score.ssnSource === "actual"
         && c.score.dob === "exact"));
       if (strongNameDob) {
+        // B3: SSN belongs to X while name+DOB match a different worker Y.
+        // Hard reject in every upload mode; never attach to Y or X.
         return finish({
           scenario: "B",
-          decision: decision({
-            action: "attach",
-            workerId: strongNameDob.workerId,
-            recordAlias: strongNameDob.score.name !== "exact",
-            recordSystemId: { kind: "reported_unconfirmed", value: row.ssn },
-          }),
-          openReview: true,
+          decision: decision({ action: "reject" }),
+          openReview: false,
           reviewReason: SCENARIO_REVIEW_REASONS.reportedSsnBelongsToOther,
           level: "strong",
-          forceStop: SCENARIO_STOP_MESSAGES.differentPerson,
-          reasons: strongNameDob.score.reasons.staff,
+          hardReject: true,
+          hardRejectCode: "B3",
+          forceStop: SCENARIO_STOP_MESSAGES.ssnBelongsToDifferentWorker,
+          reasons: s.reasons.staff,
         });
       }
+      // D8: SSN matches X exactly while both name and DOB differ.
+      // Hard reject in every upload mode; never post to X or save an alias.
+      return finish({
+        scenario: "D",
+        decision: decision({ action: "reject" }),
+        openReview: false,
+        reviewReason: SCENARIO_REVIEW_REASONS.differentPerson,
+        level: "strong",
+        hardReject: true,
+        hardRejectCode: "D8",
+        forceStop: SCENARIO_STOP_MESSAGES.differentPerson,
+        reasons: s.reasons.staff,
+      });
     }
-    const crossEmployer = !differentPerson && actualHolder.reportedByEmployer === false;
+    const crossEmployer = actualHolder.reportedByEmployer === false;
     return finish({
       scenario: "D",
       decision: decision({
         action: "attach",
         workerId: actualHolder.workerId,
-        recordAlias: !differentPerson,
+        recordAlias: true,
       }),
-      openReview: differentPerson || crossEmployer,
-      reviewReason: differentPerson
-        ? SCENARIO_REVIEW_REASONS.differentPerson
-        : crossEmployer
-          ? SCENARIO_REVIEW_REASONS.crossEmployerNameVariation
-          : null,
-      level: differentPerson ? "strong" : null,
-      forceStop: differentPerson ? SCENARIO_STOP_MESSAGES.differentPerson : null,
+      openReview: crossEmployer,
+      reviewReason: crossEmployer ? SCENARIO_REVIEW_REASONS.crossEmployerNameVariation : null,
+      level: null,
       reasons: s.reasons.staff,
     });
   }

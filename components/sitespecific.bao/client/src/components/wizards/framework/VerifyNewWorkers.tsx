@@ -30,6 +30,8 @@ import {
   OctagonAlert,
   Info,
   GitMerge,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import type { WizardStepComponentProps } from "@/components/wizards/framework/types";
 
@@ -56,6 +58,14 @@ interface ImpactView {
   workerDependent: boolean;
 }
 
+interface EarlierUploadView {
+  wizardId: string;
+  year: number;
+  month: number;
+  monthLabel: string;
+  href: string;
+}
+
 interface RowView {
   rowIndex: number;
   rowReference: string;
@@ -71,6 +81,8 @@ interface RowView {
   impact: ImpactView;
   employerNote: string | null;
   minimalEmployerPanel?: boolean;
+  hardReject?: boolean;
+  earlierUploads?: EarlierUploadView[];
   target: WorkerView | null;
   workers: WorkerView[];
   stopped: boolean;
@@ -467,9 +479,13 @@ function RowPanel({
   onUpload: (rowIndex: number, file: File, workerId?: string | null) => void;
 }) {
   const [otherWorkerId, setOtherWorkerId] = useState("");
+  const [showOtherOptions, setShowOtherOptions] = useState(false);
+  const [scenarioBFile, setScenarioBFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const uploadTargetWorkerIdRef = useRef<string | null>(null);
   const has = (o: string) => row.options.includes(o);
+  const expandableEmployerOptions = row.options.filter((o) => o !== "fix_file");
+  const canExpandOtherOptions = !row.hardReject && expandableEmployerOptions.length > 0;
   const name = [row.firstName, row.lastName].filter(Boolean).join(" ") || "(no name)";
   const id = row.rowIndex;
   const minimalEmployer = !staff && !!row.minimalEmployerPanel;
@@ -557,54 +573,181 @@ function RowPanel({
           </dl>
         )}
 
-        {/* Employer: the section 3 options, in order. */}
+        {/* Employer: fix-file primary action, with other options collapsed by default. */}
         {!staff && row.stopped && (
           <div className="rounded-md border p-3 space-y-3" data-testid={`options-${id}`}>
-            <p className="font-medium">How to resolve this row</p>
-            <ol className="list-decimal pl-5 space-y-3">
-              {has("fix_file") && (
-                <li data-testid={`option-fix-file-${id}`}>
-                  Fix the file and upload it again. {row.impact.stop?.reason}
-                </li>
-              )}
-              {has("pick_worker") && (
-                <li data-testid={`option-pick-worker-${id}`}>
-                  <span>Pick the worker this row is for:</span>
-                  <div className="flex flex-wrap gap-2 mt-1">
-                    {row.workers.map((w) => (
-                      <Button key={w.workerId} size="sm" variant="outline" disabled={busy}
-                        onClick={() => onAct(id, "attach", w.workerId)} data-testid={`button-pick-${id}-${w.workerId}`}>
-                        <UserCheck className="mr-2 h-4 w-4" /> {workerLabel(w, false)}
-                      </Button>
-                    ))}
+            <p className="font-medium" data-testid={`employer-headline-${id}`}>
+              We think you need to fix your file and upload it again.
+            </p>
+            <div className="space-y-1" data-testid={`option-fix-file-${id}`}>
+              <p className="font-medium">Fix file and re-upload</p>
+              <p className="text-muted-foreground">
+                Correct this row in your spreadsheet and return to the Upload step to upload the corrected file.
+                {row.impact.stop?.reason ? ` ${row.impact.stop.reason}` : ""}
+              </p>
+            </div>
+            {canExpandOtherOptions && (
+              <div className="border-t pt-2 space-y-3">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="px-0 h-auto font-medium text-primary hover:bg-transparent hover:underline"
+                  onClick={() => setShowOtherOptions((prev) => !prev)}
+                  data-testid={`toggle-other-options-${id}`}
+                >
+                  {showOtherOptions ? (
+                    <ChevronUp className="mr-1 h-4 w-4" />
+                  ) : (
+                    <ChevronDown className="mr-1 h-4 w-4" />
+                  )}
+                  See other ways to resolve this
+                </Button>
+                {showOtherOptions && (
+                  <div className="space-y-4 pl-2 border-l-2" data-testid={`other-options-panel-${id}`}>
+                    {has("ssn_changed") && (
+                      <div className="space-y-2" data-testid={`option-ssn-changed-${id}`}>
+                        <p className="font-medium">This is the same worker, and the SSN changed</p>
+                        <p className="text-muted-foreground">
+                          Posts these hours to {row.target?.name ?? "this worker"}, saves the uploaded SSN ({row.ssnMasked}) as unconfirmed, and sends the change to the fund for review. This does not replace the worker's SSN on file until the fund confirms it.
+                        </p>
+                        <div className="space-y-1">
+                          <label className="text-xs font-medium text-muted-foreground block" htmlFor={`employer-ssn-doc-${id}`}>
+                            SSN card or SSA letter (optional)
+                          </label>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Input
+                              id={`employer-ssn-doc-${id}`}
+                              type="file"
+                              accept=".pdf,.png,.jpg,.jpeg"
+                              className="max-w-xs"
+                              disabled={busy}
+                              data-testid={`input-employer-ssn-file-${id}`}
+                              onChange={(e) => setScenarioBFile(e.target.files?.[0] ?? null)}
+                            />
+                            {scenarioBFile && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                disabled={busy}
+                                onClick={() => setScenarioBFile(null)}
+                                data-testid={`button-clear-employer-ssn-file-${id}`}
+                              >
+                                Remove file
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => {
+                            if (scenarioBFile) {
+                              onUpload(id, scenarioBFile, row.target?.workerId ?? null);
+                              setScenarioBFile(null);
+                            } else {
+                              onAct(id, "ssn_changed", row.target?.workerId ?? null);
+                            }
+                          }}
+                          data-testid={`button-ssn-changed-employer-${id}`}
+                        >
+                          <KeyRound className="mr-2 h-4 w-4" /> This is the same worker, and the SSN changed
+                        </Button>
+                      </div>
+                    )}
+
+                    {has("create_new_b") && (
+                      <div className="space-y-2" data-testid={`option-create-new-b-${id}`}>
+                        <p className="font-medium">This is a different person, create a new worker</p>
+                        <p className="text-muted-foreground">
+                          Creates a new worker with the uploaded SSN ({row.ssnMasked}) and records that they are not a duplicate of {row.target?.name ?? "the matched worker"}.
+                        </p>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => onAct(id, "create")}
+                          data-testid={`button-create-new-b-${id}`}
+                        >
+                          <UserPlus className="mr-2 h-4 w-4" /> This is a different person, create a new worker
+                        </Button>
+                      </div>
+                    )}
+
+                    {has("create_new_possible_dup") && (
+                      <div className="space-y-2" data-testid={`option-create-new-possible-dup-${id}`}>
+                        <p className="font-medium">This is a new worker</p>
+                        <p className="text-muted-foreground">
+                          Creates a new worker with the uploaded SSN ({row.ssnMasked}).
+                        </p>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => onAct(id, "create")}
+                          data-testid={`button-create-new-possible-dup-${id}`}
+                        >
+                          <UserPlus className="mr-2 h-4 w-4" /> This is a new worker
+                        </Button>
+                      </div>
+                    )}
+
+                    {has("contact_fund") && (
+                      <div className="space-y-1" data-testid={`option-contact-fund-${id}`}>
+                        <p className="font-medium">Contact the fund</p>
+                        <p className="text-muted-foreground">
+                          Contact the fund and give them <strong>{row.rowReference}</strong> of this upload.
+                        </p>
+                        <div className="flex flex-wrap gap-4 mt-1 text-muted-foreground">
+                          {fundContact.phone && <span className="flex items-center gap-1"><Phone className="h-4 w-4" />{fundContact.phone}</span>}
+                          {fundContact.email && <span className="flex items-center gap-1"><Mail className="h-4 w-4" />{fundContact.email}</span>}
+                          {!fundContact.phone && !fundContact.email && <span>Use your usual fund contact.</span>}
+                        </div>
+                      </div>
+                    )}
+
+                    {has("acknowledge_a") && (
+                      <div className="space-y-2 border-t pt-3" data-testid={`option-acknowledge-a-${id}`}>
+                        <p className="font-medium">
+                          The SSN on file for {row.target?.name ?? "this worker"}{row.target?.ssnLast4 ? `, SSN ending ${row.target.ssnLast4}` : ""} is wrong. Use the SSN in this file (ending {row.ssnMasked.slice(-4)}) for this worker from now on.
+                        </p>
+                        <p className="text-muted-foreground">
+                          Choosing this posts these hours to <strong>{row.target?.name ?? "this worker"}</strong>, saves the uploaded SSN (<strong>{row.ssnMasked}</strong>) as Reported SSN (unconfirmed), records your name and the time you confirmed on the review item and this worker's log, and opens a fund review item ("Which SSN is right?").
+                        </p>
+                        {row.earlierUploads && row.earlierUploads.length > 0 && (
+                          <div className="text-xs text-muted-foreground space-y-1" data-testid={`earlier-uploads-${id}`}>
+                            <p className="font-medium">
+                              Earlier uploads from your organization reporting {row.target?.name ?? "this worker"}
+                              {row.target?.ssnLast4 ? ` (SSN ending ${row.target.ssnLast4})` : ""}:
+                            </p>
+                            <ul className="list-disc pl-5 space-y-0.5">
+                              {row.earlierUploads.map((u) => (
+                                <li key={u.wizardId}>
+                                  <Link href={u.href} className="text-primary hover:underline" data-testid={`link-earlier-upload-${id}-${u.wizardId}`}>
+                                    {u.monthLabel} upload
+                                  </Link>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => onAct(id, "acknowledge_a")}
+                          data-testid={`button-acknowledge-a-${id}`}
+                        >
+                          <UserCheck className="mr-2 h-4 w-4" /> The SSN on file is wrong — use ending {row.ssnMasked.slice(-4)} for {row.target?.name ?? "this worker"}
+                        </Button>
+                      </div>
+                    )}
                   </div>
-                </li>
-              )}
-              {has("ssn_document") && (
-                <li data-testid={`option-ssn-document-${id}`}>
-                  If the worker's SSN changed, upload the SSN card or SSA letter.
-                  <div className="mt-1">
-                    <Button size="sm" variant="outline" disabled={busy} onClick={() => {
-                      uploadTargetWorkerIdRef.current = row.target?.workerId ?? null;
-                      fileRef.current?.click();
-                    }}
-                      data-testid={`button-upload-ssn-${id}`}>
-                      <FileUp className="mr-2 h-4 w-4" /> Upload SSN document
-                    </Button>
-                  </div>
-                </li>
-              )}
-              {has("contact_fund") && (
-                <li data-testid={`option-contact-fund-${id}`}>
-                  Contact the fund and give them <strong>{row.rowReference}</strong> of this upload.
-                  <div className="flex flex-wrap gap-4 mt-1 text-muted-foreground">
-                    {fundContact.phone && <span className="flex items-center gap-1"><Phone className="h-4 w-4" />{fundContact.phone}</span>}
-                    {fundContact.email && <span className="flex items-center gap-1"><Mail className="h-4 w-4" />{fundContact.email}</span>}
-                    {!fundContact.phone && !fundContact.email && <span>Use your usual fund contact.</span>}
-                  </div>
-                </li>
-              )}
-            </ol>
+                )}
+              </div>
+            )}
           </div>
         )}
         {!staff && has("clear") && (

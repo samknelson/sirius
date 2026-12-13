@@ -17,8 +17,11 @@ import type { ManagedProcessRun } from '../../../../../../../server/plugins/wiza
 import { currentVerifyMode, planRow, readScan, type VerifyMode } from './bao-verify-workers';
 import { applyVerifySideEffects } from './bao-verify-effects';
 import { WORKER_MATCH_CONFIG } from '../../../../../../worker.duplicates/server/services/worker-match/config';
-import { normalizeName, normalizeSsn } from '../../../../../../worker.duplicates/server/services/worker-match/normalize';
+import { normalizeIdentity, normalizeName, normalizeSsn, type NormalizedIdentity } from '../../../../../../worker.duplicates/server/services/worker-match/normalize';
+import { compareMatchScores, scoreWorkerMatch } from '../../../../../../worker.duplicates/server/services/worker-match/score';
+import { SCENARIO_STOP_MESSAGES } from '../../../../../../worker.duplicates/server/services/worker-match/scenario';
 import { getWorkerMatchSettings } from '../../../../../../worker.duplicates/server/services/worker-match/settings';
+import { loadWorkerMatchExtras } from '../../../../../../worker.duplicates/server/storage/workers/match-index';
 import { validateSSN } from '@shared/utils/ssn';
 import { getTodayYmd } from '@shared/utils/date';
 import {
@@ -68,6 +71,15 @@ export const DOB_PLACEHOLDER_OR_FUTURE_MESSAGE =
 export const UNMATCHED_INVALID_SSN_MESSAGE =
   "This SSN isn't valid and doesn't match a worker we have. Please correct your file.";
 
+export const SSN_BELONGS_TO_DIFFERENT_PERSON_MESSAGE = SCENARIO_STOP_MESSAGES.differentPerson;
+export const B3_SSN_BELONGS_TO_DIFFERENT_WORKER_MESSAGE = SCENARIO_STOP_MESSAGES.ssnBelongsToDifferentWorker;
+
+export type BaoValidationError = ValidationError & {
+  hintWorkerId?: string;
+  hintWorkerName?: string;
+  hintWorkerSsnLast4?: string | null;
+};
+
 export function isPlaceholderOrFutureBirthDate(ymd: string, todayYmd: string = getTodayYmd()): boolean {
   return ymd < WORKER_MATCH_CONFIG.placeholderBirthDateBefore || ymd > todayYmd;
 }
@@ -75,12 +87,15 @@ export function isPlaceholderOrFutureBirthDate(ymd: string, todayYmd: string = g
 // Fund configuration is constant during one validation pass. Never share it
 // across runs: re-validation must see a changed setting.
 const validationSettings = new AsyncLocalStorage<{
+  employerId?: string | null;
   retiredMode?: Awaited<ReturnType<typeof getDcRetiredDisabilityRowMode>>;
   uploadMode?: VerifyMode;
   allowInvalidTaxId?: boolean;
   dobWarnings: SsnWarning[];
   todayYmd: string;
   invalidSsnMatchMemo: Map<string, Promise<boolean>>;
+  ssnHolders?: Map<string, { id: string }>;
+  holderIdentityMemo: Map<string, Promise<NormalizedIdentity | null>>;
 }>();
 
 /** Day-of-month used for the (earlier) Active row when an FMLA month is split. */
@@ -233,9 +248,38 @@ export class BaoMonthlyHoursWizard extends FeedWizard {
     if (!wizard) throw new Error('Wizard not found');
     return monthlyHoursPolicy.run(wizard.entityId || '', () =>
       validationSettings.run(
-        { dobWarnings: [], todayYmd: getTodayYmd(), invalidSsnMatchMemo: new Map() },
+        {
+          employerId: wizard.entityId ?? null,
+          dobWarnings: [],
+          todayYmd: getTodayYmd(),
+          invalidSsnMatchMemo: new Map(),
+          holderIdentityMemo: new Map(),
+        },
         () => super.validateFeedData(wizardId, batchSize, onProgress, runId),
       ));
+  }
+
+  protected async prepareValidationRows(rows: Record<string, any>[], mode: 'create' | 'update'): Promise<void> {
+    await super.prepareValidationRows(rows, mode);
+    const settings = validationSettings.getStore();
+    if (!settings) return;
+    if (typeof storage.workers?.getWorkersBySSNs !== 'function') return;
+    const validSsns: string[] = [];
+    for (const row of rows) {
+      const rawSsn = row.ssn !== undefined && row.ssn !== null ? String(row.ssn).trim() : '';
+      if (!rawSsn) continue;
+      const digits = rawSsn.replace(/\D/g, '');
+      const padded = digits.length > 0 && digits.length <= 9 ? digits.padStart(9, '0') : null;
+      const normalizedSsn = normalizeSsn(padded);
+      if (normalizedSsn && validateSSN(normalizedSsn).valid) {
+        validSsns.push(normalizedSsn);
+      }
+    }
+    if (validSsns.length > 0) {
+      settings.ssnHolders = await storage.workers.getWorkersBySSNs(validSsns);
+    } else {
+      settings.ssnHolders = new Map();
+    }
   }
 
   protected finalizeValidationResults(results: ValidationResults): void {
@@ -539,6 +583,143 @@ export class BaoMonthlyHoursWizard extends FeedWizard {
               message: UNMATCHED_INVALID_SSN_MESSAGE,
               value: padded ? `${padded.slice(0, 3)}-${padded.slice(3, 5)}-${padded.slice(5)}` : row.ssn,
             });
+          }
+        }
+      } else if (normalizedSsn) {
+        // B3 and D8 hard rejects: in EVERY upload mode (null, post_and_flag,
+        // stop_and_resolve), if the uploaded SSN belongs to an existing worker X
+        // whose name and DOB both differ from the row (and no other worker holds
+        // this SSN as an accepted alternate ID), reject the row at validation.
+        const settings = validationSettings.getStore();
+        let holderId: string | null = null;
+        if (settings?.ssnHolders) {
+          holderId = settings.ssnHolders.get(normalizedSsn)?.id ?? null;
+        } else if (typeof storage.workers?.getWorkersBySSNs === 'function') {
+          const fetched = await storage.workers.getWorkersBySSNs([normalizedSsn]);
+          holderId = fetched.get(normalizedSsn)?.id ?? null;
+        }
+        if (holderId && typeof storage.workerIdentityReview?.loadWorkerIdentities === 'function') {
+          const loadHolderIdentity = async (): Promise<NormalizedIdentity | null> => {
+            const [identMap, extrasMap] = await Promise.all([
+              storage.workerIdentityReview.loadWorkerIdentities([holderId!]),
+              loadWorkerMatchExtras([holderId!]).catch(() => new Map()),
+            ]);
+            const w = identMap.get(holderId!);
+            if (!w) return null;
+            const extra = extrasMap.get(holderId!);
+            return normalizeIdentity(
+              {
+                given: w.given,
+                middle: w.middle,
+                family: w.family,
+                ssn: w.ssn,
+                birthDate: w.birthDate,
+                aliases: extra?.aliases,
+                altSsns: extra?.altSsns,
+              },
+              { today: settings?.todayYmd },
+            );
+          };
+          let holderIdentity: NormalizedIdentity | null;
+          if (settings) {
+            let pending = settings.holderIdentityMemo.get(holderId);
+            if (!pending) {
+              pending = loadHolderIdentity().catch((err) => {
+                settings.holderIdentityMemo.delete(holderId!);
+                throw err;
+              });
+              settings.holderIdentityMemo.set(holderId, pending);
+            }
+            holderIdentity = await pending;
+          } else {
+            holderIdentity = await loadHolderIdentity();
+          }
+          if (holderIdentity) {
+            const firstName = row.firstName?.toString().trim() || null;
+            const lastName = row.lastName?.toString().trim() || null;
+            const parsedDob = row.dateOfBirth !== undefined && row.dateOfBirth !== null && String(row.dateOfBirth).trim() !== ''
+              ? this.normalizeUploadedDate(row.dateOfBirth)
+              : null;
+            const incoming = normalizeIdentity(
+              { given: firstName, family: lastName, ssn: normalizedSsn, birthDate: parsedDob },
+              { today: settings?.todayYmd },
+            );
+            const holderScore = scoreWorkerMatch(incoming, holderIdentity);
+            if (holderScore.name === 'none' && holderScore.dob === 'different') {
+              const candidates = typeof storage.workers?.findWorkerMatchCandidates === 'function'
+                ? await storage.workers.findWorkerMatchCandidates(
+                    { given: firstName, family: lastName, ssn: normalizedSsn, birthDate: parsedDob },
+                    { scope: 'all', today: settings?.todayYmd },
+                  )
+                : [];
+              const acceptedAltHit = candidates.some(
+                (c) =>
+                  c.workerId !== holderId &&
+                  (c.score.ssnSource === 'incorrectly_reported' ||
+                    c.score.ssnSource === 'previous' ||
+                    c.score.ssnSource === 'alt_tax_id'),
+              );
+              if (!acceptedAltHit) {
+                const isB3 = candidates.some(
+                  (c) =>
+                    c.workerId !== holderId &&
+                    c.score.level === 'strong' &&
+                    c.score.ssnSource === 'actual' &&
+                    c.score.dob === 'exact',
+                );
+                let message: string = isB3
+                  ? B3_SSN_BELONGS_TO_DIFFERENT_WORKER_MESSAGE
+                  : SSN_BELONGS_TO_DIFFERENT_PERSON_MESSAGE;
+                const hintMeta: Pick<BaoValidationError, 'hintWorkerId' | 'hintWorkerName' | 'hintWorkerSsnLast4'> = {};
+                const employerId = settings?.employerId ?? null;
+                if (!isB3 && employerId && typeof storage.workerIdentityReview?.workersReportedByEmployer === 'function') {
+                  const nameDobMatches = candidates
+                    .filter(
+                      (c) =>
+                        c.workerId !== holderId &&
+                        (c.score.level === 'strong' || c.score.level === 'medium') &&
+                        c.score.name !== 'none' &&
+                        c.score.dob !== 'different' &&
+                        c.score.dob !== 'missing',
+                    )
+                    .sort((a, b) => compareMatchScores(a.score, b.score));
+                  if (nameDobMatches.length > 0) {
+                    const reported = await storage.workerIdentityReview.workersReportedByEmployer(
+                      employerId,
+                      nameDobMatches.map((c) => c.workerId),
+                    );
+                    const hintCandidate = nameDobMatches.find((c) => reported.has(c.workerId));
+                    if (hintCandidate) {
+                      const hintIdentMap = await storage.workerIdentityReview.loadWorkerIdentities([hintCandidate.workerId]);
+                      const hintWorker = hintIdentMap.get(hintCandidate.workerId);
+                      if (hintWorker) {
+                        const hintName =
+                          hintWorker.displayName ||
+                          [hintWorker.given, hintWorker.family].filter(Boolean).join(' ') ||
+                          null;
+                        const hintDigits = String(hintWorker.ssn ?? '').replace(/\D/g, '');
+                        const hintLast4 = hintDigits.length >= 4 ? hintDigits.slice(-4) : null;
+                        if (hintName) {
+                          const who = hintLast4 ? `${hintName}, SSN ending ${hintLast4}` : hintName;
+                          message = `${SSN_BELONGS_TO_DIFFERENT_PERSON_MESSAGE} A worker you report, ${who}, has this name and date of birth. Did you mean their SSN?`;
+                          hintMeta.hintWorkerId = hintCandidate.workerId;
+                          hintMeta.hintWorkerName = hintName;
+                          hintMeta.hintWorkerSsnLast4 = hintLast4;
+                        }
+                      }
+                    }
+                  }
+                }
+                const err: BaoValidationError = {
+                  rowIndex,
+                  field: 'ssn',
+                  message,
+                  value: `***-**-${normalizedSsn.slice(-4)}`,
+                  ...hintMeta,
+                };
+                errors.push(err);
+              }
+            }
           }
         }
       }

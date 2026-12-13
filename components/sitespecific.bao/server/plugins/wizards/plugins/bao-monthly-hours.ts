@@ -43,6 +43,7 @@ import {
 import { buildVerifyStep } from "./bao-verify-step";
 import { currentVerifyMode, verifyProcessBlocker } from "../engine/types/bao-verify-workers";
 import { reconcileResolvedReviews } from "./bao-verify-step";
+import { checkAccessInline } from "../../../../../../server/services/access-policy-evaluator";
 
 /** Registered in the environment-variable registry; in-app overridable. */
 const S1_MIGRATED_UPLOAD_PROCESSING_ENABLED = "S1_MIGRATED_UPLOAD_PROCESSING_ENABLED";
@@ -295,11 +296,29 @@ function buildBaoMapStep(engine: BaoMonthlyHoursWizard): WizardStepHandler {
   return base;
 }
 
+function buildBaoValidateStep(engine: BaoMonthlyHoursWizard): WizardStepHandler {
+  const base = buildStatusMappingValidateStep(engine);
+  const baseGetData = base.getData!;
+  base.getData = async (ctx: WizardStepContext) => {
+    let staff = false;
+    try {
+      staff = (await checkAccessInline(ctx.req, "staff")).granted;
+    } catch {
+      staff = false;
+    }
+    return {
+      ...await baseGetData(ctx),
+      viewer: staff ? "staff" : "employer",
+    };
+  };
+  return base;
+}
+
 function buildBaoSteps(engine: BaoMonthlyHoursWizard, uploadDescription: string): WizardStepHandler[] {
   return [
     buildUploadStep(engine, uploadDescription),
     buildBaoMapStep(engine),
-    buildStatusMappingValidateStep(engine),
+    buildBaoValidateStep(engine),
     buildVerifyStep(engine),
     buildPreviewStep(engine),
     buildBaoProcessStep(engine),

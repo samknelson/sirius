@@ -51,6 +51,13 @@ export interface IdentityReviewUploaded {
   dateOfBirth: string | null;
 }
 
+export interface EmployerAcknowledgmentView {
+  userId: string | null;
+  userEmail: string | null;
+  userName: string | null;
+  acknowledgedAt: string;
+}
+
 export interface IdentityReviewListItem {
   id: string;
   scenario: string;
@@ -65,6 +72,12 @@ export interface IdentityReviewListItem {
   uploaded: IdentityReviewUploaded;
   worker: IdentityReviewWorkerSummary | null;
   employerWaiting: boolean;
+  /** Scenario A strong employer acknowledgment (actor and timestamp), when recorded. */
+  employerAcknowledgment?: EmployerAcknowledgmentView | null;
+  /** Scenario B employer SSN change: whether a supporting document was provided. */
+  documentAttached?: boolean | null;
+  /** Entity file ID of the attached SSN document, when provided. */
+  documentFileId?: string | null;
   createdAt: string;
   daysOpen: number;
 }
