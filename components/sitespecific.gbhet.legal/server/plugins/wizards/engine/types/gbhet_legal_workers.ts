@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import { FeedWizard, type FeedField as BaseFeedField, ValidationError, type ValidationResults, type ProcessResults, type FeedProcessingExtension } from '../../../../../../../server/plugins/wizards/engine/feed.js';
 import { WizardStatus, WizardStep, LaunchArgument } from '../../../../../../../server/plugins/wizards/engine/base.js';
+import { getPreviousCalendarMonth } from '../../../../../../../server/plugins/wizards/plugins/monthly-launch-schema';
 import { storage } from '../../../../../../../server/storage/index.js';
 import { createUnifiedOptionsStorage } from '../../../../../../../server/storage/unified-options.js';
 import { assertGbhetBenefitConfiguration } from "../../gbhet-legal-benefits";
@@ -331,26 +332,24 @@ export abstract class GbhetLegalWorkersWizard extends FeedWizard {
   }
 
   getLaunchArguments(): LaunchArgument[] {
-    const currentDate = new Date();
-    const currentYear = currentDate.getFullYear();
-    const currentMonth = currentDate.getMonth() + 1;
+    const { year, month } = getPreviousCalendarMonth();
 
     return [
       {
         id: 'year',
-        name: 'Year',
+        name: 'Work Year',
         type: 'year',
         required: true,
-        description: 'Select the year for this monthly feed',
-        defaultValue: currentYear
+        description: 'Calendar year in which the hours were worked',
+        defaultValue: year
       },
       {
         id: 'month',
-        name: 'Month',
+        name: 'Work Month',
         type: 'month',
         required: true,
-        description: 'Select the month for this monthly feed',
-        defaultValue: currentMonth
+        description: 'Calendar month in which the hours were worked',
+        defaultValue: month
       }
     ];
   }

@@ -31,6 +31,7 @@ import {
   buildStatusMappingValidateStep,
   prepareFeedDataUpdate,
 } from "../../../../../../server/plugins/wizards/plugins/feed-steps";
+import { buildMonthlyLaunchSchema } from "../../../../../../server/plugins/wizards/plugins/monthly-launch-schema";
 
 /**
  * GBHET legal workers feeds (monthly + corrections), in a box. Both are
@@ -415,37 +416,14 @@ async function createCorrections(
   return { wizard };
 }
 
-const LAUNCH_SCHEMA: JsonSchema = {
-  type: "object",
-  required: ["year", "month"],
-  properties: {
-    year: {
-      type: "integer",
-      title: "Year",
-      minimum: 1900,
-      maximum: 2100,
-    },
-    month: {
-      type: "integer",
-      title: "Month",
-      enum: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-      enumNames: [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-      ],
-    },
-  },
-};
+function buildGbhetLegalLaunchSchema(): JsonSchema {
+  return buildMonthlyLaunchSchema({
+    yearTitle: "Work Year",
+    monthTitle: "Work Month",
+    yearDescription: "Calendar year in which the hours were worked.",
+    monthDescription: "Calendar month in which the hours were worked.",
+  });
+}
 
 export const gbhetLegalWorkersMonthlyPlugin: WizardPlugin = {
   id: "gbhet_legal_workers_monthly",
@@ -455,7 +433,7 @@ export const gbhetLegalWorkersMonthlyPlugin: WizardPlugin = {
   entityType: "employer",
   category: "Feed",
   isMonthly: true,
-  launchSchema: LAUNCH_SCHEMA,
+  getLaunchSchema: buildGbhetLegalLaunchSchema,
   create: createMonthly,
   allowedRecordUpdates: ["data"],
   prepareUpdate: ctx => prepareLegalUpdate(gbhetLegalWorkersMonthly, ctx),
@@ -471,7 +449,7 @@ export const gbhetLegalWorkersCorrectionsPlugin: WizardPlugin = {
   entityType: "employer",
   category: "Feed",
   isMonthly: true,
-  launchSchema: LAUNCH_SCHEMA,
+  getLaunchSchema: buildGbhetLegalLaunchSchema,
   create: createCorrections,
   allowedRecordUpdates: ["data"],
   prepareUpdate: ctx => prepareLegalUpdate(gbhetLegalWorkersCorrections, ctx),

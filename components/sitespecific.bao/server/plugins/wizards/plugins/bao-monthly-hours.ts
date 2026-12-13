@@ -39,6 +39,7 @@ import {
   buildStatusMappingValidateStep,
   prepareFeedDataUpdate,
 } from "../../../../../../server/plugins/wizards/plugins/feed-steps";
+import { buildMonthlyLaunchSchema } from "../../../../../../server/plugins/wizards/plugins/monthly-launch-schema";
 
 import { buildVerifyStep } from "./bao-verify-step";
 import { currentVerifyMode, verifyProcessBlocker } from "../engine/types/bao-verify-workers";
@@ -441,37 +442,30 @@ export async function createCorrection(
   return { wizard };
 }
 
-const LAUNCH_SCHEMA: JsonSchema = {
-  type: "object",
-  required: ["year", "month"],
-  properties: {
-    year: {
-      type: "integer",
-      title: "Year",
-      minimum: 1900,
-      maximum: 2100,
+const BAO_PERIOD_OPTIONS = {
+  yearTitle: "Work Year",
+  monthTitle: "Work Month",
+  yearDescription: "Calendar year in which the hours were worked.",
+  monthDescription: "Calendar month in which the hours were worked.",
+} as const;
+
+function buildBaoLaunchSchema(): JsonSchema {
+  return buildMonthlyLaunchSchema(BAO_PERIOD_OPTIONS);
+}
+
+function buildBaoCorrectionLaunchSchema(): JsonSchema {
+  return buildMonthlyLaunchSchema({
+    ...BAO_PERIOD_OPTIONS,
+    extraRequired: ["confirmCorrectionFile"],
+    extraProperties: {
+      confirmCorrectionFile: {
+        type: "boolean",
+        title: "I have a correction file to upload.",
+        const: true,
+      },
     },
-    month: {
-      type: "integer",
-      title: "Month",
-      enum: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-      enumNames: [
-        "January",
-        "February",
-        "March",
-        "April",
-        "May",
-        "June",
-        "July",
-        "August",
-        "September",
-        "October",
-        "November",
-        "December",
-      ],
-    },
-  },
-};
+  });
+}
 
 export const baoMonthlyHoursPlugin: WizardPlugin = {
   id: "bao_monthly_hours",
@@ -484,24 +478,11 @@ export const baoMonthlyHoursPlugin: WizardPlugin = {
   entityType: "employer",
   category: "Feed",
   isMonthly: true,
-  launchSchema: LAUNCH_SCHEMA,
+  getLaunchSchema: buildBaoLaunchSchema,
   create: createMonthly,
   prepareUpdate: prepareBaoDataUpdate,
   getFields: () => baoMonthlyHours.getFields?.() ?? [],
   steps: buildBaoSteps(baoMonthlyHours, "Upload the monthly hours file"),
-};
-
-const CORRECTION_LAUNCH_SCHEMA: JsonSchema = {
-  type: "object",
-  required: ["year", "month", "confirmCorrectionFile"],
-  properties: {
-    ...LAUNCH_SCHEMA.properties,
-    confirmCorrectionFile: {
-      type: "boolean",
-      title: "I have a correction file to upload.",
-      const: true,
-    },
-  },
 };
 
 export const baoMonthlyHoursCorrectionPlugin: WizardPlugin = {
@@ -516,7 +497,7 @@ export const baoMonthlyHoursCorrectionPlugin: WizardPlugin = {
   entityType: "employer",
   category: "Feed",
   isMonthly: true,
-  launchSchema: CORRECTION_LAUNCH_SCHEMA,
+  getLaunchSchema: buildBaoCorrectionLaunchSchema,
   create: createCorrection,
   prepareUpdate: prepareBaoDataUpdate,
   getFields: () => baoMonthlyHoursCorrection.getFieldsFor({}),

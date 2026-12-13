@@ -113,6 +113,9 @@ export function WizardLauncher({
         return res.json();
       },
       enabled: !!type,
+      // Dynamic launch schemas (e.g. previous-month defaults) must not stay
+      // pinned to an older month when the app remains open across a rollover.
+      staleTime: 0,
     });
 
   const schema = launch?.schema ?? null;
@@ -219,6 +222,10 @@ export function WizardLauncher({
         uiSchema={launch?.uiSchema}
         formData={inlineData}
         showErrorList="top"
+        experimental_defaultFormStateBehavior={{
+          arrayMinItems: { populate: "never" },
+          constAsDefaults: "skipOneOf",
+        }}
         onChange={(e: IChangeEvent) =>
           setInlineData(e.formData as Record<string, unknown>)
         }

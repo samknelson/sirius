@@ -21,6 +21,7 @@ import {
   buildMapStep,
   prepareFeedDataUpdate,
 } from "../../../../../../server/plugins/wizards/plugins/feed-steps";
+import { buildMonthlyLaunchSchema } from "../../../../../../server/plugins/wizards/plugins/monthly-launch-schema";
 
 /**
  * GBHE Local 26 Hourly upload wizard: ingests a month of employer-reported
@@ -395,28 +396,23 @@ async function createLocal26(
   return { wizard };
 }
 
-const LAUNCH_SCHEMA: JsonSchema = {
-  type: "object",
-  required: ["year", "month", "format"],
-  properties: {
-    year: { type: "integer", title: "Year", minimum: 1900, maximum: 2100 },
-    month: {
-      type: "integer",
-      title: "Statement Month",
-      enum: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
-      enumNames: [
-        "January", "February", "March", "April", "May", "June",
-        "July", "August", "September", "October", "November", "December",
-      ],
+function buildLocal26LaunchSchema(): JsonSchema {
+  return buildMonthlyLaunchSchema({
+    yearTitle: "Statement Year",
+    monthTitle: "Statement Month",
+    extraRequired: ["format"],
+    extraProperties: {
+      format: {
+        type: "string",
+        title: "File Format",
+        oneOf: [
+          { const: "marriott_s2", title: "Marriott S2" },
+          { const: "generic", title: "Generic (column-mapped)" },
+        ],
+      },
     },
-    format: {
-      type: "string",
-      title: "File Format",
-      enum: ["marriott_s2", "generic"],
-      enumNames: ["Marriott S2", "Generic (column-mapped)"],
-    },
-  },
-};
+  });
+}
 
 export const gbheLocal26HourlyPlugin: WizardPlugin = {
   id: "gbhe_local26_hourly",
@@ -427,7 +423,7 @@ export const gbheLocal26HourlyPlugin: WizardPlugin = {
   entityType: "employer",
   category: "Feed",
   isMonthly: true,
-  launchSchema: LAUNCH_SCHEMA,
+  getLaunchSchema: buildLocal26LaunchSchema,
   create: createLocal26,
   prepareUpdate: prepareFeedDataUpdate,
   getFields: () => gbheLocal26Hourly.getFields(),

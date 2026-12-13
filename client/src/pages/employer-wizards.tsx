@@ -14,6 +14,21 @@ import { WizardLauncher } from "@/components/wizards/WizardLauncher";
 import { Wizard, WizardType } from "@/lib/wizard-types";
 import { ComponentWrappers } from "@/lib/component-contributions";
 
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
 function EmployerWizardsContent() {
   const { employer } = useEmployerLayout();
   const [, setLocation] = useLocation();
@@ -151,7 +166,9 @@ function EmployerWizardsContent() {
               return orderCorrectionsAfterOriginals(wizards, correctionTypes).map((wizard) => {
                 const wizardType = wizardTypes?.find(wt => wt.name === wizard.type);
                 const launchArgs = (wizard.data as any)?.launchArguments as { year?: number; month?: number } | undefined;
-                const monthName = launchArgs?.month ? new Date(2000, launchArgs.month - 1).toLocaleString('default', { month: 'long' }) : null;
+                const monthName = launchArgs?.month
+                  ? MONTH_NAMES[Number(launchArgs.month) - 1] ?? null
+                  : null;
                 const isCorrection = isCorrectionUpload(wizard, correctionTypes);
 
                 return (

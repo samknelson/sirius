@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'async_hooks';
 import { FeedWizard, FeedConfig, FeedData, createMonthlyDateRange, getCurrentMonth, FeedField, ValidationError, type SsnWarning, type ValidationResults } from '../../../../../../../server/plugins/wizards/engine/feed.js';
 import { WizardStep, type LaunchArgument } from '../../../../../../../server/plugins/wizards/engine/base.js';
+import { getPreviousCalendarMonth } from '../../../../../../../server/plugins/wizards/plugins/monthly-launch-schema';
 import { defaultBlankHours } from '../../../../../../../server/plugins/wizards/engine/blank-hours';
 import { monthlyHoursFields, monthlyHoursPolicy } from './bao-monthly-hours-policy';
 import { storage } from '../../../../../../../server/storage/index.js';
@@ -212,10 +213,10 @@ export class BaoMonthlyHoursWizard extends FeedWizard {
   entityType = 'employer';
 
   getLaunchArguments(): LaunchArgument[] {
-    const now = new Date();
+    const { year, month } = getPreviousCalendarMonth();
     return [
-      { id: 'year', name: 'Year', type: 'year', required: true, description: 'Select the year for this monthly feed', defaultValue: now.getFullYear() },
-      { id: 'month', name: 'Month', type: 'month', required: true, description: 'Select the month for this monthly feed', defaultValue: now.getMonth() + 1 },
+      { id: 'year', name: 'Work Year', type: 'year', required: true, description: 'Calendar year in which the hours were worked', defaultValue: year },
+      { id: 'month', name: 'Work Month', type: 'month', required: true, description: 'Calendar month in which the hours were worked', defaultValue: month },
     ];
   }
 
