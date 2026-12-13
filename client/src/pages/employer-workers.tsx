@@ -8,6 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Users } from "lucide-react";
 import { Link } from "wouter";
 import { EmploymentStatus } from "@/lib/entity-types";
+import { ComponentSlot, useComponentSlotAvailable } from "@/lib/component-contributions";
+import { useAccessCheck } from "@/hooks/use-access-check";
 
 interface EmployerWorker {
   workerId: string;
@@ -24,6 +26,9 @@ interface EmployerWorker {
 function EmployerWorkersContent() {
   const { employer } = useEmployerLayout();
   const [employmentStatusFilter, setEmploymentStatusFilter] = useState<string>("all");
+  const hasRowActionsSlot = useComponentSlotAvailable("employer.workers.row-actions");
+  const { canAccess: canAccessEmployerMine } = useAccessCheck("employer.mine", employer.id);
+  const showRowActions = hasRowActionsSlot && canAccessEmployerMine;
 
   const { data: employmentStatuses } = useQuery<EmploymentStatus[]>({
     queryKey: ["/api/options/employment-status"],
@@ -105,6 +110,9 @@ function EmployerWorkersContent() {
                   <th className="text-left py-3 px-4 text-sm font-medium text-muted-foreground">Employment Status</th>
                   <th className="text-left py-3 px-4 text-sm font-medium text-muted-foreground">Position</th>
                   <th className="text-left py-3 px-4 text-sm font-medium text-muted-foreground">Date</th>
+                  {showRowActions && (
+                    <th className="text-right py-3 px-4 text-sm font-medium text-muted-foreground">Actions</th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -141,6 +149,19 @@ function EmployerWorkersContent() {
                         {worker.date ? new Date(worker.date).toLocaleDateString() : "—"}
                       </span>
                     </td>
+                    {showRowActions && (
+                      <td className="py-3 px-4 text-right">
+                        <ComponentSlot
+                          name="employer.workers.row-actions"
+                          props={{
+                            employerId: employer.id,
+                            employerName: employer.name,
+                            workerId: worker.workerId,
+                            workerName: worker.contactName || "Unnamed Worker",
+                          }}
+                        />
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

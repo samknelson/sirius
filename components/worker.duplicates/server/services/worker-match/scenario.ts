@@ -1,4 +1,5 @@
 import {
+  EMPLOYER_SSN_CHANGE_REPORT_SOURCE,
   SYSTEM_WORKER_ID_TYPE_BY_KIND,
   altTaxIdSubtype,
   type AltSsnKind,
@@ -184,9 +185,12 @@ export function classifyUploadRowScenario(input: ClassifyScenarioInput): Scenari
     };
   };
 
+  const isCleanAttach = (c: ScenarioCandidate) =>
+    ATTACH_KINDS.has(c.score.ssnSource)
+    || (c.score.ssnSource === "reported_unconfirmed" && c.score.ssnSourceOrigin === EMPLOYER_SSN_CHANGE_REPORT_SOURCE);
   const actualHolder = candidates.find((c) => c.score.ssnSource === "actual" && c.score.ssn === "exact");
-  const attachHit = best(candidates.filter((c) => ATTACH_KINDS.has(c.score.ssnSource)));
-  const reportedHit = best(candidates.filter((c) => c.score.ssnSource === "reported_unconfirmed"));
+  const attachHit = best(candidates.filter(isCleanAttach));
+  const reportedHit = best(candidates.filter((c) => c.score.ssnSource === "reported_unconfirmed" && !isCleanAttach(c)));
 
   // --- Scenario B: an explicit "SSN changed" on a row --------------------
   if (input.override?.kind === "ssn_changed") {

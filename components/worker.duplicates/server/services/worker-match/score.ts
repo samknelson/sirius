@@ -9,7 +9,7 @@ import {
   type SsnLevel,
 } from "./levels";
 import type { NormalizedIdentity, NormalizedName } from "./normalize";
-import { SYSTEM_WORKER_ID_TYPE_BY_KIND, type AltSsnKind } from "@shared/worker-identity";
+import { EMPLOYER_SSN_CHANGE_REPORT_SOURCE, SYSTEM_WORKER_ID_TYPE_BY_KIND, type AltSsnKind } from "@shared/worker-identity";
 
 /**
  * A5 — combine the three levels into one outcome, with plain-language
@@ -57,6 +57,8 @@ export interface WorkerMatchScore {
   ssnPositions: number[];
   /** Which of the worker's numbers the SSN level was measured against. */
   ssnSource: "actual" | AltSsnKind;
+  /** Origin of the matched system id (e.g. "employer_ssn_change_report"), when known. */
+  ssnSourceOrigin?: string | null;
   /** Whether the best name level came from the legal name or an alias. */
   nameSource: "legal" | "alias";
   reasons: WorkerMatchReasons;
@@ -145,17 +147,20 @@ export function scoreWorkerMatch(
 
   const alt = actualCmp.level === "exact" ? undefined : altSsnHit(incoming, existing);
   if (alt) {
-    const type = SYSTEM_WORKER_ID_TYPE_BY_KIND[alt];
-    const level: WorkerMatchLevel = type.matchesAs === "strong" ? "strong" : "same_worker";
+    const type = SYSTEM_WORKER_ID_TYPE_BY_KIND[alt.kind];
+    const employerReportedChange = alt.kind === "reported_unconfirmed" && alt.source === EMPLOYER_SSN_CHANGE_REPORT_SOURCE;
+    const level: WorkerMatchLevel = type.matchesAs === "strong" && !employerReportedChange ? "strong" : "same_worker";
     const line = `${NAME_PHRASE[name]}, ${DOB_PHRASE[dob]}, same SSN as an SSN reported earlier for this worker`;
     const staff = [
       `${NAME_PHRASE[name]}, ${DOB_PHRASE[dob]}, SSN matches this worker's ${type.name}`,
       level === "strong"
         ? "Waiting for staff to confirm which SSN is right"
-        : "Matched automatically through the worker's alternate ID",
+        : employerReportedChange
+          ? "Matched automatically through an employer-reported SSN change"
+          : "Matched automatically through the worker's alternate ID",
     ];
     return {
-      level, name, ssn: "exact", dob, ssnPositions: [], ssnSource: alt, nameSource,
+      level, name, ssn: "exact", dob, ssnPositions: [], ssnSource: alt.kind, ssnSourceOrigin: alt.source ?? null, nameSource,
       reasons: { staff, employer: [line] },
     };
   }
@@ -199,14 +204,20 @@ export function bestNameLevel(
   return { level, source };
 }
 
-/** The system id kind whose value equals the incoming SSN digits, if any. */
-function altSsnHit(incoming: NormalizedIdentity, existing: NormalizedIdentity): AltSsnKind | undefined {
+/** The system id entry whose value equals the incoming SSN digits, if any. */
+function altSsnHit(
+  incoming: NormalizedIdentity,
+  existing: NormalizedIdentity,
+): { kind: AltSsnKind; source?: string | null } | undefined {
   if (!incoming.ssnDigits || existing.altSsns.length === 0) return undefined;
   // Several kinds can hold the same value only on different workers (unique
-  // on type+value); on one worker prefer the "attach" kinds.
-  const hits = existing.altSsns.filter((a) => a.value === incoming.ssnDigits).map((a) => a.kind);
+  // on type+value); on one worker prefer the "attach" kinds (or an employer
+  // SSN-change report).
+  const hits = existing.altSsns.filter((a) => a.value === incoming.ssnDigits);
   if (hits.length === 0) return undefined;
-  return hits.find((k) => SYSTEM_WORKER_ID_TYPE_BY_KIND[k].matchesAs === "attach") ?? hits[0];
+  return hits.find((h) => SYSTEM_WORKER_ID_TYPE_BY_KIND[h.kind].matchesAs === "attach")
+    ?? hits.find((h) => h.kind === "reported_unconfirmed" && h.source === EMPLOYER_SSN_CHANGE_REPORT_SOURCE)
+    ?? hits[0];
 }
 
 /** Sort comparator: outcome first, then name level (strongest first). */

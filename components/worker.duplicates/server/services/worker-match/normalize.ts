@@ -30,7 +30,7 @@ export interface WorkerIdentityInput {
    * SSN-shaped values held in the worker's system id types (Reported SSN
    * (unconfirmed), Incorrectly reported SSN, Previous SSN, Alternate Tax ID).
    */
-  altSsns?: ReadonlyArray<{ kind: AltSsnKind; value: string }> | null;
+  altSsns?: ReadonlyArray<{ kind: AltSsnKind; value: string; source?: string | null }> | null;
 }
 
 export interface NameInput {
@@ -74,7 +74,7 @@ export interface NormalizedIdentity {
   /** Normalized aliases (legal name excluded); empty for an upload row. */
   aliases: NormalizedName[];
   /** System id values, digits only, nine long. */
-  altSsns: Array<{ kind: AltSsnKind; value: string }>;
+  altSsns: Array<{ kind: AltSsnKind; value: string; source?: string | null }>;
 }
 
 /**
@@ -201,10 +201,10 @@ export function normalizeIdentity(
   const aliases = (input.aliases ?? [])
     .map((a) => normalizeName(a, config))
     .filter((a) => a.tokens.length > 0);
-  const altSsns: Array<{ kind: AltSsnKind; value: string }> = [];
+  const altSsns: Array<{ kind: AltSsnKind; value: string; source?: string | null }> = [];
   for (const alt of input.altSsns ?? []) {
     const value = ssnLookupDigits(alt.value, config);
-    if (value) altSsns.push({ kind: alt.kind, value });
+    if (value) altSsns.push({ kind: alt.kind, value, ...(alt.source ? { source: alt.source } : {}) });
   }
   return {
     ...legal,

@@ -57,6 +57,15 @@ export interface UpsertIdentityReviewInput {
   employerWaiting?: boolean;
 }
 
+export interface CreateDirectIdentityReviewInput {
+  scenario: string;
+  employerId: string | null;
+  workerId: string;
+  /** Staff-only identity payload (may include full SSN; never logged). */
+  payload: Record<string, unknown>;
+  provisional: IdentityReviewProvisional;
+}
+
 export interface WorkerMatchIdentity {
   workerId: string;
   siriusId: string | null;
@@ -88,6 +97,8 @@ export interface WorkerIdentityReviewStorage {
   hasMergeSinceItem(workerId: string, itemId: string): Promise<boolean>;
   /** Create, or refresh, the one OPEN item for this wizard row. Returns its id. */
   upsertOpenForRow(input: UpsertIdentityReviewInput): Promise<string>;
+  /** Create an OPEN item not tied to an upload wizard row (e.g. direct employer SSN change report). */
+  createDirectItem(input: CreateDirectIdentityReviewInput): Promise<string>;
   /**
    * Withdraw OPEN items of a wizard whose row is no longer flagged (a rescan,
    * a new file or mapping). `keepRowIndexes` lists rows that stay flagged.
@@ -161,6 +172,23 @@ export function createWorkerIdentityReviewStorage(): WorkerIdentityReviewStorage
         RETURNING id
       `);
       return (result.rows[0] as { id: string }).id;
+    },
+
+    async createDirectItem(input) {
+      const [row] = await getClient().insert(workerIdentityReview)
+        .values({
+          scenario: input.scenario,
+          wizardId: null,
+          rowIndex: null,
+          employerId: input.employerId,
+          workerId: input.workerId,
+          payload: input.payload,
+          provisional: input.provisional,
+          status: "open",
+          employerWaiting: false,
+        })
+        .returning({ id: workerIdentityReview.id });
+      return row.id;
     },
 
     async withdrawStaleForWizard(wizardId, keepRowIndexes) {
@@ -380,6 +408,13 @@ export const workerIdentityReviewLoggingConfig: StorageLoggingConfig<WorkerIdent
       logArgs: (args) => [{ scenario: args[0]?.scenario, wizardId: args[0]?.wizardId, rowIndex: args[0]?.rowIndex,
         employerId: args[0]?.employerId, workerId: args[0]?.workerId ?? null, employerWaiting: !!args[0]?.employerWaiting }],
       getDescription: (args) => `Flagged upload row ${Number(args[0]?.rowIndex) + 1} of wizard ${args[0]?.wizardId} for identity review (${args[0]?.scenario})`,
+    },
+    createDirectItem: {
+      enabled: true,
+      getEntityId: (_args, result) => result as string | undefined,
+      getHostEntityId: (args) => args[0]?.workerId as string | undefined,
+      logArgs: (args) => [{ scenario: args[0]?.scenario, employerId: args[0]?.employerId ?? null, workerId: args[0]?.workerId ?? null }],
+      getDescription: (args) => `Opened identity review item for worker ${args[0]?.workerId} (${args[0]?.scenario})`,
     },
     resolve: {
       enabled: true,

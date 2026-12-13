@@ -118,6 +118,12 @@ export interface SystemWorkerIdData {
   source?: string;
 }
 
+/** Origin marker on Reported SSN (unconfirmed) rows from an employer SSN-change report. */
+export const EMPLOYER_SSN_CHANGE_REPORT_SOURCE = "employer_ssn_change_report";
+
+/** Review item title when an employer reports a worker's SSN changed. */
+export const EMPLOYER_REPORTS_SSN_CHANGED_REVIEW_REASON = "Employer reports this worker's SSN changed";
+
 /** Fixed id/Sirius ID of the staff-only "SSN document" worker file type. */
 export const SSN_DOCUMENT_FILE_TYPE = {
   id: "system:ssn-document",

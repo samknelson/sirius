@@ -40,8 +40,14 @@ function requireUploadBridge(): IdentityReviewUploadBridge {
   if (!uploadBridge) throw new IdentityReviewError("Upload hours bridge is not registered.", 503);
   return uploadBridge;
 }
-import { SSN_DOCUMENT_FILE_TYPE, systemWorkerIdTypeById } from "@shared/worker-identity";
+import {
+  EMPLOYER_REPORTS_SSN_CHANGED_REVIEW_REASON,
+  EMPLOYER_SSN_CHANGE_REPORT_SOURCE,
+  SSN_DOCUMENT_FILE_TYPE,
+  systemWorkerIdTypeById,
+} from "@shared/worker-identity";
 import { validateSSN } from "@shared/utils/ssn";
+import { WorkerSsnIdentityError } from "../storage/workers/ssn-identity";
 import { getEntityFileContext } from "../../../../server/services/entity-files/registry";
 import { uploadEntityAttachment } from "../../../../server/services/entity-files/upload";
 import type { UploadHoursMovePreview, UploadHoursMoveResult } from "../../../worker.merge/shared/worker-merge";
@@ -654,4 +660,152 @@ export async function listRecentSsnChanges(days: number): Promise<RecentSsnChang
     checkedAt: r.checkedAt ? new Date(r.checkedAt as any).toISOString() : null,
     checkedByEmail: r.checkedByEmail,
   }));
+}
+
+export interface EmployerSsnChangeEligibility {
+  eligible: boolean;
+  employers: Array<{ id: string; name: string }>;
+}
+
+/**
+ * Employers associated with this user (via `employer` permission and an
+ * employer_contacts link) that have reported hours for `workerId`.
+ */
+export async function getEmployerSsnChangeEligibility(
+  workerId: string,
+  userId: string | null,
+  userEmail: string | null | undefined,
+): Promise<EmployerSsnChangeEligibility> {
+  if (!userId || !userEmail) return { eligible: false, employers: [] };
+  const hasEmployer = await storage.users.userHasPermission(userId, "employer");
+  if (!hasEmployer) return { eligible: false, employers: [] };
+  const contact = await storage.contacts.getContactByEmail(userEmail);
+  if (!contact) return { eligible: false, employers: [] };
+  const links = await storage.employerContacts.listByContactId(contact.id);
+  const byEmployer = new Map<string, { id: string; name: string }>();
+  for (const link of links) {
+    if (link.employer?.isActive && !byEmployer.has(link.employerId)) {
+      byEmployer.set(link.employerId, { id: link.employerId, name: link.employer.name });
+    }
+  }
+  if (byEmployer.size === 0) return { eligible: false, employers: [] };
+  const eligibleEmployers: Array<{ id: string; name: string }> = [];
+  for (const emp of byEmployer.values()) {
+    const reported = await storage.workerIdentityReview.workersReportedByEmployer(emp.id, [workerId]);
+    if (reported.has(workerId)) eligibleEmployers.push(emp);
+  }
+  return { eligible: eligibleEmployers.length > 0, employers: eligibleEmployers };
+}
+
+export interface ReportEmployerSsnChangeInput {
+  workerId: string;
+  employerId: string;
+  newSsn: string;
+  userId: string | null;
+  file?: { originalname: string; mimetype: string; size: number; buffer: Buffer };
+}
+
+export interface ReportEmployerSsnChangeResult {
+  reviewItemId: string;
+  reportedIdRowId: string;
+  ssnLast4: string;
+  documentAttached: boolean;
+  documentFileId: string | null;
+}
+
+/**
+ * Employer reports a worker's SSN change outside of an upload:
+ * - Verifies the employer reports this worker
+ * - Validates the new SSN and refuses conflicting ownership BEFORE saving any attachment
+ * - Attaches optional SSN document to the worker (staff-only SSN document file type)
+ * - Records Reported SSN (unconfirmed) (never replaces workers.ssn directly)
+ * - Opens an "Employer reports this worker's SSN changed" review item
+ */
+export async function reportEmployerSsnChange(
+  input: ReportEmployerSsnChangeInput,
+): Promise<ReportEmployerSsnChangeResult> {
+  const reported = await storage.workerIdentityReview.workersReportedByEmployer(input.employerId, [input.workerId]);
+  if (!reported.has(input.workerId)) {
+    throw new IdentityReviewError("You can only report an SSN change for a worker your employer reports.", 403);
+  }
+
+  // Validate SSN and refuse conflicting ownership BEFORE storing any file so a
+  // refused attempt never leaves a stray attachment on the worker.
+  const parsedSsn = await storage.workerSsnIdentity.checkSsnAvailableForReport(input.workerId, input.newSsn);
+  const identities = await storage.workerIdentityReview.loadWorkerIdentities([input.workerId]);
+  const ident = identities.get(input.workerId);
+
+  let documentFileId: string | null = null;
+  if (input.file) {
+    const context = getEntityFileContext("worker");
+    if (!context) throw new IdentityReviewError("Worker files are not available.", 500);
+    if (!input.userId) throw new IdentityReviewError("Not authenticated.", 401);
+    const saved = await uploadEntityAttachment({
+      context,
+      entityId: input.workerId,
+      file: input.file,
+      uploadedBy: input.userId,
+      typeId: SSN_DOCUMENT_FILE_TYPE.id,
+      name: "SSN document (employer SSN change report)",
+    });
+    documentFileId = (saved as { id: string }).id;
+  }
+
+  return runInTransaction(async () => {
+    // Re-check inside the transaction so concurrent writes cannot violate ownership.
+    await storage.workerSsnIdentity.checkSsnAvailableForReport(input.workerId, parsedSsn);
+    const rec = await storage.workerSsnIdentity.recordSystemId({
+      workerId: input.workerId,
+      kind: "reported_unconfirmed",
+      value: parsedSsn,
+      data: {
+        employerId: input.employerId,
+        wizardId: null,
+        rowIndex: null,
+        source: EMPLOYER_SSN_CHANGE_REPORT_SOURCE,
+      },
+    });
+    if (!rec.ok) {
+      if (rec.reason === "held_by_other_worker") {
+        throw new WorkerSsnIdentityError(
+          "value_held_by_other_worker",
+          "Another worker already holds this value as Reported SSN (unconfirmed). Contact the fund for assistance.",
+          rec.heldByWorkerId,
+        );
+      }
+      throw new WorkerSsnIdentityError("invalid_ssn", "Invalid SSN");
+    }
+
+    const reviewItemId = await storage.workerIdentityReview.createDirectItem({
+      scenario: "B",
+      employerId: input.employerId,
+      workerId: input.workerId,
+      payload: {
+        firstName: ident?.given ?? null,
+        lastName: ident?.family ?? null,
+        ssn: parsedSsn,
+        dateOfBirth: ident?.birthDate ?? null,
+      },
+      provisional: {
+        action: "attach",
+        workerId: input.workerId,
+        reason: EMPLOYER_REPORTS_SSN_CHANGED_REVIEW_REASON,
+        reviewReason: EMPLOYER_REPORTS_SSN_CHANGED_REVIEW_REASON,
+        source: EMPLOYER_SSN_CHANGE_REPORT_SOURCE,
+        documentAttached: !!documentFileId,
+        documentFileId,
+        reportedByUserId: input.userId,
+        reportedIdRowId: rec.row.id,
+        recordSystemId: { kind: "reported_unconfirmed" },
+      },
+    });
+
+    return {
+      reviewItemId,
+      reportedIdRowId: rec.row.id,
+      ssnLast4: parsedSsn.slice(-4),
+      documentAttached: !!documentFileId,
+      documentFileId,
+    };
+  });
 }

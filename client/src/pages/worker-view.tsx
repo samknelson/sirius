@@ -204,6 +204,13 @@ function WorkerDetailsContent() {
                   )}
                 </div>
               )}
+              <ComponentSlot
+                name="worker.view.ssn-actions"
+                props={{
+                  workerId: worker.id,
+                  workerName: contact?.displayName || "Unnamed Worker",
+                }}
+              />
             </div>
             <div className="space-y-2">
               <label className="text-sm font-medium text-muted-foreground flex items-center gap-2">

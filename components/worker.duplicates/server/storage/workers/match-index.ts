@@ -16,7 +16,12 @@ import {
   ssnBlockingKeys,
   type NameInput,
 } from "../../services/worker-match";
-import { SYSTEM_WORKER_ID_TYPES, systemWorkerIdTypeById, type AltSsnKind } from "@shared/worker-identity";
+import {
+  SYSTEM_WORKER_ID_TYPES,
+  systemWorkerIdTypeById,
+  type AltSsnKind,
+  type SystemWorkerIdData,
+} from "@shared/worker-identity";
 import { getClient, runInTransaction } from "../../../../../server/storage/transaction-context";
 
 /**
@@ -89,7 +94,7 @@ export async function lockWorkerMatchIdentity(
 /** What the match library needs beyond the legal identity of a worker. */
 export interface WorkerMatchExtras {
   aliases: NameInput[];
-  altSsns: Array<{ kind: AltSsnKind; value: string }>;
+  altSsns: Array<{ kind: AltSsnKind; value: string; source?: string | null }>;
 }
 
 const SYSTEM_ID_TYPE_IDS = SYSTEM_WORKER_ID_TYPES.map((t) => t.id);
@@ -116,12 +121,13 @@ export async function loadWorkerMatchExtras(workerIdList: readonly string[]): Pr
     .where(inArray(workers.id, ids));
   for (const n of names) entry(n.workerId).aliases.push({ given: n.given, middle: n.middle, family: n.family });
   const alts = await client
-    .select({ workerId: workerIds.workerId, typeId: workerIds.typeId, value: workerIds.value })
+    .select({ workerId: workerIds.workerId, typeId: workerIds.typeId, value: workerIds.value, data: workerIds.data })
     .from(workerIds)
     .where(and(inArray(workerIds.workerId, ids), inArray(workerIds.typeId, SYSTEM_ID_TYPE_IDS)));
   for (const a of alts) {
     const type = systemWorkerIdTypeById(a.typeId);
-    if (type) entry(a.workerId).altSsns.push({ kind: type.kind, value: a.value });
+    const data = (a.data && typeof a.data === "object" ? a.data : null) as SystemWorkerIdData | null;
+    if (type) entry(a.workerId).altSsns.push({ kind: type.kind, value: a.value, source: data?.source ?? null });
   }
   return out;
 }

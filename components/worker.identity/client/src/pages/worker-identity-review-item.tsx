@@ -132,7 +132,7 @@ export default function WorkerIdentityReviewItemPage() {
                 </div>
                 <CardDescription>
                   {d.reason ? `${d.reason}. ` : ""}
-                  {d.employerName ?? "Unknown employer"} · {formatUploadMonth(d.uploadMonth)} upload
+                  {d.employerName ?? "Unknown employer"} · {d.upload ? `${formatUploadMonth(d.uploadMonth)} upload` : "Direct employer report"}
                   {d.rowIndex !== null ? ` · row ${d.rowIndex + 1}` : ""} · open {d.daysOpen} day{d.daysOpen === 1 ? "" : "s"}
                   {d.upload && <> · <Link href={d.upload.href} className="text-primary hover:underline" data-testid="link-upload">open the upload</Link></>}
                 </CardDescription>

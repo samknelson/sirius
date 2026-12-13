@@ -9,6 +9,7 @@ import {
 } from "@shared/schema";
 import { parseSSN, validateSSN } from "@shared/utils/ssn";
 import {
+  EMPLOYER_SSN_CHANGE_REPORT_SOURCE,
   SYSTEM_WORKER_ID_TYPE_BY_KIND,
   SYSTEM_WORKER_ID_TYPES,
   altTaxIdSubtype,
@@ -123,6 +124,12 @@ export interface WorkerSsnIdentityStorage {
   recordSystemId(input: RecordSystemIdInput): Promise<RecordSystemIdResult>;
   /** System id rows of a worker. */
   listSystemIds(workerId: string): Promise<WorkerId[]>;
+  /**
+   * Validate a candidate SSN for an employer SSN-change report before saving
+   * any attachment: requires a valid SSN different from the worker's current
+   * SSN and not owned/held by another worker. Returns the 9-digit SSN.
+   */
+  checkSsnAvailableForReport(workerId: string, newSsn: string): Promise<string>;
   confirmCorrectSsn(input: ConfirmCorrectSsnInput): Promise<SsnChangeResult>;
   replaceSsn(input: ReplaceSsnInput): Promise<SsnChangeResult>;
   listHistoryByWorker(workerId: string): Promise<WorkerSsnHistoryEntry[]>;
@@ -180,7 +187,20 @@ async function insertSystemId(workerId: string, kind: AltSsnKind, digits: string
   if (created) return { ok: true, row: created, created: true };
   const [held] = await client.select().from(workerIds)
     .where(and(eq(workerIds.typeId, typeId), eq(workerIds.value, digits)));
-  if (held && held.workerId === workerId) return { ok: true, row: held, created: false };
+  if (held && held.workerId === workerId) {
+    if (data.source === EMPLOYER_SSN_CHANGE_REPORT_SOURCE) {
+      const existingData = (held.data && typeof held.data === "object" ? held.data : {}) as SystemWorkerIdData;
+      if (existingData.source !== EMPLOYER_SSN_CHANGE_REPORT_SOURCE) {
+        const merged: SystemWorkerIdData = { ...existingData, ...data };
+        const [updated] = await client.update(workerIds)
+          .set({ data: merged })
+          .where(eq(workerIds.id, held.id))
+          .returning();
+        if (updated) return { ok: true, row: updated, created: false };
+      }
+    }
+    return { ok: true, row: held, created: false };
+  }
   return { ok: false, reason: "held_by_other_worker", heldByWorkerId: held?.workerId ?? "" };
 }
 
@@ -291,6 +311,29 @@ export function createWorkerSsnIdentityStorage(): WorkerSsnIdentityStorage {
     async listSystemIds(workerId) {
       return getClient().select().from(workerIds)
         .where(and(eq(workerIds.workerId, workerId), inArray(workerIds.typeId, SYSTEM_TYPE_IDS)));
+    },
+
+    async checkSsnAvailableForReport(workerId, newSsn) {
+      const parsed = requireValidSsn(newSsn);
+      const client = getClient();
+      const [w] = await client.select({ id: workers.id, ssn: workers.ssn }).from(workers).where(eq(workers.id, workerId));
+      if (!w) throw new WorkerSsnIdentityError("worker_not_found", "Worker not found");
+      if (w.ssn === parsed) throw new WorkerSsnIdentityError("same_ssn", "This is already the worker's SSN.");
+      await refuseOtherWorkersSsn(workerId, parsed);
+      const [reportedByOther] = await client.select({ workerId: workerIds.workerId }).from(workerIds)
+        .where(and(
+          eq(workerIds.typeId, SYSTEM_WORKER_ID_TYPE_BY_KIND.reported_unconfirmed.id),
+          eq(workerIds.value, parsed),
+          ne(workerIds.workerId, workerId),
+        ));
+      if (reportedByOther) {
+        throw new WorkerSsnIdentityError(
+          "value_held_by_other_worker",
+          `Another worker already holds this value as ${SYSTEM_WORKER_ID_TYPE_BY_KIND.reported_unconfirmed.name}. Contact the fund for assistance.`,
+          reportedByOther.workerId,
+        );
+      }
+      return parsed;
     },
 
     async confirmCorrectSsn(input) {

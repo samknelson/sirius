@@ -49,5 +49,15 @@ export const contributions: ComponentBrowserContributions = {
       component: "worker.identity",
       section: lazy(() => import("./components/worker/WorkerNames").then((m) => ({ default: m.WorkerNames }))),
     },
+    {
+      slot: "worker.view.ssn-actions",
+      component: "worker.identity",
+      section: lazy(() => import("./components/worker/ReportSsnChange").then((m) => ({ default: m.WorkerViewReportSsnChange }))),
+    },
+    {
+      slot: "employer.workers.row-actions",
+      component: "worker.identity",
+      section: lazy(() => import("./components/worker/ReportSsnChange").then((m) => ({ default: m.EmployerWorkerRowReportSsnChange }))),
+    },
   ],
 };

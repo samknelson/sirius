@@ -2,7 +2,8 @@ import type { Express, NextFunction, Request, Response } from "express";
 import multer from "multer";
 import { z } from "zod";
 import { storage } from "../../../../../server/storage";
-import { requireAccess } from "../../../../../server/services/access-policy-evaluator";
+import { checkAccessInline, requireAccess } from "../../../../../server/services/access-policy-evaluator";
+import { requireComponent } from "../../../../../server/modules/components";
 import { getEffectiveUser } from "../../../../../server/modules/masquerade";
 import { logger } from "../../../../../server/logger";
 import { WORKER_MERGE_PERMISSION } from "../../../../worker.merge/shared/worker-merge";
@@ -14,11 +15,13 @@ import {
   IdentityReviewError,
   confirmIdentityReviewItem,
   confirmIdentityReviewSsn,
+  getEmployerSsnChangeEligibility,
   getIdentityReviewDetail,
   listOpenIdentityReviewItems,
   listRecentSsnChanges,
   previewIdentityReviewMove,
   recordIdentityReviewMerged,
+  reportEmployerSsnChange,
   resolveIdentityReviewUpload,
   runIdentityReviewMove,
 } from "../../services/worker-identity-review";
@@ -48,6 +51,10 @@ const resolveUploadBody = z.object({
   decision: z.enum(["use_existing", "ssn_changed", "create_new"]),
   workerId: z.string().min(1).optional().nullable(),
   note,
+});
+const reportSsnChangeBody = z.object({
+  newSsn: z.string().trim().min(1, "New SSN is required."),
+  employerId: z.string().trim().min(1).optional().nullable(),
 });
 
 const ssnDocUpload = multer({
@@ -266,4 +273,87 @@ export function registerWorkerIdentityReviewRoutes(
       sendSsnError(res, error, "Failed to replace the SSN");
     }
   });
+
+  const identityComponent = requireComponent("worker.identity");
+  const requireEmployerOrStaff: Middleware = async (req, res, next) => {
+    try {
+      const user = await viewer(req);
+      if (!user) return res.status(401).json({ message: "Not authenticated." });
+      const [isStaff, isEmployer] = await Promise.all([
+        storage.users.userHasPermission(user.id, "staff"),
+        storage.users.userHasPermission(user.id, "employer"),
+      ]);
+      if (!isStaff && !isEmployer) {
+        return res.status(403).json({ message: "You do not have permission to report an SSN change." });
+      }
+      return next();
+    } catch (error) {
+      logger.error("Failed to authorize SSN change report", { service: "worker-identity-review", error });
+      return res.status(500).json({ message: "Could not verify access." });
+    }
+  };
+
+  // GET /api/workers/:workerId/ssn/report-change/eligibility - Employers the
+  // signed-in employer user can report an SSN change on behalf of for this worker.
+  app.get(
+    "/api/workers/:workerId/ssn/report-change/eligibility",
+    requireAuth,
+    identityComponent,
+    handle("Could not check SSN change eligibility.", async (req, res) => {
+      const user = await viewer(req);
+      res.json(await getEmployerSsnChangeEligibility(req.params.workerId, user?.id ?? null, user?.email));
+    }),
+  );
+
+  // POST /api/workers/:workerId/ssn/report-change - Employer-scoped SSN change
+  // report outside uploads. Never replaces workers.ssn directly: saves
+  // Reported SSN (unconfirmed), attaches optional SSN document, and opens
+  // "Employer reports this worker's SSN changed" for fund review.
+  app.post(
+    "/api/workers/:workerId/ssn/report-change",
+    requireAuth,
+    identityComponent,
+    requireEmployerOrStaff,
+    ssnDocUpload.single("file"),
+    handle("Could not report the SSN change. Nothing was changed.", async (req, res) => {
+      const body = reportSsnChangeBody.parse(req.body ?? {});
+      const user = await viewer(req);
+      if (!user) return res.status(401).json({ message: "Not authenticated." });
+
+      let employerId = body.employerId ?? null;
+      if (employerId) {
+        const access = await checkAccessInline(req, "employer.mine", employerId);
+        if (!access.granted) {
+          return res.status(403).json({ message: "You are not authorized to report an SSN change for this employer." });
+        }
+      } else {
+        const eligibility = await getEmployerSsnChangeEligibility(req.params.workerId, user.id, user.email);
+        if (eligibility.employers.length === 0) {
+          return res.status(403).json({ message: "You can only report an SSN change for a worker your employer reports." });
+        }
+        if (eligibility.employers.length > 1) {
+          return res.status(400).json({ message: "Select which employer is reporting this SSN change." });
+        }
+        employerId = eligibility.employers[0].id;
+      }
+
+      const file = req.file
+        ? {
+            originalname: req.file.originalname,
+            mimetype: req.file.mimetype,
+            size: req.file.size,
+            buffer: req.file.buffer,
+          }
+        : undefined;
+
+      const result = await reportEmployerSsnChange({
+        workerId: req.params.workerId,
+        employerId,
+        newSsn: body.newSsn,
+        userId: user.id,
+        file,
+      });
+      res.status(201).json(result);
+    }),
+  );
 }

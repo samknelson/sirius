@@ -84,7 +84,7 @@ export default function WorkerIdentityReviewPage() {
                           : "—"}
                       </TableCell>
                       <TableCell className="align-top text-sm">
-                        {formatUploadMonth(item.uploadMonth)}
+                        {item.wizardId ? formatUploadMonth(item.uploadMonth) : "Direct report"}
                         {item.rowIndex !== null && <div className="text-xs text-muted-foreground">Row {item.rowIndex + 1}</div>}
                       </TableCell>
                       <TableCell className="align-top"><UploadedIdentity uploaded={item.uploaded} testId={`uploaded-${item.id}`} /></TableCell>

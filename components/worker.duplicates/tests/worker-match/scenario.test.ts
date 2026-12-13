@@ -294,4 +294,26 @@ describe("scenario B and other matches", () => {
       decision: { action: "create" },
     });
   });
+
+  it("an employer-reported SSN change (reported_unconfirmed with employer_ssn_change_report source) matches subsequent uploads cleanly without flagging", () => {
+    const worker = {
+      ...MICHAEL,
+      altSsns: [{ kind: "reported_unconfirmed" as const, value: "534129876", source: "employer_ssn_change_report" }],
+    };
+    const rPost = classify({ ...MICHAEL, ssn: "534-12-9876" }, { w1: worker }, POST);
+    expect(rPost).toMatchObject({
+      scenario: "exact",
+      openReview: false,
+      reviewReason: null,
+      stops: false,
+      decision: { action: "attach", workerId: "w1", recordSystemId: null, replaceSsn: false },
+    });
+    const rStop = classify({ ...MICHAEL, ssn: "534-12-9876" }, { w1: worker }, STOP);
+    expect(rStop).toMatchObject({
+      scenario: "exact",
+      openReview: false,
+      stops: false,
+      decision: { action: "attach", workerId: "w1" },
+    });
+  });
 });
