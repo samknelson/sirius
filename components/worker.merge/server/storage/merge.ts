@@ -24,6 +24,11 @@ import { getClient, onAfterCommit, runInTransaction } from "../../../../server/s
 import { withChargePluginsSuppressed, getRequestContext } from "../../../../server/middleware/request-context";
 import { eventBus, EventType } from "../../../../server/services/event-bus";
 import {
+  isSystemWorkerIdType,
+  systemWorkerIdTypeById,
+  type AltSsnKind,
+} from "../../../../shared/worker-identity";
+import {
   FK_RULES,
   POLYMORPHIC_REFERENCES,
   fkKey,
@@ -168,6 +173,18 @@ interface PlannedDrop {
   row: Record<string, any>;
 }
 
+interface PlannedIdentityReview {
+  scenario: string;
+  workerId: string;
+  reason: string;
+  typeId: string;
+  typeName: string;
+  typeKind: AltSsnKind;
+  keptRowId: string | null;
+  droppedRowId: string | null;
+  droppedValue: string;
+}
+
 interface Inventory {
   /** Row-content digests: any edit between preview and run changes the fingerprint. */
   digests: Record<string, string>;
@@ -183,6 +200,7 @@ interface Inventory {
   keepLogins: LoginRef[];
   removeLogins: LoginRef[];
   drops: PlannedDrop[];
+  identityReviews: PlannedIdentityReview[];
   blocks: WorkerMergeMessage[];
   warnings: WorkerMergeMessage[];
   notices: WorkerMergeMessage[];
@@ -191,6 +209,30 @@ interface Inventory {
   employerIds: string[];
   noteTypeId: string | null;
   hoursRows: { keep: number; remove: number };
+}
+
+function ssnLast4(value: unknown): string {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  if (digits.length >= 4) return digits.slice(-4);
+  const raw = String(value ?? "").trim();
+  return raw.length >= 4 ? raw.slice(-4) : raw || "????";
+}
+
+function identityReviewScenarioFor(kind: AltSsnKind): string {
+  if (kind === "alt_tax_id") return "C";
+  if (kind === "previous") return "B";
+  return "A";
+}
+
+function clientDroppedRow(d: PlannedDrop): WorkerMergeDroppedRow {
+  if (d.table === "worker_ids" && isSystemWorkerIdType(d.row.type_id)) {
+    return {
+      table: d.table,
+      reason: d.reason,
+      row: { ...d.row, value: `ending ${ssnLast4(d.row.value)}` },
+    };
+  }
+  return { table: d.table, reason: d.reason, row: d.row };
 }
 
 export function displayName(w: WorkerRow): string {
@@ -367,6 +409,7 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
   const counts: Record<string, number> = {};
   const digests: Record<string, string> = {};
   const drops: PlannedDrop[] = [];
+  const identityReviews: PlannedIdentityReview[] = [];
   const keepName = displayName(keep);
 
   // --- Foreign keys -------------------------------------------------------
@@ -419,10 +462,79 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
     const seen = new Set<string>();
     const policy: CollisionPolicy = ref.rule.collision ?? "block";
     const identicalCandidates: Collision[] = [];
+    const workerIdTypeNames = new Map<string, string>();
+    const hasIdentityReview = policy === "worker-id-type" && collisions.length > 0
+      ? await schema.has("worker_identity_review")
+      : false;
+    if (policy === "worker-id-type" && collisions.length > 0 && await schema.has("options_worker_id_type")) {
+      const typeIds = [...new Set(collisions.map((c) => String(c.removedRow.type_id ?? "")).filter(Boolean))];
+      if (typeIds.length) {
+        for (const t of await rows<{ id: string; name: string }>(sql`
+          SELECT id, name FROM options_worker_id_type WHERE id IN (${list(typeIds)})`)) {
+          workerIdTypeNames.set(t.id, t.name);
+        }
+      }
+    }
     for (const c of collisions) {
       if (seen.has(c.ctid)) continue;
       seen.add(c.ctid);
-      if (policy === "scan-evidence") {
+      if (policy === "worker-id-type") {
+        const typeId = String(c.removedRow.type_id ?? "");
+        const sysType = systemWorkerIdTypeById(typeId);
+        const typeName = sysType?.name ?? workerIdTypeNames.get(typeId) ?? typeId;
+        const keptValue = String(c.keptRow.value ?? "");
+        const removedValue = String(c.removedRow.value ?? "");
+        if (removedValue === keptValue) {
+          if (sysType) {
+            const last4 = ssnLast4(removedValue);
+            drops.push({
+              table: ref.table, ctid: c.ctid, row: c.removedRow,
+              reason: `${typeName}: both workers have the same value (ending ${last4}); the duplicate's copy is removed.`,
+            });
+          } else {
+            drops.push({
+              table: ref.table, ctid: c.ctid, row: c.removedRow,
+              reason: `${typeName}: both workers have the same value ("${removedValue}"); the duplicate's copy is removed.`,
+            });
+          }
+        } else if (sysType) {
+          const keptLast4 = ssnLast4(keptValue);
+          const dupLast4 = ssnLast4(removedValue);
+          const reviewReason = `Merged duplicate had a different ${sysType.name}: ending ${dupLast4}`;
+          if (hasIdentityReview) {
+            identityReviews.push({
+              scenario: identityReviewScenarioFor(sysType.kind),
+              workerId: keep.id,
+              reason: reviewReason,
+              typeId: sysType.id,
+              typeName: sysType.name,
+              typeKind: sysType.kind,
+              keptRowId: c.keptRow.id ? String(c.keptRow.id) : null,
+              droppedRowId: c.removedRow.id ? String(c.removedRow.id) : null,
+              droppedValue: removedValue,
+            });
+          }
+          drops.push({
+            table: ref.table, ctid: c.ctid, row: c.removedRow,
+            reason: `${sysType.name}: kept value ending ${keptLast4} on ${keepName}; removed duplicate's value ending ${dupLast4} (saved in the merge log)${hasIdentityReview ? " and opened a Worker Identity Review item" : ""}.`,
+          });
+          notices.push({
+            code: "worker-id-ssn-collision",
+            table: ref.table,
+            message: `${sysType.name}: ${keepName} keeps value ending ${keptLast4}; the duplicate's value ending ${dupLast4} is removed, saved in the merge log${hasIdentityReview ? ", and flagged for Worker Identity Review" : ""}.`,
+          });
+        } else {
+          drops.push({
+            table: ref.table, ctid: c.ctid, row: c.removedRow,
+            reason: `${typeName}: kept "${keptValue}" on ${keepName}; removed duplicate's "${removedValue}" (saved in the merge log).`,
+          });
+          notices.push({
+            code: "worker-id-collision",
+            table: ref.table,
+            message: `${typeName}: ${keepName} keeps "${keptValue}"; the duplicate's "${removedValue}" is removed and saved in the merge log.`,
+          });
+        }
+      } else if (policy === "scan-evidence") {
         const r = c.removedRow;
         if (r.status === "pending" || r.status === "failed") {
           drops.push({ table: ref.table, ctid: c.ctid, row: r,
@@ -431,9 +543,12 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
           blocks.push({ code: "scan-evidence", table: ref.table,
             message: `Benefit scan results: both workers have a ${r.status} benefit scan for ${r.month}/${r.year}. Completed scan results are coverage evidence and cannot be combined automatically; review that month's scans before merging.` });
         }
-      } else if (policy === "same-day-drop" || policy === "drop") {
+      } else if (policy === "same-day-drop") {
         drops.push({ table: ref.table, ctid: c.ctid, row: c.removedRow,
           reason: `${ref.rule.label}: both workers have a record for the same day (${c.removedRow.ymd ?? c.removedRow.date ?? "same key"}); the duplicate's record is removed.` });
+      } else if (policy === "drop") {
+        drops.push({ table: ref.table, ctid: c.ctid, row: c.removedRow,
+          reason: `${ref.rule.label}: both workers already have a matching record; the duplicate's record is removed.` });
       } else if (policy === "identical-drop" && sameExcept(c.removedRow, c.keptRow, ["id", ref.column, "created_at", "updated_at"])) {
         identicalCandidates.push(c);
       } else {
@@ -660,7 +775,7 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
 
   return {
     digests, wizardIds, scanEvidenceRows,
-    keep, remove, sharedContact, fks, polys, keepLogins, removeLogins, drops,
+    keep, remove, sharedContact, fks, polys, keepLogins, removeLogins, drops, identityReviews,
     blocks, warnings, notices, manual, counts, employerIds, noteTypeId,
     hoursRows: { keep: hours?.keepCount ?? 0, remove: hours?.removeCount ?? 0 },
   };
@@ -742,6 +857,10 @@ function fingerprintOf(inv: Inventory): string {
     plan: {
       blocks: inv.blocks, warnings: inv.warnings, notices: inv.notices, manual: inv.manual,
       drops: inv.drops.map((d) => ({ table: d.table, reason: d.reason, row: d.row })),
+      identityReviews: inv.identityReviews.map((r) => ({
+        scenario: r.scenario, workerId: r.workerId, reason: r.reason,
+        typeId: r.typeId, keptRowId: r.keptRowId, droppedRowId: r.droppedRowId,
+      })),
     },
   })).digest("hex");
 }
@@ -811,7 +930,7 @@ async function previewFromInventory(inv: Inventory): Promise<WorkerMergePreview>
     notices: inv.notices,
     moves: movesOf(inv),
     balances: ledger.balances,
-    drops: inv.drops.map((d) => ({ table: d.table, reason: d.reason, row: d.row })),
+    drops: inv.drops.map(clientDroppedRow),
     manual: inv.manual,
     counts: inv.counts,
     fingerprint,
@@ -902,6 +1021,7 @@ export async function runWorkerMerge(
     // Snapshots of everything that disappears.
     const [workerSnapshot] = await rows<{ row: any }>(sql`SELECT to_jsonb(w.*) AS row FROM workers w WHERE id = ${remove.id}`);
     const [contactSnapshot] = await rows<{ row: any }>(sql`SELECT to_jsonb(c.*) AS row FROM contacts c WHERE id = ${remove.contact_id}`);
+    const snapshotDrops: WorkerMergeDroppedRow[] = inv.drops.map((d) => ({ table: d.table, reason: d.reason, row: d.row }));
 
     // 1. Clear the duplicate's unique identifiers before anything moves.
     await client.execute(sql`UPDATE workers SET ssn = NULL, sirius_id = NULL WHERE id = ${remove.id}`);
@@ -994,7 +1114,9 @@ export async function runWorkerMerge(
             WHERE r.${c} = ${removeValue} AND k.${c} = ${keepValue} AND ${same}
             RETURNING to_jsonb(r.*) AS row`);
           for (const row of removed) {
-            preview.drops.push({ table: p.ref.table, reason: `${p.ref.label}: already on the kept worker; the duplicate's copy is removed.`, row: row.row });
+            const drop = { table: p.ref.table, reason: `${p.ref.label}: already on the kept worker; the duplicate's copy is removed.`, row: row.row };
+            preview.drops.push(drop);
+            snapshotDrops.push(drop);
           }
         }
         const result: any = await client.execute(sql`UPDATE ${t} SET ${c} = ${keepValue} WHERE ${c} = ${removeValue}`);
@@ -1055,6 +1177,38 @@ export async function runWorkerMerge(
       const { closeDuplicateCandidatesForMergedWorkerIfRegistered } = await import("../../../../server/storage/worker-match-hooks");
       const closed = await closeDuplicateCandidatesForMergedWorkerIfRegistered(remove.id, keep.id, options.actorUserId ?? null);
       log.push(`Closed ${closed} possible-duplicate pairs naming the duplicate`);
+    }
+
+    // 6e. Open direct Worker Identity Review items planned by collision rules.
+    if (inv.identityReviews.length && await schema.has("worker_identity_review")) {
+      for (const item of inv.identityReviews) {
+        const payload = {
+          firstName: remove.given ?? null,
+          lastName: remove.family ?? null,
+          ssn: item.droppedValue,
+          dateOfBirth: remove.birth_date ?? null,
+        };
+        const provisional = {
+          action: "worker_merge",
+          workerId: keep.id,
+          reason: item.reason,
+          reviewReason: item.reason,
+          source: "worker_merge",
+          removedWorkerId: remove.id,
+          typeId: item.typeId,
+          typeName: item.typeName,
+          typeKind: item.typeKind,
+          keptRowId: item.keptRowId,
+          droppedRowId: item.droppedRowId,
+        };
+        const [created] = await rows<{ id: string }>(sql`
+          INSERT INTO worker_identity_review
+            (scenario, wizard_id, row_index, employer_id, worker_id, payload, provisional, status, employer_waiting)
+          VALUES (${item.scenario}, NULL, NULL, NULL, ${keep.id},
+                  ${JSON.stringify(payload)}::jsonb, ${JSON.stringify(provisional)}::jsonb, 'open', false)
+          RETURNING id`);
+        log.push(`Opened worker_identity_review ${created.id}: ${item.reason}`);
+      }
     }
 
     if (options.hooks?.afterRepoint) await options.hooks.afterRepoint();
@@ -1159,7 +1313,7 @@ export async function runWorkerMerge(
                   preview: { fingerprint, counts: inv.counts, blocks: inv.blocks, warnings: inv.warnings, notices: inv.notices },
                   source: options.source,
                   s1LogNid: options.s1LogNid ?? null,
-                  snapshots: { worker: workerSnapshot?.row ?? null, contact: contactSnapshot?.row ?? null, droppedRows: drops },
+                  snapshots: { worker: workerSnapshot?.row ?? null, contact: contactSnapshot?.row ?? null, droppedRows: snapshotDrops },
                   log,
                 })}::jsonb)`);
     }

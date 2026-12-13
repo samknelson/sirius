@@ -43,7 +43,12 @@ vi.mock("../../../../server/plugins/ledger/charge/charge-config-resolution", () 
   mergeEnabledChargeConfigs: async () => [], toChargeConfig: vi.fn(),
 }));
 
-import { sql } from "drizzle-orm";
+import { sql, is } from "drizzle-orm";
+import { getTableConfig, PgTable } from "drizzle-orm/pg-core";
+import * as coreSchema from "../../../../shared/schema";
+import * as compSchema from "../../../../shared/generated/component-schema";
+import { SYSTEM_WORKER_ID_TYPE_BY_KIND } from "../../../../shared/worker-identity";
+import { FK_RULES } from "../../server/storage/catalog";
 import { compareWorkers, previewWorkerMerge, runWorkerMerge } from "../../server/storage/merge";
 import { executeChargePlugins } from "../../../../server/plugins/ledger/charge/executor";
 import { TriggerType } from "../../../../server/plugins/ledger/charge/types";
@@ -97,6 +102,21 @@ describe("worker merge engine against PostgreSQL", () => {
       CREATE TABLE ${SCAN_QUEUE_TBL} (id varchar PRIMARY KEY DEFAULT gen_random_uuid(), status_id varchar NOT NULL,
         worker_id varchar NOT NULL REFERENCES workers ON DELETE CASCADE, month int, year int, status varchar,
         result_summary jsonb, UNIQUE (status_id, worker_id));
+      CREATE TABLE options_worker_id_type (id varchar PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL,
+        sirius_id varchar UNIQUE, sequence int NOT NULL DEFAULT 0, validator text, data jsonb);
+      CREATE TABLE worker_ids (id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        worker_id varchar NOT NULL REFERENCES workers ON DELETE CASCADE,
+        type_id varchar NOT NULL REFERENCES options_worker_id_type ON DELETE CASCADE,
+        value text NOT NULL, data jsonb,
+        CONSTRAINT worker_ids_type_id_value_unique UNIQUE (type_id, value),
+        CONSTRAINT worker_ids_worker_id_type_id_unique UNIQUE (worker_id, type_id));
+      CREATE TABLE worker_identity_review (id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        scenario varchar NOT NULL, wizard_id varchar REFERENCES wizards ON DELETE CASCADE,
+        row_index int, employer_id varchar REFERENCES employers ON DELETE SET NULL,
+        worker_id varchar REFERENCES workers ON DELETE SET NULL,
+        payload jsonb NOT NULL, provisional jsonb NOT NULL, status varchar NOT NULL DEFAULT 'open',
+        employer_waiting boolean NOT NULL DEFAULT false, resolved_by varchar REFERENCES users ON DELETE SET NULL,
+        resolved_at timestamp, note text, created_at timestamp NOT NULL DEFAULT now());
       CREATE SCHEMA s1_staging;
       CREATE TABLE s1_staging.id_map (entity text, s1_id bigint, s2_id varchar, stub boolean, PRIMARY KEY (entity, s1_id));
     `);
@@ -112,7 +132,8 @@ describe("worker merge engine against PostgreSQL", () => {
   beforeEach(async () => {
     state.chargeRuns = 0;
     await pool.query(`TRUNCATE contacts, workers, employers, worker_hours, users, auth_identities, entity_notes,
-      winston_logs, ledger_accounts, ledger_ea, ledger, s1_staging.id_map, wizards, trust_wmb_scan_queue CASCADE`);
+      winston_logs, ledger_accounts, ledger_ea, ledger, s1_staging.id_map, wizards, trust_wmb_scan_queue,
+      options_worker_id_type, worker_ids, worker_identity_review CASCADE`);
     [{ id: keepContact }] = await q(`INSERT INTO contacts (given, family, display_name, email) VALUES ('Ana','Diaz','Ana Diaz','ana@example.test') RETURNING id`);
     [{ id: removeContact }] = await q(`INSERT INTO contacts (given, family, display_name, email) VALUES ('Ana','Diaz','Ana Diaz','ana.dup@example.test') RETURNING id`);
     [{ id: keep }] = await q(`INSERT INTO workers (sirius_id, contact_id, ssn) VALUES ('100', $1, '111223333') RETURNING id`, [keepContact]);
@@ -346,5 +367,190 @@ describe("worker merge engine against PostgreSQL", () => {
     } finally {
       await pool.query(`DROP TABLE IF EXISTS ${wmbTbl}`);
     }
+  });
+
+  it("drops differing same-employer Employee IDs, keeping the kept worker's value and recording the dropped row", async () => {
+    const [{ id: empIdType }] = await q(`INSERT INTO options_worker_id_type (name) VALUES ('Acme Employee ID') RETURNING id`);
+    await q(`INSERT INTO worker_ids (worker_id, type_id, value) VALUES ($1, $2, 'EMP-1001')`, [keep, empIdType]);
+    const [{ id: dupRowId }] = await q(`INSERT INTO worker_ids (worker_id, type_id, value) VALUES ($1, $2, 'EMP-2002') RETURNING id`, [remove, empIdType]);
+
+    const preview = await previewWorkerMerge(keep, remove);
+    expect(preview.canMerge).toBe(true);
+    expect(preview.blocks).toEqual([]);
+    expect(preview.notices.some((n) => n.code === "worker-id-collision" && n.message.includes("Acme Employee ID") && n.message.includes("EMP-1001") && n.message.includes("EMP-2002"))).toBe(true);
+    expect(preview.drops).toHaveLength(1);
+    expect(preview.drops[0]).toMatchObject({ table: "worker_ids", row: { id: dupRowId, type_id: empIdType, value: "EMP-2002" } });
+    expect(preview.drops[0].reason).toContain("Acme Employee ID");
+    expect(preview.drops[0].reason).toContain("EMP-1001");
+    expect(preview.drops[0].reason).toContain("EMP-2002");
+
+    const result = await run({ expectedFingerprint: preview.fingerprint });
+    expect(await q(`SELECT worker_id, type_id, value FROM worker_ids`)).toEqual([
+      { worker_id: keep, type_id: empIdType, value: "EMP-1001" },
+    ]);
+    expect(result.drops).toHaveLength(1);
+    expect(result.drops[0]).toMatchObject({ table: "worker_ids", row: { id: dupRowId, value: "EMP-2002" } });
+    expect(await q(`SELECT count(*)::int AS n FROM worker_identity_review`)).toEqual([{ n: 0 }]);
+
+    const [audit] = await q(`SELECT meta FROM winston_logs`);
+    expect(audit.meta.snapshots.droppedRows).toHaveLength(1);
+    expect(audit.meta.snapshots.droppedRows[0]).toMatchObject({
+      table: "worker_ids",
+      row: { id: dupRowId, worker_id: remove, type_id: empIdType, value: "EMP-2002" },
+    });
+  });
+
+  it("handles differing Reported SSN (unconfirmed) values by masking notices and opening a Worker Identity Review item", async () => {
+    const reportedType = SYSTEM_WORKER_ID_TYPE_BY_KIND.reported_unconfirmed;
+    await q(`INSERT INTO options_worker_id_type (id, sirius_id, name) VALUES ($1, $2, $3)`, [reportedType.id, reportedType.siriusId, reportedType.name]);
+    await q(`INSERT INTO worker_ids (worker_id, type_id, value) VALUES ($1, $2, '123456789')`, [keep, reportedType.id]);
+    const [{ id: dupRowId }] = await q(`INSERT INTO worker_ids (worker_id, type_id, value) VALUES ($1, $2, '987654321') RETURNING id`, [remove, reportedType.id]);
+
+    const preview = await previewWorkerMerge(keep, remove);
+    expect(preview.canMerge).toBe(true);
+    expect(preview.blocks).toEqual([]);
+    const notice = preview.notices.find((n) => n.code === "worker-id-ssn-collision");
+    expect(notice).toBeDefined();
+    expect(notice!.message).toContain(reportedType.name);
+    expect(notice!.message).toContain("6789");
+    expect(notice!.message).toContain("4321");
+    expect(JSON.stringify(preview.notices)).not.toContain("123456789");
+    expect(JSON.stringify(preview.notices)).not.toContain("987654321");
+    expect(JSON.stringify(preview.drops)).not.toContain("123456789");
+    expect(JSON.stringify(preview.drops)).not.toContain("987654321");
+
+    const result = await run({ expectedFingerprint: preview.fingerprint });
+    expect(JSON.stringify(result.notices)).not.toContain("987654321");
+    expect(JSON.stringify(result.drops)).not.toContain("987654321");
+    expect(await q(`SELECT worker_id, type_id, value FROM worker_ids`)).toEqual([
+      { worker_id: keep, type_id: reportedType.id, value: "123456789" },
+    ]);
+
+    const [audit] = await q(`SELECT meta FROM winston_logs`);
+    expect(audit.meta.snapshots.droppedRows[0]).toMatchObject({
+      table: "worker_ids",
+      row: { id: dupRowId, worker_id: remove, type_id: reportedType.id, value: "987654321" },
+    });
+
+    const reviews = await q(`SELECT scenario, wizard_id, row_index, employer_id, worker_id, status, employer_waiting, payload, provisional FROM worker_identity_review`);
+    expect(reviews).toHaveLength(1);
+    expect(reviews[0]).toMatchObject({
+      scenario: "A",
+      wizard_id: null,
+      row_index: null,
+      employer_id: null,
+      worker_id: keep,
+      status: "open",
+      employer_waiting: false,
+      payload: { firstName: "Ana", lastName: "Diaz", ssn: "987654321", dateOfBirth: null },
+      provisional: {
+        action: "worker_merge",
+        workerId: keep,
+        reason: "Merged duplicate had a different Reported SSN (unconfirmed): ending 4321",
+        reviewReason: "Merged duplicate had a different Reported SSN (unconfirmed): ending 4321",
+        source: "worker_merge",
+        removedWorkerId: remove,
+        typeId: reportedType.id,
+        typeName: reportedType.name,
+        typeKind: "reported_unconfirmed",
+        droppedRowId: dupRowId,
+      },
+    });
+  });
+
+  it("moves different-employer Employee IDs onto the kept worker without dropping either", async () => {
+    const [{ id: typeA }] = await q(`INSERT INTO options_worker_id_type (name) VALUES ('Acme Employee ID') RETURNING id`);
+    const [{ id: typeB }] = await q(`INSERT INTO options_worker_id_type (name) VALUES ('Bolt Employee ID') RETURNING id`);
+    await q(`INSERT INTO worker_ids (worker_id, type_id, value) VALUES ($1, $2, 'A-100')`, [keep, typeA]);
+    await q(`INSERT INTO worker_ids (worker_id, type_id, value) VALUES ($1, $2, 'B-200')`, [remove, typeB]);
+
+    const preview = await previewWorkerMerge(keep, remove);
+    expect(preview.canMerge).toBe(true);
+    expect(preview.drops).toEqual([]);
+    expect(preview.moves.find((m) => m.table === "worker_ids")?.count).toBe(1);
+
+    await run({ expectedFingerprint: preview.fingerprint });
+    expect(await q(`SELECT worker_id, type_id, value FROM worker_ids ORDER BY value`)).toEqual([
+      { worker_id: keep, type_id: typeA, value: "A-100" },
+      { worker_id: keep, type_id: typeB, value: "B-200" },
+    ]);
+  });
+
+  it("cleanly drops a duplicate worker_ids row when both workers hold the same ID type with the same value", async () => {
+    const [{ id: empIdType }] = await q(`INSERT INTO options_worker_id_type (name) VALUES ('Acme Employee ID') RETURNING id`);
+    await pool.query(`ALTER TABLE worker_ids DROP CONSTRAINT worker_ids_type_id_value_unique`);
+    try {
+      await q(`INSERT INTO worker_ids (worker_id, type_id, value) VALUES ($1, $2, 'SAME-1')`, [keep, empIdType]);
+      const [{ id: dupRowId }] = await q(`INSERT INTO worker_ids (worker_id, type_id, value) VALUES ($1, $2, 'SAME-1') RETURNING id`, [remove, empIdType]);
+
+      const preview = await previewWorkerMerge(keep, remove);
+      expect(preview.canMerge).toBe(true);
+      expect(preview.drops).toHaveLength(1);
+      expect(preview.drops[0].reason).toContain("same value");
+      expect(preview.notices.some((n) => n.code === "worker-id-collision")).toBe(false);
+
+      await run({ expectedFingerprint: preview.fingerprint });
+      expect(await q(`SELECT worker_id, type_id, value FROM worker_ids`)).toEqual([
+        { worker_id: keep, type_id: empIdType, value: "SAME-1" },
+      ]);
+      const [audit] = await q(`SELECT meta FROM winston_logs`);
+      expect(audit.meta.snapshots.droppedRows[0]).toMatchObject({ table: "worker_ids", row: { id: dupRowId, value: "SAME-1" } });
+      expect(await q(`SELECT count(*)::int AS n FROM worker_identity_review`)).toEqual([{ n: 0 }]);
+    } finally {
+      await pool.query(`ALTER TABLE worker_ids ADD CONSTRAINT worker_ids_type_id_value_unique UNIQUE (type_id, value)`);
+    }
+  });
+});
+
+describe("worker merge catalog unique-index coverage", () => {
+  it("declares an explicit collision policy for every repoint rule whose table has a unique index involving the FK column", () => {
+    const allExports = { ...coreSchema, ...compSchema };
+    const tables = new Map<string, ReturnType<typeof getTableConfig>>();
+    for (const val of Object.values(allExports)) {
+      if (val && typeof val === "object" && is(val, PgTable)) {
+        const cfg = getTableConfig(val);
+        tables.set(cfg.name, cfg);
+      }
+    }
+
+    const missingTables: string[] = [];
+    const missingCollision: string[] = [];
+
+    for (const [ruleKey, rule] of Object.entries(FK_RULES)) {
+      if (rule.action !== "repoint") continue;
+      const [tableName, colName] = ruleKey.split(".");
+      const cfg = tables.get(tableName);
+      if (!cfg) {
+        missingTables.push(ruleKey);
+        continue;
+      }
+
+      const fkUniqueIndexes: string[] = [];
+      for (const col of cfg.columns) {
+        if (col.name === colName && col.isUnique) {
+          fkUniqueIndexes.push(col.uniqueName ?? `${tableName}.${colName}`);
+        }
+      }
+      for (const uc of cfg.uniqueConstraints) {
+        const cols = uc.columns.map((c) => c.name);
+        if (cols.includes(colName)) {
+          fkUniqueIndexes.push(uc.name ?? `unique(${cols.join(",")})`);
+        }
+      }
+      for (const idx of cfg.indexes) {
+        if (!idx.config.unique) continue;
+        const cols = idx.config.columns.map((c: any) => c?.name ?? "<expr>");
+        if (cols.includes(colName) || cols.includes("<expr>")) {
+          fkUniqueIndexes.push(idx.config.name ?? `uniqueIndex(${cols.join(",")})`);
+        }
+      }
+
+      if (fkUniqueIndexes.length > 0 && !rule.collision) {
+        missingCollision.push(`${ruleKey} (unique indexes: ${fkUniqueIndexes.join(", ")})`);
+      }
+    }
+
+    expect(missingTables).toEqual([]);
+    expect(missingCollision).toEqual([]);
   });
 });

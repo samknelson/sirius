@@ -40,8 +40,20 @@ export type ReferenceAction = "repoint" | "derived" | "block" | "self";
  * - scan-evidence: both workers were scanned for the same month. A duplicate
  *   row without a result (pending/failed) is dropped; a completed or running
  *   scan is evidence that cannot be consolidated, so it blocks.
+ * - worker-id-type: both workers hold a `worker_ids` row of the same type.
+ *   Identical values drop cleanly; differing ordinary IDs keep the kept
+ *   worker's value and drop the duplicate's (saved in the audit snapshot);
+ *   differing system SSN types keep the kept worker's row, drop the
+ *   duplicate's (saved in the audit snapshot, masked to last 4 in notices),
+ *   and open a direct Worker Identity Review item on the kept worker.
  */
-export type CollisionPolicy = "block" | "identical-drop" | "same-day-drop" | "drop" | "scan-evidence";
+export type CollisionPolicy =
+  | "block"
+  | "identical-drop"
+  | "same-day-drop"
+  | "drop"
+  | "scan-evidence"
+  | "worker-id-type";
 
 export interface ReferenceRule {
   action: ReferenceAction;
@@ -58,52 +70,63 @@ const W = "/workers/{id}";
 
 export const FK_RULES: Record<string, ReferenceRule> = {
   // --- workers(id) ---
-  "btu_territory_workers.worker_id": { action: "repoint", label: "Territory assignments" },
+  "btu_territory_workers.worker_id": { action: "repoint", collision: "identical-drop", label: "Territory assignments" },
   "cardchecks.worker_id": { action: "repoint", label: "Card checks", link: `${W}/union/cardchecks` },
-  "dispatch_job_fore.worker_id": { action: "repoint", label: "Dispatch job foreman assignments" },
-  "dispatches.worker_id": { action: "repoint", label: "Dispatches", link: `${W}/dispatch/list` },
+  "dispatch_job_fore.worker_id": { action: "repoint", collision: "identical-drop", label: "Dispatch job foreman assignments" },
+  // Partial unique index enforces at most one accepted primary dispatch per worker;
+  // two accepted primary dispatches must be reconciled by hand.
+  "dispatches.worker_id": { action: "repoint", collision: "block", label: "Dispatches", link: `${W}/dispatch/list` },
   "edls_assignments.worker_id": { action: "repoint", collision: "same-day-drop", label: "EDLS assignments", link: `${W}/edls/assignments` },
-  "gbhet_pension_annual_summary.worker_id": { action: "repoint", label: "Pension annual summaries" },
-  "grievance_workers.worker_id": { action: "repoint", label: "Grievances", link: `${W}/grievances` },
+  // Unique per (worker_id, year); conflicting pension annual summaries must be
+  // reconciled by hand before merging.
+  "gbhet_pension_annual_summary.worker_id": { action: "repoint", collision: "block", label: "Pension annual summaries" },
+  "grievance_workers.worker_id": { action: "repoint", collision: "identical-drop", label: "Grievances", link: `${W}/grievances` },
   "ledger_payments.checkout_worker_id": {
     action: "block", label: "Online payment checkouts",
     blockMessage: "The duplicate worker started online payment checkouts. Ledger records are never moved by a merge; resolve them by hand first.",
   },
   "sitespecific_bao_cobra_cases.covered_person_worker_id": { action: "repoint", label: "COBRA cases (covered person)", link: `${W}/sitespecific/bao/cobra` },
   "sitespecific_bao_cobra_cases.subscriber_worker_id": { action: "repoint", label: "COBRA cases (subscriber)", link: `${W}/sitespecific/bao/cobra` },
-  "sitespecific_bao_dc_case_months.worker_id": { action: "repoint", label: "Disability Credit months", link: `${W}/sitespecific/bao/disability-credit` },
+  // Partial unique index allows at most one live Disability Credit month per
+  // (worker_id, work_month_ymd); conflicting months must be reconciled by hand.
+  "sitespecific_bao_dc_case_months.worker_id": { action: "repoint", collision: "block", label: "Disability Credit months", link: `${W}/sitespecific/bao/disability-credit` },
   "sitespecific_bao_dc_cases.worker_id": { action: "repoint", label: "Disability Credit cases", link: `${W}/sitespecific/bao/disability-credit` },
   "sitespecific_bao_dc_denial_letters.worker_id": { action: "repoint", label: "Disability Credit denial letters", link: `${W}/sitespecific/bao/disability-credit` },
-  "sitespecific_bao_withholding_allocations.worker_id": { action: "repoint", label: "Withholding allocations" },
+  // Unique per (wizard_id, worker_id); financial withholding allocations must be
+  // reconciled by hand if both workers appear in the same upload.
+  "sitespecific_bao_withholding_allocations.worker_id": { action: "repoint", collision: "block", label: "Withholding allocations" },
   "sitespecific_btu_csg.worker_id": { action: "repoint", label: "CSG records" },
-  "sitespecific_btu_political_worker_reps.worker_id": { action: "repoint", label: "Political representatives" },
-  "sitespecific_t631_job_interviews.worker_id": { action: "repoint", label: "Job interviews" },
+  "sitespecific_btu_political_worker_reps.worker_id": { action: "repoint", collision: "drop", label: "Political representatives" },
+  // Unique per (job_id, worker_id); conflicting interview outcomes for the same
+  // job must be resolved by hand.
+  "sitespecific_t631_job_interviews.worker_id": { action: "repoint", collision: "block", label: "Job interviews" },
   "trust_benefit_eligibility_exemptions.subscriber_worker_id": { action: "repoint", label: "Benefit eligibility exemptions", link: `${W}/benefits/exemptions` },
   "trust_wmb.worker_id": { action: "repoint", collision: "identical-drop", label: "Monthly benefit eligibility", link: `${W}/benefits/history` },
   "trust_wmb_events.worker_id": { action: "repoint", collision: "identical-drop", label: "Benefit start/stop events", link: `${W}/benefits/history` },
   // Completed scan results are historical evidence (terminations and coverage
   // spans read them), not a disposable cache: they move with the worker.
   "trust_wmb_scan_queue.worker_id": { action: "repoint", collision: "scan-evidence", label: "Benefit scan results", link: `${W}/benefits/scan` },
-  "worker_aat.worker_id": { action: "repoint", label: "Access tokens" },
+  // At most one access token per worker; the kept worker keeps theirs and the
+  // duplicate's token is dropped (saved in the merge audit snapshot).
+  "worker_aat.worker_id": { action: "repoint", collision: "drop", label: "Access tokens" },
   "worker_badges_denorm.worker_id": { action: "derived", label: "Badges" },
   "worker_bans.worker_id": { action: "repoint", label: "Bans", link: `${W}/bans` },
   "worker_benefit_role_history_denorm.worker_id": { action: "derived", label: "Benefit role history" },
   "worker_certifications.worker_id": { action: "repoint", label: "Certifications", link: `${W}/certifications` },
-  "worker_dispatch_asi.worker_id": { action: "repoint", label: "Dispatch ASI" },
-  "worker_dispatch_department.worker_id": { action: "repoint", label: "Dispatch departments" },
-  "worker_dispatch_dnc.worker_id": { action: "repoint", label: "Do-not-call entries" },
+  "worker_dispatch_asi.worker_id": { action: "repoint", collision: "identical-drop", label: "Dispatch ASI" },
+  "worker_dispatch_department.worker_id": { action: "repoint", collision: "identical-drop", label: "Dispatch departments" },
+  "worker_dispatch_dnc.worker_id": { action: "repoint", collision: "identical-drop", label: "Do-not-call entries" },
   "worker_dispatch_eba.worker_id": { action: "repoint", collision: "same-day-drop", label: "Employment availability days" },
   "worker_dispatch_elig_denorm.worker_id": { action: "derived", label: "Dispatch eligibility" },
-  "worker_dispatch_hfe.worker_id": { action: "repoint", label: "Hold-for-employer entries" },
-  "worker_dispatch_status.worker_id": { action: "repoint", label: "Dispatch status" },
-  "worker_edls.worker_id": { action: "repoint", label: "EDLS settings" },
+  "worker_dispatch_hfe.worker_id": { action: "repoint", collision: "identical-drop", label: "Hold-for-employer entries" },
+  "worker_dispatch_status.worker_id": { action: "repoint", collision: "identical-drop", label: "Dispatch status" },
+  "worker_edls.worker_id": { action: "repoint", collision: "identical-drop", label: "EDLS settings" },
   "worker_employment_denorm.worker_id": { action: "derived", label: "Employment summary" },
   "worker_hours.worker_id": { action: "repoint", collision: "identical-drop", label: "Hours", link: `${W}/employment/monthly` },
-  // Includes the system SSN types (Reported/Incorrectly reported/Previous
-  // SSN, Alternate Tax ID): values are unique per type across ALL workers,
-  // so the kept worker can never already hold the same value — both
-  // workers' values are kept.
-  "worker_ids.worker_id": { action: "repoint", label: "Worker IDs", link: `${W}/ids` },
+  // Unique on both (type_id, value) across all workers and (worker_id, type_id)
+  // per worker. Same-type collisions (employer Employee IDs or the four system
+  // SSN types) are resolved by the dedicated worker-id-type policy.
+  "worker_ids.worker_id": { action: "repoint", collision: "worker-id-type", label: "Worker IDs", link: `${W}/ids` },
   "worker_ssn_history.worker_id": { action: "repoint", label: "SSN change history", link: `${W}/ids` },
   "worker_identity_review.worker_id": { action: "repoint", label: "Worker identity review items" },
   "worker_msh.worker_id": { action: "repoint", collision: "identical-drop", label: "Member status history", link: `${W}/member-status` },
@@ -117,21 +140,25 @@ export const FK_RULES: Record<string, ReferenceRule> = {
   "worker_match_index_state.worker_id": { action: "derived", label: "Duplicate-matching index state" },
   "worker_not_duplicate.worker_a_id": { action: "derived", label: "Not-a-duplicate decisions" },
   "worker_not_duplicate.worker_b_id": { action: "derived", label: "Not-a-duplicate decisions" },
-  "worker_ratings.worker_id": { action: "repoint", label: "Ratings", link: `${W}/ratings` },
+  "worker_ratings.worker_id": { action: "repoint", collision: "identical-drop", label: "Ratings", link: `${W}/ratings` },
   "worker_relations.worker_1": { action: "repoint", label: "Relationships (from)", link: `${W}/relations` },
   "worker_relations.worker_2": { action: "repoint", label: "Relationships (to)", link: `${W}/relations` },
-  "worker_skills.worker_id": { action: "repoint", label: "Skills", link: `${W}/skills` },
-  "worker_steward_assignments.worker_id": { action: "repoint", label: "Steward assignments", link: `${W}/union/steward` },
-  "worker_tos.worker_id": { action: "repoint", label: "Time off sick", link: `${W}/employment/tos` },
+  "worker_skills.worker_id": { action: "repoint", collision: "identical-drop", label: "Skills", link: `${W}/skills` },
+  "worker_steward_assignments.worker_id": { action: "repoint", collision: "identical-drop", label: "Steward assignments", link: `${W}/union/steward` },
+  // Partial unique index enforces at most one active Time Off Sick record per
+  // worker; two active records must be closed or reconciled by hand.
+  "worker_tos.worker_id": { action: "repoint", collision: "block", label: "Time off sick", link: `${W}/employment/tos` },
   "worker_trust_elections.worker_id": { action: "repoint", label: "Benefit elections", link: `${W}/elections/list` },
   "worker_wsh.worker_id": { action: "repoint", label: "Work status history", link: `${W}/work-status` },
   "worker_wsh_denorm.worker_id": { action: "derived", label: "Work status summary" },
 
   // --- contacts(id) ---
   "workers.contact_id": { action: "self", label: "Worker contact" },
-  "btu_territory_reps.contact_id": { action: "repoint", label: "Territory representative roles" },
-  "bulk_participants.contact_id": { action: "repoint", label: "Bulk message recipients" },
-  "comm.contact_id": { action: "repoint", label: "Messages sent", link: `${W}/comm/history` },
+  "btu_territory_reps.contact_id": { action: "repoint", collision: "identical-drop", label: "Territory representative roles" },
+  "bulk_participants.contact_id": { action: "repoint", collision: "drop", label: "Bulk message recipients" },
+  // Unique per (medium, contact_id, send_key) when send_key is non-null; sent
+  // message records with colliding idempotency keys are not silently deleted.
+  "comm.contact_id": { action: "repoint", collision: "block", label: "Messages sent", link: `${W}/comm/history` },
   "contact_phone.contact_id": { action: "repoint", label: "Phone numbers", link: `${W}/phone-numbers` },
   "contact_postal.contact_id": { action: "repoint", label: "Addresses", link: `${W}/addresses` },
   // Aliases and preferred names. No unique key: both workers' names are kept.
