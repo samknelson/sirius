@@ -9,6 +9,7 @@ export const CONTACT_WORKER_ASSERTIONS = [
   "worker_mapping_missing", "worker_still_stub", "worker_row_missing",
   "worker_sirius_id_mismatch", "worker_source_sirius_id_invalid",
   "worker_legacy_nid_missing", "worker_contact_mismatch", "worker_ssn_mismatch",
+  "worker_invalid_ssn_not_cleared", "worker_alt_tax_id_missing",
   "worker_ssn_transfer_ownership",
 ] as const;
 type Assertion = typeof CONTACT_WORKER_ASSERTIONS[number];

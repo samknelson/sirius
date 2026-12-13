@@ -59,6 +59,12 @@ export const KNOWN_FINDING_KINDS = [
   // (Mitchell, 2026-12-09): S1 is the source of truth — S2 follows
   // automatically; the finding is an audit trail, never a blocker.
   "employer_payer_corrected",
+  // contacts-workers: fund ruling — workers.ssn holds valid SSNs only.
+  // 9-digit invalid or placeholder SSNs route to worker_ids under Alternate
+  // Tax ID (subtype itin or invalid_ssn); duplicates across workers keep the
+  // Alternate Tax ID on the first holder and leave workers.ssn null.
+  "invalid_ssn_moved_to_alt_tax_id",
+  "invalid_ssn_alt_id_collision",
 ] as const;
 export type FindingKind = (typeof KNOWN_FINDING_KINDS)[number];
 
@@ -129,7 +135,7 @@ export const FLEET: FleetStep[] = [
     id: "contacts-workers",
     script: "load-contacts-workers.ts",
     loader: "t3t1-contacts-workers",
-    logicVersion: 5,
+    logicVersion: 6,
     supportsForceReconcile: true,
     supportsAllowFindings: true,
     supportsAllowRejects: true,
@@ -497,9 +503,11 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
       options: {},
       // §5: RULED annotation family (non-fatal by ruling; the row still
       // loads) — the standard reject gate requires the explicit allowance.
-      // 2 each in synthetic data.
+      // 2 each in synthetic data. Invalid 9-digit SSN routing findings are
+      // ruled audit trails.
       "contacts-workers": {
         allowRejects: ["ssn_collision_q36", "worker_contact_unresolved"],
+        allowFindings: ["invalid_ssn_moved_to_alt_tax_id", "invalid_ssn_alt_id_collision"],
       },
       // Part C ruling: a merge that cannot replay yet (kept worker not
       // migrated) or that the engine blocks stays visible as a reject and is
@@ -625,6 +633,7 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
           "worker_gender_unresolved",
           "sirius_id_assigned",
         ],
+        allowFindings: ["invalid_ssn_moved_to_alt_tax_id", "invalid_ssn_alt_id_collision"],
       },
       // Part C ruling: see the dev profile.
       "worker-merges": { allowRejects: ["merge_kept_unmapped", "merge_blocked"] },

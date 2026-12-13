@@ -1,5 +1,7 @@
 import { isImportOnlyCheck } from "./lib/script-bootstrap";
-import { s1Workers } from '../../server/plugins/system/oneoff/plugins/s1-migration/workers';
+import { ALT_TAX_ID_TYPE_ID, s1Workers } from '../../server/plugins/system/oneoff/plugins/s1-migration/workers';
+import type { AltTaxIdSubtype } from "../../../../shared/worker-identity";
+import { classifyS1Ssn } from "./lib/ssn-classification";
 /**
  * T3+T1 loader — sirius_contact → contacts (+ contact_phone, contact_postal),
  * sirius_worker → workers (+ worker_ids, contact updates). Milestone 2.
@@ -171,7 +173,7 @@ const ALLOWED_REJECTS: string[] = (() => {
 const LOADER = "t3t1-contacts-workers";
 /** Loader logic version — BUMP whenever transform logic changes so unchanged
  * S1 rows reprocess into the corrected S2 shape on their next run. */
-const LOGIC_VERSION = 5; // Split replay; consume contacts only after address reconciliation.
+const LOGIC_VERSION = 6; // Route 9-digit invalid/placeholder SSNs to Alternate Tax ID; keep workers.ssn valid-only.
 const FORCE_RECONCILE = parseForceReconcile();
 const ALLOWED_FINDINGS = parseAllowedFindings();
 
@@ -197,12 +199,6 @@ function isPlaceholderEmail(email: string): boolean {
   const atIdx = norm.lastIndexOf("@");
   if (atIdx >= 0 && PLACEHOLDER_DOMAINS.has(norm.slice(atIdx + 1))) return true;
   return false;
-}
-
-/** T3: SSN digits-only; must be exactly 9. */
-function normalizeSsn(raw: string): string | null {
-  const digits = raw.replace(/\D/g, "");
-  return digits.length === 9 ? digits : null;
 }
 
 interface NameParts {
@@ -551,13 +547,27 @@ async function main() {
   }
 
   // A uniquely claimed staged SSN may displace a source-missing stale S1
-  // duplicate, but only under the exact guarded ruling below.
+  // duplicate, but only under the exact guarded ruling below. Invalid 9-digit
+  // SSNs are excluded here because they route to Alternate Tax ID, never
+  // workers.ssn.
   const stagedWorkerNids = new Set(stagedWorkers.map((w) => w.nid));
   const incomingNidsBySsn = new Map<string, number[]>();
   for (const w of stagedWorkers) {
-    const raw = strOf(w.fields, "field_sirius_ssn");
-    const normalized = raw ? normalizeSsn(raw) : null;
-    if (normalized) incomingNidsBySsn.set(normalized, [...(incomingNidsBySsn.get(normalized) ?? []), w.nid]);
+    const classified = classifyS1Ssn(strOf(w.fields, "field_sirius_ssn"));
+    if (classified.kind === "valid") {
+      incomingNidsBySsn.set(classified.digits, [...(incomingNidsBySsn.get(classified.digits) ?? []), w.nid]);
+    }
+  }
+  const altTaxIdRes = await db.execute(sql`
+    SELECT worker_id, value FROM worker_ids WHERE type_id = ${ALT_TAX_ID_TYPE_ID}
+  `);
+  const altTaxIdOwner = new Map<string, string>();
+  const workerAltTaxId = new Map<string, string>();
+  for (const r of (altTaxIdRes as unknown as {
+    rows: Array<{ worker_id: string; value: string }>;
+  }).rows) {
+    altTaxIdOwner.set(r.value, r.worker_id);
+    workerAltTaxId.set(r.worker_id, r.value);
   }
   interface SsnTransferPlan {
     ssn: string;
@@ -1138,7 +1148,13 @@ async function main() {
     workerIdsCreated: 0,
     workerIdsRemoved: 0,
     oldSiriusIdRowsRemoved: 0,
+    invalidSsnMovedToAltTaxId: 0,
+    invalidSsnAltIdCollisions: 0,
+    invalidSsnBySubtype: { itin: 0, invalid_ssn: 0 },
   };
+  const findings: SyncFinding[] = [];
+  const altTaxIdCollisionNids = new Set<number>();
+  let altTaxIdTypeVerified = false;
   const finalContactMap = await getMappings("contact", stagedContacts.map((c) => c.nid));
 
   // The preflight above has already established that every staged worker has
@@ -1173,24 +1189,29 @@ async function main() {
       continue;
     }
 
-    // ssn (T3)
+    // ssn (T3 + fund ruling: workers.ssn holds valid SSNs only; 9-digit
+    // invalid/placeholder values route to Alternate Tax ID)
     const ssnRaw = strOf(w.fields, "field_sirius_ssn");
+    const classifiedSsn = classifyS1Ssn(ssnRaw);
     let ssn: string | null = null;
+    let invalidAltTaxId: { digits: string; subtype: AltTaxIdSubtype } | null = null;
     let approvedSsnTransfer: SsnTransferPlan | undefined;
-    if (ssnRaw) {
-      ssn = normalizeSsn(ssnRaw);
-      if (!ssn) rejects.add("ssn_not_9_digits", { workerNid: w.nid });
-      else {
-        const owner = ssnOwner.get(ssn);
-        const ownerIsIncoming = mapped != null && owner?.workerId === mapped.s2Id;
-        if (owner && !ownerIsIncoming) {
-          const transfer = ssnTransferByIncomingNid.get(w.nid);
-          if (!transfer || transfer.ssn !== ssn || transfer.staleWorkerId !== owner.workerId) {
-            rejects.add("ssn_collision_q36", { workerNid: w.nid }, w.nid);
-            ssn = null;
-          } else {
-            approvedSsnTransfer = transfer;
-          }
+    if (classifiedSsn.kind === "not_9_digits") {
+      rejects.add("ssn_not_9_digits", { workerNid: w.nid });
+    } else if (classifiedSsn.kind === "invalid") {
+      ssn = null;
+      invalidAltTaxId = { digits: classifiedSsn.digits, subtype: classifiedSsn.subtype };
+    } else if (classifiedSsn.kind === "valid") {
+      ssn = classifiedSsn.digits;
+      const owner = ssnOwner.get(ssn);
+      const ownerIsIncoming = mapped != null && owner?.workerId === mapped.s2Id;
+      if (owner && !ownerIsIncoming) {
+        const transfer = ssnTransferByIncomingNid.get(w.nid);
+        if (!transfer || transfer.ssn !== ssn || transfer.staleWorkerId !== owner.workerId) {
+          rejects.add("ssn_collision_q36", { workerNid: w.nid }, w.nid);
+          ssn = null;
+        } else {
+          approvedSsnTransfer = transfer;
         }
       }
     }
@@ -1377,8 +1398,96 @@ async function main() {
     };
 
     if (DRY_RUN || !workerId) {
+      if (DRY_RUN && invalidAltTaxId) {
+        const existingOwner = altTaxIdOwner.get(invalidAltTaxId.digits);
+        if (workerId && existingOwner === workerId) {
+          // Already recorded on this worker — idempotent no-op.
+        } else if (existingOwner) {
+          wStats.invalidSsnAltIdCollisions++;
+          altTaxIdCollisionNids.add(w.nid);
+          findings.push({
+            kind: "invalid_ssn_alt_id_collision",
+            entity: "worker",
+            s1Id: w.nid,
+            ...(workerId ? { s2Id: workerId } : {}),
+            detail: { subtype: invalidAltTaxId.subtype, heldByWorkerId: existingOwner },
+          });
+        } else if (workerId && workerAltTaxId.has(workerId)) {
+          wStats.invalidSsnAltIdCollisions++;
+          altTaxIdCollisionNids.add(w.nid);
+          findings.push({
+            kind: "invalid_ssn_alt_id_collision",
+            entity: "worker",
+            s1Id: w.nid,
+            s2Id: workerId,
+            detail: { subtype: invalidAltTaxId.subtype, reason: "worker_already_has_alt_tax_id" },
+          });
+        } else {
+          const dryOwner = workerId ?? `dry-run:${w.nid}`;
+          altTaxIdOwner.set(invalidAltTaxId.digits, dryOwner);
+          if (workerId) workerAltTaxId.set(workerId, invalidAltTaxId.digits);
+          wStats.invalidSsnMovedToAltTaxId++;
+          wStats.invalidSsnBySubtype[invalidAltTaxId.subtype]++;
+          findings.push({
+            kind: "invalid_ssn_moved_to_alt_tax_id",
+            entity: "worker",
+            s1Id: w.nid,
+            ...(workerId ? { s2Id: workerId } : {}),
+            detail: { subtype: invalidAltTaxId.subtype },
+          });
+        }
+      }
       finishWorkerRow();
       continue;
+    }
+
+    if (invalidAltTaxId) {
+      if (!altTaxIdTypeVerified) {
+        await s1Workers.requireAlternateTaxIdTypeForMigration();
+        altTaxIdTypeVerified = true;
+      }
+      const altRes = await withNotificationsSuppressed(() =>
+        s1Workers.recordInvalidSsnAltTaxIdForMigration({
+          workerId: workerId!,
+          digits: invalidAltTaxId!.digits,
+          subtype: invalidAltTaxId!.subtype,
+          source: "s1_contacts_workers_import",
+        }),
+      );
+      if (altRes.status === "created") {
+        altTaxIdOwner.set(invalidAltTaxId.digits, workerId);
+        workerAltTaxId.set(workerId, invalidAltTaxId.digits);
+        wStats.invalidSsnMovedToAltTaxId++;
+        wStats.invalidSsnBySubtype[invalidAltTaxId.subtype]++;
+        rowWrites++;
+        findings.push({
+          kind: "invalid_ssn_moved_to_alt_tax_id",
+          entity: "worker",
+          s1Id: w.nid,
+          s2Id: workerId,
+          detail: { subtype: invalidAltTaxId.subtype },
+        });
+      } else if (altRes.status === "collision_held_by_other") {
+        wStats.invalidSsnAltIdCollisions++;
+        altTaxIdCollisionNids.add(w.nid);
+        findings.push({
+          kind: "invalid_ssn_alt_id_collision",
+          entity: "worker",
+          s1Id: w.nid,
+          s2Id: workerId,
+          detail: { subtype: invalidAltTaxId.subtype, heldByWorkerId: altRes.heldByWorkerId },
+        });
+      } else if (altRes.status === "collision_worker_has_other_alt") {
+        wStats.invalidSsnAltIdCollisions++;
+        altTaxIdCollisionNids.add(w.nid);
+        findings.push({
+          kind: "invalid_ssn_alt_id_collision",
+          entity: "worker",
+          s1Id: w.nid,
+          s2Id: workerId,
+          detail: { subtype: invalidAltTaxId.subtype, reason: "worker_already_has_alt_tax_id" },
+        });
+      }
     }
 
     // worker_ids (06 §4.9, amended 2026-08-06) — SET reconcile per loader
@@ -1601,13 +1710,36 @@ async function main() {
           relatedContactNid: cnid ?? undefined, contactId: row.contactId, expectedContactId: cm.s2Id });
         verifyFailedWorkerNids.add(w.nid);
       }
-      const stagedSsnRaw = strOf(w.fields, "field_sirius_ssn");
-      const expectedSsn = stagedSsnRaw ? normalizeSsn(stagedSsnRaw) : null;
-      if (expectedSsn && !rejects.has("ssn_collision_q36", w.nid) && (row.ssn ?? null) !== expectedSsn) {
-        console.error(`VERIFY: worker nid ${w.nid} does not own its normalized staged SSN`);
-        verifyFailures++;
-        verifyEvidence.add("worker_ssn_mismatch", { workerNid: w.nid, workerId: m.s2Id });
-        verifyFailedWorkerNids.add(w.nid);
+      const stagedClassifiedSsn = classifyS1Ssn(strOf(w.fields, "field_sirius_ssn"));
+      if (stagedClassifiedSsn.kind === "valid") {
+        if (!rejects.has("ssn_collision_q36", w.nid) && (row.ssn ?? null) !== stagedClassifiedSsn.digits) {
+          console.error(`VERIFY: worker nid ${w.nid} does not own its normalized staged SSN`);
+          verifyFailures++;
+          verifyEvidence.add("worker_ssn_mismatch", { workerNid: w.nid, workerId: m.s2Id });
+          verifyFailedWorkerNids.add(w.nid);
+        }
+      } else if (stagedClassifiedSsn.kind === "invalid") {
+        if (row.ssn != null) {
+          console.error(`VERIFY: worker nid ${w.nid} still has non-null workers.ssn for invalid staged SSN`);
+          verifyFailures++;
+          verifyEvidence.add("worker_invalid_ssn_not_cleared", { workerNid: w.nid, workerId: m.s2Id });
+          verifyFailedWorkerNids.add(w.nid);
+        }
+        if (!altTaxIdCollisionNids.has(w.nid)) {
+          const allIds = await storage.workerIds.getWorkerIdsByWorkerId(m.s2Id, true);
+          const hasAlt = allIds.some(
+            (e) =>
+              e.typeId === ALT_TAX_ID_TYPE_ID &&
+              e.value === stagedClassifiedSsn.digits &&
+              (e.data as { subtype?: string } | null)?.subtype === stagedClassifiedSsn.subtype,
+          );
+          if (!hasAlt) {
+            console.error(`VERIFY: worker nid ${w.nid} missing Alternate Tax ID row for invalid staged SSN`);
+            verifyFailures++;
+            verifyEvidence.add("worker_alt_tax_id_missing", { workerNid: w.nid, workerId: m.s2Id });
+            verifyFailedWorkerNids.add(w.nid);
+          }
+        }
       }
     }
     for (const transfer of ssnTransferByIncomingNid.values()) {
@@ -1654,7 +1786,6 @@ async function main() {
   // worker-merges step, which replays the merge right after this loader —
   // they are excluded here, never reported as deleted_in_s1.
   const mergedAway = await mergedAwaySweepExclusions();
-  const findings: SyncFinding[] = [];
   for (const [entity, bundle, reason] of [
     ["contact", "sirius_contact", "contact rows are referenced by workers/comms/relations — S1 deletion needs an operator ruling"],
     ["worker", "sirius_worker", "worker rows anchor benefit history/elections/ledger — S1 deletion needs an operator ruling"],
