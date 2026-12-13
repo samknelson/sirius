@@ -127,12 +127,23 @@ export function DropsList({ drops, testId }: { drops: WorkerMergeDroppedRow[]; t
 export function WorkerSummaryCard({ worker, role, sameSsn, footer }: {
   worker: WorkerMergeWorkerSummary; role: string; sameSsn?: boolean | null; footer?: ReactNode;
 }) {
+  const hoursValue = worker.hoursRows
+    ? `${worker.hoursRows} ${worker.hoursRows === 1 ? "record" : "records"}, ${
+        worker.firstHoursMonth === worker.lastHoursMonth
+          ? worker.firstHoursMonth
+          : `${worker.firstHoursMonth} to ${worker.lastHoursMonth}`
+      }, ${worker.employerCount} ${worker.employerCount === 1 ? "employer" : "employers"}`
+    : "0 records";
+  const benefitsValue = worker.benefitRows
+    ? `${worker.benefitRows} ${worker.benefitRows === 1 ? "record" : "records"}${worker.lastBenefitMonth ? `, latest ${worker.lastBenefitMonth}` : ""}`
+    : "0 records";
   const facts: Array<[string, ReactNode]> = [
     ["Sirius ID", worker.siriusId ?? "None"],
     ["Birth date", worker.birthDate ?? "Not recorded"],
     ["Email", worker.email ?? "None"],
     ["SSN", worker.hasSsn ? (sameSsn === true ? "On file (same on both)" : sameSsn === false ? "On file (DIFFERENT)" : "On file") : "Not on file"],
-    ["Hours history", worker.hoursRows ? `${worker.hoursRows} rows, ${worker.firstHoursMonth} to ${worker.lastHoursMonth}, ${worker.employerCount} employer(s)` : "None"],
+    ["Hours history", hoursValue],
+    ["Benefit history", benefitsValue],
     ["Elections", String(worker.electionCount)],
     ["Logins", String(worker.loginCount)],
   ];
