@@ -13,6 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { formatYmd } from "@shared/utils/date";
 import { isSystemWorkerIdType, systemWorkerIdTypeById } from "@shared/worker-identity";
 import { ComponentSlot } from "@/lib/component-contributions";
+import { WorkerSsnDisplay } from "@/components/worker/WorkerSsnDisplay";
 
 interface CurrentEmploymentEntry {
   id: string;
@@ -191,9 +192,7 @@ function WorkerDetailsContent() {
                 SSN
               </label>
               {worker.ssn ? (
-                <p className="text-foreground font-mono" data-testid="text-worker-ssn">
-                  Saved (not displayed)
-                </p>
+                <WorkerSsnDisplay workerId={worker.id} hasSsn={true} />
               ) : (
                 <div className="flex items-center gap-2">
                   <p className="text-muted-foreground text-sm" data-testid="text-no-ssn">

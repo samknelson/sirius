@@ -11,6 +11,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { Worker, formatSSN, unformatSSN, validateSSN } from "@shared/schema";
 import { isUnchangedSsn, SAVED_SSN } from "@shared/utils/worker-ssn";
 import { Loader2, Save, CreditCard, Plus, Edit, Trash2, X, Lock } from "lucide-react";
+import { WorkerSsnDisplay } from "@/components/worker/WorkerSsnDisplay";
 import { Badge } from "@/components/ui/badge";
 import {
   ALT_TAX_ID_SUBTYPE_LABELS,
@@ -419,9 +420,12 @@ export default function IDsManagement({ workerId }: IDsManagementProps) {
                 </div>
                 <div className="flex-1">
                   <Label className="text-sm text-muted-foreground">Social Security Number</Label>
-                  <p className="text-lg font-semibold text-foreground font-mono" data-testid="text-worker-ssn">
-                    {worker?.ssn ? "Saved (not displayed)" : "Not set"}
-                  </p>
+                  <WorkerSsnDisplay
+                    workerId={workerId}
+                    hasSsn={Boolean(worker?.ssn)}
+                    emptyText="Not set"
+                    textClassName="text-lg font-semibold text-foreground font-mono"
+                  />
                 </div>
                 <Button
                   onClick={handleEditSSN}

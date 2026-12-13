@@ -191,6 +191,11 @@ export function initializePermissions(): void {
       module: 'core'
     },
     {
+      key: 'workers.ssn.view',
+      description: 'View a worker\'s full unmasked Social Security Number on their profile and IDs tab. Granted to no role by default.',
+      module: 'core'
+    },
+    {
       key: 'worker.delete',
       description: 'Permanently delete workers',
       module: 'core'

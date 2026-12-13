@@ -6,11 +6,11 @@ import viewPolicy, { workerViewGrantHook } from "../../shared/access-policies/wo
 import minePolicy from "../../shared/access-policies/worker/mine";
 import editPolicy from "../../shared/access-policies/worker/edit";
 import type { PolicyContext } from "../../shared/access-policies";
-import { registerWorkerDetailRoute, savePublicWorkerSsn } from "../../server/modules/workers/public-record";
+import { registerWorkerDetailRoute, registerWorkerSsnRevealRoute, savePublicWorkerSsn } from "../../server/modules/workers/public-record";
 import { registerWorkerExportRoute } from "../../server/modules/workers/export";
 import { workerExportPlanHook } from "../../server/modules/workers/export-extensions";
 import { stripWorkerData, toPublicWorker, toPublicWorkerListRow } from "../../server/storage/workers/row-projection";
-import { SAVED_SSN } from "../../shared/utils/worker-ssn";
+import { SAVED_SSN, WORKER_SSN_VIEW_PERMISSION } from "../../shared/utils/worker-ssn";
 import { workerRecordHelp } from "../../server/help/system/worker-records";
 import { likePatternMatches } from "../../server/help/path-match";
 import { sanitizeHtml } from "../../shared/utils/html";
@@ -24,6 +24,8 @@ const audiences = {
   anonymous: [], readonly: ["workers.view"], staff: ["staff"], own: ["worker"],
   component: ["synthetic.component"], admin: ["admin", "staff", "workers.view", "workers.ssn"],
   searchOnly: ["workers.ssn"], otherWorker: ["worker"],
+  ssnViewer: ["staff", WORKER_SSN_VIEW_PERMISSION],
+  ssnViewerNoAccess: [WORKER_SSN_VIEW_PERMISSION],
 } as const;
 type Audience = keyof typeof audiences;
 
@@ -106,13 +108,55 @@ describe("worker SSN disclosure boundary", () => {
       contacts: { getContact: vi.fn(async () => ({ given: "Synthetic", family: "Worker" })) },
     } as any);
     const res = await invoke(routes.get("GET /api/workers/:id")!, audience);
-    const allowed = ["readonly", "staff", "own", "component", "admin"].includes(audience);
+    const allowed = ["readonly", "staff", "own", "component", "admin", "ssnViewer"].includes(audience);
     expect(res.statusCode).toBe(allowed ? 200 : audience === "anonymous" ? 401 : 403);
     expect(JSON.stringify(res.body)).not.toContain(fixture.ssn);
     if (allowed) {
       expect(res.body).toMatchObject({ id: fixture.id, ssn: SAVED_SSN, firstName: "Synthetic" });
       expect(res.body).not.toHaveProperty("data");
     } else expect(getWorker).not.toHaveBeenCalled();
+  });
+
+  it.each(Object.keys(audiences) as Audience[])("reveals unmasked SSN only with workers.ssn.view + worker.view for %s", async audience => {
+    const { app, routes } = captureRoutes();
+    const getWorker = vi.fn(async () => fixture);
+    const headers: Record<string, string> = {};
+    registerWorkerSsnRevealRoute(
+      app,
+      (() => async (req: any, res: any, next: any) => {
+        if (audience === "anonymous") return res.status(401).json({ message: "Sign in" });
+        return (await viewPolicy.evaluate!(context(req.audience))).granted
+          ? next() : res.status(403).json({ message: "Denied" });
+      }) as any,
+      (key: string) => async (req: any, res: any, next: any) => {
+        if (req.audience === "anonymous") return res.status(401).json({ message: "Sign in" });
+        return (await context(req.audience).hasPermission(key))
+          ? next() : res.status(403).json({ message: "Denied" });
+      },
+      { workers: { getWorker, updateWorkerSSN: vi.fn() } } as any,
+    );
+    const handlers = routes.get("GET /api/workers/:id/ssn")!;
+    const req: any = { audience, method: "GET", body: {}, query: {}, params: { id: fixture.id } };
+    const res: any = new EventEmitter();
+    res.statusCode = 200;
+    res.status = (status: number) => { res.statusCode = status; return res; };
+    res.json = (value: unknown) => { res.body = value; return res; };
+    res.setHeader = (k: string, v: string) => { headers[k.toLowerCase()] = v; };
+    for (const handler of handlers) {
+      let next = false;
+      await handler(req, res, () => { next = true; });
+      if (!next) break;
+    }
+    const allowed = audience === "ssnViewer";
+    expect(res.statusCode).toBe(allowed ? 200 : audience === "anonymous" ? 401 : 403);
+    if (allowed) {
+      expect(res.body).toEqual({ ssn: "000-00-0042" });
+      expect(headers["cache-control"]).toBe("private, no-store");
+    } else {
+      expect(JSON.stringify(res.body)).not.toContain(fixture.ssn);
+      expect(JSON.stringify(res.body)).not.toContain("000-00-0042");
+      expect(getWorker).not.toHaveBeenCalled();
+    }
   });
 
   it("preserves internal identity reads while projecting public lists and writes", () => {
@@ -154,7 +198,7 @@ describe("worker SSN disclosure boundary", () => {
     for (const [method, ssn] of [["GET", undefined], ["POST", ""], ["POST", "000000042"], ["POST", "0042"]]) {
       getBatch.mockClear();
       const res = await invoke(routes.get(`${method} /api/workers/export`)!, audience, method, { ssn });
-      const allowed = audience === "admin" || audience === "staff" && method === "GET";
+      const allowed = audience === "admin" || (audience === "staff" || audience === "ssnViewer") && method === "GET";
       const invalidBlankFilter = allowed && method === "POST" && ssn === "";
       expect(res.statusCode).toBe(invalidBlankFilter ? 400 : allowed ? 200 : audience === "anonymous" ? 401 : 403);
       expect(res.chunks).not.toContain("SSN");
