@@ -18,6 +18,7 @@ export interface LedgerAccountWithDetails extends LedgerAccount {
     invoicesEnabled?: boolean;
     invoiceHeader?: string;
     invoiceFooter?: string;
+    summarizeByEa?: boolean;
   } | null;
 }
 

@@ -242,14 +242,22 @@ export function registerLedgerAccountRoutes(app: Express) {
         monthKeys.push(ym);
       }
 
+      const accountData = (account.data ?? {}) as { summarizeByEa?: boolean };
+      const summarizeByEa = accountData.summarizeByEa === true;
+
       const rows = await storage.ledger.entries.getAccountMonthlySummary(id, basis, monthKeys);
+      const eaRows = summarizeByEa
+        ? await storage.ledger.entries.getAccountMonthlySummaryByEa(id, basis, monthKeys)
+        : undefined;
       res.json({
         accountId: id,
         currencyCode: account.currencyCode,
         basis,
         months,
         monthKeys,
+        summarizeByEa,
         rows,
+        ...(eaRows !== undefined ? { eaRows } : {}),
       });
     } catch (error) {
       console.error("Error fetching account summary:", error);
@@ -264,6 +272,8 @@ export function registerLedgerAccountRoutes(app: Express) {
       const basisRaw = (req.query.basis as string) || 'accrual';
       const sideRaw = (req.query.side as string) || 'charges';
       const ym = (req.query.ym as string) || '';
+      const eaIdRaw = typeof req.query.eaId === 'string' ? req.query.eaId.trim() : '';
+      const eaId = eaIdRaw || undefined;
 
       if (!/^\d{4}-\d{2}$/.test(ym)) {
         res.status(400).json({ message: "ym must be in YYYY-MM format" });
@@ -279,13 +289,14 @@ export function registerLedgerAccountRoutes(app: Express) {
         return;
       }
 
-      const entries = await storage.ledger.entries.getAccountMonthDrilldown(id, basis, ym, side);
+      const entries = await storage.ledger.entries.getAccountMonthDrilldown(id, basis, ym, side, eaId);
       res.json({
         accountId: id,
         currencyCode: account.currencyCode,
         basis,
         side,
         ym,
+        ...(eaId ? { eaId } : {}),
         entries,
       });
     } catch (error) {

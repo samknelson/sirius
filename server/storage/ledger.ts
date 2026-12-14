@@ -172,11 +172,17 @@ export interface LedgerEntryStorage {
     basis: 'cash' | 'accrual',
     monthKeys: string[],
   ): Promise<Array<{ ym: string; charges: string; payments: string }>>;
+  getAccountMonthlySummaryByEa(
+    accountId: string,
+    basis: 'cash' | 'accrual',
+    monthKeys: string[],
+  ): Promise<AccountMonthlySummaryEaRow[]>;
   getAccountMonthDrilldown(
     accountId: string,
     basis: 'cash' | 'accrual',
     ym: string,
     side: 'charges' | 'payments',
+    eaId?: string,
   ): Promise<Ledger[]>;
   create(entry: InsertLedger): Promise<Ledger>;
   /**
@@ -193,6 +199,14 @@ export interface LedgerEntryStorage {
   deleteOrphansByChargePluginAndKnownKeys(chargePlugin: string, accountId: string, knownKeys: Set<string>): Promise<number>;
   findByAccountEntityDatePlugin(accountId: string, entityId: string, date: Date, chargePlugin: string, chargePluginConfigId?: string, amount?: string): Promise<Ledger | undefined>;
   getLatestByAccountAndEntities(accountId: string, entityType: string, entityIds: string[]): Promise<Array<{ entityId: string; amount: string; date: string }>>;
+}
+
+export interface AccountMonthlySummaryEaRow {
+  eaId: string;
+  entityType: string;
+  entityId: string;
+  entityName: string | null;
+  rows: Array<{ ym: string; charges: string; payments: string }>;
 }
 
 export interface LedgerEntryWithDetails extends Ledger {
@@ -1754,11 +1768,155 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
       return monthKeys.map(ym => ({ ym, ...map.get(ym)! }));
     },
 
+    async getAccountMonthlySummaryByEa(
+      accountId: string,
+      basis: 'cash' | 'accrual',
+      monthKeys: string[],
+    ): Promise<AccountMonthlySummaryEaRow[]> {
+      if (monthKeys.length === 0) return [];
+      const client = getClient();
+
+      const sorted = [...monthKeys].sort();
+      const firstMonth = sorted[0];
+      const lastMonth = sorted[sorted.length - 1];
+      // YYYY-MM month key (not a full Ymd) — shared Ymd helpers don't apply.
+      const [ly, lm] = lastMonth.split('-').map(Number);
+      const nextYm = lm === 12
+        ? `${ly + 1}-01`
+        : `${ly}-${String(lm + 1).padStart(2, '0')}`;
+      const startStr = `${firstMonth}-01`;
+      const endExclusiveStr = `${nextYm}-01`;
+
+      const bucketExpr = basis === 'cash'
+        ? sqlRaw<string>`to_char(${ledger.date}, 'YYYY-MM')`
+        : sqlRaw<string>`to_char(${ledger.statementYmd}, 'YYYY-MM')`;
+      const isPaymentExpr = sqlRaw<boolean>`(${ledger.referenceType} = 'payment' OR ${ledger.chargePlugin} = 'payment-simple-allocation')`;
+      const isPaymentCreditExpr = sqlRaw<boolean>`(${isPaymentExpr} AND ${ledger.amount} < 0 AND COALESCE(${optionsLedgerPaymentType.category}, 'financial') <> 'adjustment')`;
+
+      const whereConds = [eq(ledgerEa.accountId, accountId)];
+      if (basis === 'cash') {
+        whereConds.push(gte(ledger.date, new Date(startStr)));
+        whereConds.push(lt(ledger.date, new Date(endExclusiveStr)));
+      } else {
+        whereConds.push(gte(ledger.statementYmd, startStr));
+        whereConds.push(lt(ledger.statementYmd, endExclusiveStr));
+      }
+
+      const rows = await client
+        .select({
+          eaId: ledgerEa.id,
+          entityType: ledgerEa.entityType,
+          entityId: ledgerEa.entityId,
+          ym: bucketExpr,
+          isPayment: isPaymentCreditExpr,
+          total: sum(ledger.amount),
+        })
+        .from(ledger)
+        .innerJoin(ledgerEa, eq(ledger.eaId, ledgerEa.id))
+        .leftJoin(ledgerPayments, and(
+          eq(ledger.referenceType, 'payment'),
+          eq(ledger.referenceId, ledgerPayments.id),
+        ))
+        .leftJoin(optionsLedgerPaymentType, eq(ledgerPayments.paymentType, optionsLedgerPaymentType.id))
+        .where(and(...whereConds))
+        .groupBy(ledgerEa.id, ledgerEa.entityType, ledgerEa.entityId, bucketExpr, isPaymentCreditExpr);
+
+      const eaMap = new Map<
+        string,
+        {
+          eaId: string;
+          entityType: string;
+          entityId: string;
+          monthMap: Map<string, { charges: string; payments: string }>;
+        }
+      >();
+
+      for (const r of rows) {
+        let eaEntry = eaMap.get(r.eaId);
+        if (!eaEntry) {
+          const monthMap = new Map<string, { charges: string; payments: string }>();
+          for (const k of monthKeys) monthMap.set(k, { charges: '0.00', payments: '0.00' });
+          eaEntry = {
+            eaId: r.eaId,
+            entityType: r.entityType,
+            entityId: r.entityId,
+            monthMap,
+          };
+          eaMap.set(r.eaId, eaEntry);
+        }
+        const monthEntry = eaEntry.monthMap.get(r.ym);
+        if (!monthEntry) continue;
+        const total = r.total ? String(r.total) : '0.00';
+        if (r.isPayment) monthEntry.payments = total;
+        else monthEntry.charges = total;
+      }
+
+      const eaList = Array.from(eaMap.values());
+      if (eaList.length === 0) return [];
+
+      // Batch entity name lookups (mirrors getParticipants)
+      const employerIds = eaList.filter(e => e.entityType === 'employer').map(e => e.entityId);
+      const workerIds = eaList.filter(e => e.entityType === 'worker').map(e => e.entityId);
+
+      const employersData = employerIds.length > 0
+        ? await client
+            .select({ id: employers.id, name: employers.name })
+            .from(employers)
+            .where(inArray(employers.id, employerIds))
+        : [];
+      const employerMap = new Map(employersData.map(e => [e.id, e.name]));
+
+      const workersData = workerIds.length > 0
+        ? await client
+            .select({
+              id: workers.id,
+              given: contacts.given,
+              family: contacts.family,
+            })
+            .from(workers)
+            .innerJoin(contacts, eq(contacts.id, workers.contactId))
+            .where(inArray(workers.id, workerIds))
+        : [];
+      const workerMap = new Map(
+        workersData.map(w => [w.id, `${w.given} ${w.family}`.trim()]),
+      );
+
+      const additionalNames = await getAdditionalLedgerEntityNames(eaList, "participants");
+
+      const enriched: AccountMonthlySummaryEaRow[] = eaList.map(e => {
+        let entityName: string | null = null;
+        if (e.entityType === 'employer') {
+          entityName = employerMap.get(e.entityId) || null;
+        } else if (e.entityType === 'worker') {
+          entityName = workerMap.get(e.entityId) || null;
+        } else {
+          entityName = additionalNames.get(ledgerEntityNameKey(e)) || null;
+        }
+        return {
+          eaId: e.eaId,
+          entityType: e.entityType,
+          entityId: e.entityId,
+          entityName,
+          rows: monthKeys.map(ym => ({ ym, ...e.monthMap.get(ym)! })),
+        };
+      });
+
+      enriched.sort((a, b) => {
+        const nameA = (a.entityName || '').toLowerCase();
+        const nameB = (b.entityName || '').toLowerCase();
+        const cmp = nameA.localeCompare(nameB);
+        return cmp !== 0 ? cmp : a.eaId.localeCompare(b.eaId);
+      });
+
+      return enriched;
+    },
+
     async getAccountMonthDrilldown(
       accountId: string,
       basis: 'cash' | 'accrual',
       ym: string,
       side: 'charges' | 'payments',
+      eaId?: string,
     ): Promise<Ledger[]> {
       if (!/^\d{4}-\d{2}$/.test(ym)) return [];
       const client = getClient();
@@ -1778,6 +1936,9 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
         : sqlRaw<boolean>`NOT ${isPaymentCreditExpr}`;
 
       const whereConds = [eq(ledgerEa.accountId, accountId), sideCond];
+      if (eaId) {
+        whereConds.push(eq(ledgerEa.id, eaId));
+      }
       if (basis === 'cash') {
         whereConds.push(gte(ledger.date, new Date(startStr)));
         whereConds.push(lt(ledger.date, new Date(endExclusiveStr)));

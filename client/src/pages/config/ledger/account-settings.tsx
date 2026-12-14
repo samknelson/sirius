@@ -26,6 +26,7 @@ interface AccountData extends Partial<OnlinePaymentAccountData> {
   invoicesEnabled?: boolean;
   invoiceHeader?: string;
   invoiceFooter?: string;
+  summarizeByEa?: boolean;
 }
 
 interface OnlinePaymentAccountData {
@@ -53,6 +54,7 @@ function AccountSettingsContent() {
   const [invoicesEnabled, setInvoicesEnabled] = useState(accountData.invoicesEnabled !== false);
   const [invoiceHeader, setInvoiceHeader] = useState(accountData.invoiceHeader || "");
   const [invoiceFooter, setInvoiceFooter] = useState(accountData.invoiceFooter || "");
+  const [summarizeByEa, setSummarizeByEa] = useState(accountData.summarizeByEa === true);
 
   const updateMutation = useMutation({
     mutationFn: async (data: AccountData) => {
@@ -60,6 +62,7 @@ function AccountSettingsContent() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/ledger/accounts", account.id] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ledger/accounts", account.id, "summary"] });
       toast({
         title: "Settings saved",
         description: "Account settings have been updated successfully.",
@@ -99,6 +102,7 @@ function AccountSettingsContent() {
       invoicesEnabled,
       invoiceHeader: invoiceHeader || undefined,
       invoiceFooter: invoiceFooter || undefined,
+      summarizeByEa,
     });
   };
 
@@ -110,7 +114,8 @@ function AccountSettingsContent() {
     JSON.stringify(paymentTypes) !== JSON.stringify(currentOnlinePayments.paymentTypes || ONLINE_PAYMENT_METHOD_TYPES) ||
     invoicesEnabled !== (accountData.invoicesEnabled !== false) ||
     invoiceHeader !== (accountData.invoiceHeader || "") ||
-    invoiceFooter !== (accountData.invoiceFooter || "");
+    invoiceFooter !== (accountData.invoiceFooter || "") ||
+    summarizeByEa !== (accountData.summarizeByEa === true);
 
   return (
     <div className="space-y-6">
@@ -171,33 +176,29 @@ function AccountSettingsContent() {
               </div>
             </>
           )}
-
-          <div className="flex justify-end space-x-3">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setOnlinePaymentsEnabled(currentOnlinePayments.enabled);
-                setPayerTypes([...currentOnlinePayments.payerTypes]);
-                setAllowPartial(currentOnlinePayments.allowPartial);
-                setMinAmount(String(currentOnlinePayments.minAmount));
-                setPaymentTypes(currentOnlinePayments.paymentTypes || [...ONLINE_PAYMENT_METHOD_TYPES]);
-                setInvoicesEnabled(accountData.invoicesEnabled !== false);
-                setInvoiceHeader(accountData.invoiceHeader || "");
-                setInvoiceFooter(accountData.invoiceFooter || "");
-              }}
-              disabled={!hasChanges || updateMutation.isPending}
-              data-testid="button-reset"
-            >
-              Reset
-            </Button>
-            <Button
-              onClick={handleSave}
-              disabled={!hasChanges || updateMutation.isPending}
-              data-testid="button-save"
-            >
-              {updateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Save Settings
-            </Button>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Summary Settings</CardTitle>
+          <CardDescription>
+            Configure how monthly activity is displayed on the Account Summary tab.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <div className="flex items-center justify-between">
+            <div className="space-y-0.5">
+              <Label htmlFor="switch-summarize-by-ea">Summarize by EA</Label>
+              <p className="text-sm text-muted-foreground">
+                Break out monthly charges and payments by entity account instead of rolling them into one account-wide total.
+              </p>
+            </div>
+            <Switch
+              id="switch-summarize-by-ea"
+              checked={summarizeByEa}
+              onCheckedChange={setSummarizeByEa}
+              data-testid="switch-summarize-by-ea"
+            />
           </div>
         </CardContent>
       </Card>
@@ -309,6 +310,34 @@ function AccountSettingsContent() {
           </div>
         </CardContent>
       </Card>
+      <div className="flex justify-end space-x-3">
+        <Button
+          variant="outline"
+          onClick={() => {
+            setOnlinePaymentsEnabled(currentOnlinePayments.enabled);
+            setPayerTypes([...currentOnlinePayments.payerTypes]);
+            setAllowPartial(currentOnlinePayments.allowPartial);
+            setMinAmount(String(currentOnlinePayments.minAmount));
+            setPaymentTypes(currentOnlinePayments.paymentTypes || [...ONLINE_PAYMENT_METHOD_TYPES]);
+            setInvoicesEnabled(accountData.invoicesEnabled !== false);
+            setInvoiceHeader(accountData.invoiceHeader || "");
+            setInvoiceFooter(accountData.invoiceFooter || "");
+            setSummarizeByEa(accountData.summarizeByEa === true);
+          }}
+          disabled={!hasChanges || updateMutation.isPending}
+          data-testid="button-reset"
+        >
+          Reset
+        </Button>
+        <Button
+          onClick={handleSave}
+          disabled={!hasChanges || updateMutation.isPending}
+          data-testid="button-save"
+        >
+          {updateMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Save Settings
+        </Button>
+      </div>
     </div>
   );
 }

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useParams } from "wouter";
+import { Fragment, useState } from "react";
+import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { LedgerAccountLayout, useLedgerAccountLayout } from "@/components/layouts/LedgerAccountLayout";
 import { usePageTitle } from "@/contexts/PageTitleContext";
@@ -28,13 +28,30 @@ interface SummaryRow {
   payments: string;
 }
 
+interface EaSummaryRow {
+  eaId: string;
+  entityType: string;
+  entityId: string;
+  entityName: string | null;
+  rows: SummaryRow[];
+}
+
 interface SummaryResponse {
   accountId: string;
   currencyCode: string;
   basis: Basis;
   months: Months;
   monthKeys: string[];
+  summarizeByEa?: boolean;
   rows: SummaryRow[];
+  eaRows?: EaSummaryRow[];
+}
+
+interface DrillTarget {
+  ym: string;
+  side: DrillSide;
+  eaId?: string;
+  eaName?: string;
 }
 
 interface DrilldownEntry {
@@ -56,7 +73,12 @@ interface DrilldownResponse {
   basis: Basis;
   side: DrillSide;
   ym: string;
+  eaId?: string;
   entries: DrilldownEntry[];
+}
+
+function eaDisplayName(ea: Pick<EaSummaryRow, "entityName" | "entityType" | "entityId">): string {
+  return ea.entityName || `${ea.entityType} ${ea.entityId.substring(0, 8)}`;
 }
 
 function formatMonthLabel(ym: string): string {
@@ -106,7 +128,7 @@ function AccountSummaryContent() {
   const [basis, setBasis] = useState<Basis>("accrual");
   const [months, setMonths] = useState<Months>(12);
   const [sideFilter, setSideFilter] = useState<SideFilter>("both");
-  const [drill, setDrill] = useState<{ ym: string; side: DrillSide } | null>(null);
+  const [drill, setDrill] = useState<DrillTarget | null>(null);
 
   const summaryQuery = useQuery<SummaryResponse>({
     queryKey: ["/api/ledger/accounts", id, "summary", basis, months],
@@ -131,6 +153,7 @@ function AccountSummaryContent() {
       basis,
       drill?.ym,
       drill?.side,
+      drill?.eaId ?? null,
     ],
     enabled: !!drill,
     queryFn: async () => {
@@ -139,6 +162,9 @@ function AccountSummaryContent() {
         side: drill!.side,
         ym: drill!.ym,
       });
+      if (drill!.eaId) {
+        params.set("eaId", drill!.eaId);
+      }
       const res = await fetch(
         `/api/ledger/accounts/${id}/summary/drilldown?${params.toString()}`,
       );
@@ -156,25 +182,70 @@ function AccountSummaryContent() {
 
   const exportSummary = () => {
     if (!summaryQuery.data) return;
-    const { monthKeys, rows } = summaryQuery.data;
-    const header = ["Row", ...monthKeys.map(formatMonthLabel), "Total"];
-    const out: (string | number)[][] = [header];
-    if (showCharges) {
-      const total = sumStrings(rows.map((r) => r.charges));
-      out.push([
-        "Charges",
-        ...rows.map((r) => absAmount(r.charges)),
-        absAmount(total),
-      ]);
+    const { monthKeys, rows, summarizeByEa, eaRows } = summaryQuery.data;
+    const out: (string | number)[][] = [];
+
+    if (summarizeByEa) {
+      out.push(["Entity Account", "Row", ...monthKeys.map(formatMonthLabel), "Total"]);
+      for (const ea of eaRows ?? []) {
+        const name = eaDisplayName(ea);
+        if (showCharges) {
+          const total = sumStrings(ea.rows.map((r) => r.charges));
+          out.push([
+            name,
+            "Charges",
+            ...ea.rows.map((r) => absAmount(r.charges)),
+            absAmount(total),
+          ]);
+        }
+        if (showPayments) {
+          const total = sumStrings(ea.rows.map((r) => r.payments));
+          out.push([
+            name,
+            "Payments",
+            ...ea.rows.map((r) => absAmount(r.payments)),
+            absAmount(total),
+          ]);
+        }
+      }
+      if (showCharges) {
+        const total = sumStrings(rows.map((r) => r.charges));
+        out.push([
+          "Total",
+          "Charges",
+          ...rows.map((r) => absAmount(r.charges)),
+          absAmount(total),
+        ]);
+      }
+      if (showPayments) {
+        const total = sumStrings(rows.map((r) => r.payments));
+        out.push([
+          "Total",
+          "Payments",
+          ...rows.map((r) => absAmount(r.payments)),
+          absAmount(total),
+        ]);
+      }
+    } else {
+      out.push(["Row", ...monthKeys.map(formatMonthLabel), "Total"]);
+      if (showCharges) {
+        const total = sumStrings(rows.map((r) => r.charges));
+        out.push([
+          "Charges",
+          ...rows.map((r) => absAmount(r.charges)),
+          absAmount(total),
+        ]);
+      }
+      if (showPayments) {
+        const total = sumStrings(rows.map((r) => r.payments));
+        out.push([
+          "Payments",
+          ...rows.map((r) => absAmount(r.payments)),
+          absAmount(total),
+        ]);
+      }
     }
-    if (showPayments) {
-      const total = sumStrings(rows.map((r) => r.payments));
-      out.push([
-        "Payments",
-        ...rows.map((r) => absAmount(r.payments)),
-        absAmount(total),
-      ]);
-    }
+
     const fname = `account-summary-${account.name || id}-${basis}-${months}mo.csv`;
     downloadCsv(fname.replace(/[^a-z0-9.\-_]+/gi, "_"), out);
   };
@@ -202,21 +273,30 @@ function AccountSummaryContent() {
         absAmount(e.amount),
       ]);
     }
-    const fname = `account-${drill.side}-${drill.ym}-${basis}.csv`;
+    const eaSlug = drill.eaName ? `${drill.eaName}-` : "";
+    const fname = `account-${eaSlug}${drill.side}-${drill.ym}-${basis}.csv`;
     downloadCsv(fname.replace(/[^a-z0-9.\-_]+/gi, "_"), out);
   };
 
-  const renderCell = (value: string, side: DrillSide, ym: string) => {
+  const renderCell = (
+    value: string,
+    side: DrillSide,
+    ym: string,
+    ea?: { eaId: string; eaName: string },
+  ) => {
     const n = Number(value || 0);
     if (n === 0) {
       return <span className="text-muted-foreground">—</span>;
     }
+    const testId = ea
+      ? `button-summary-cell-${ea.eaId}-${side}-${ym}`
+      : `button-summary-cell-${side}-${ym}`;
     return (
       <button
         type="button"
         className="text-right tabular-nums hover:underline focus:underline focus:outline-none"
-        onClick={() => setDrill({ ym, side })}
-        data-testid={`button-summary-cell-${side}-${ym}`}
+        onClick={() => setDrill({ ym, side, eaId: ea?.eaId, eaName: ea?.eaName })}
+        data-testid={testId}
       >
         {formatAmount(Math.abs(n), currency)}
       </button>
@@ -338,79 +418,243 @@ function AccountSummaryContent() {
           )}
           {summaryQuery.data && (
             <div className="overflow-x-auto">
-              <table className="min-w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border">
-                    <th className="text-left py-2 pr-4 font-medium">Row</th>
-                    {summaryQuery.data.monthKeys.map((ym) => (
-                      <th
-                        key={ym}
-                        className="text-right py-2 px-2 font-medium whitespace-nowrap"
-                      >
-                        {formatMonthLabel(ym)}
+              {summaryQuery.data.summarizeByEa ? (
+                <table className="min-w-full text-sm" data-testid="table-summary-by-ea">
+                  <thead>
+                    <tr className="border-b border-border">
+                      <th className="text-left py-2 pr-4 font-medium">Entity Account</th>
+                      <th className="text-left py-2 pr-4 font-medium">Row</th>
+                      {summaryQuery.data.monthKeys.map((ym) => (
+                        <th
+                          key={ym}
+                          className="text-right py-2 px-2 font-medium whitespace-nowrap"
+                        >
+                          {formatMonthLabel(ym)}
+                        </th>
+                      ))}
+                      <th className="text-right py-2 pl-4 font-semibold border-l border-border">
+                        Total
                       </th>
-                    ))}
-                    <th className="text-right py-2 pl-4 font-semibold border-l border-border">
-                      Total
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {showCharges && (
-                    <tr
-                      className="border-b border-border"
-                      data-testid="row-summary-charges"
-                    >
-                      <td className="py-2 pr-4 font-medium">Charges</td>
-                      {summaryQuery.data.rows.map((row) => (
-                        <td key={row.ym} className="text-right py-2 px-2">
-                          {renderCell(row.charges, "charges", row.ym)}
-                        </td>
-                      ))}
-                      <td className="text-right py-2 pl-4 font-semibold tabular-nums border-l border-border">
-                        {formatAmount(
-                          Math.abs(
-                            Number(
-                              sumStrings(summaryQuery.data.rows.map((r) => r.charges)),
-                            ),
-                          ),
-                          currency,
-                        )}
-                      </td>
                     </tr>
-                  )}
-                  {showPayments && (
-                    <tr data-testid="row-summary-payments">
-                      <td className="py-2 pr-4 font-medium">Payments</td>
-                      {summaryQuery.data.rows.map((row) => (
-                        <td key={row.ym} className="text-right py-2 px-2">
-                          {renderCell(row.payments, "payments", row.ym)}
+                  </thead>
+                  <tbody>
+                    {(summaryQuery.data.eaRows ?? []).map((ea) => {
+                      const displayName = eaDisplayName(ea);
+                      const eaRef = { eaId: ea.eaId, eaName: displayName };
+                      const rowSpan = showCharges && showPayments ? 2 : 1;
+                      return (
+                        <Fragment key={ea.eaId}>
+                          {showCharges && (
+                            <tr
+                              className={showPayments ? "border-b border-border/40" : "border-b border-border"}
+                              data-testid={`row-summary-ea-${ea.eaId}-charges`}
+                            >
+                              <td
+                                rowSpan={rowSpan}
+                                className="py-2 pr-4 font-medium align-top border-b border-border whitespace-nowrap"
+                              >
+                                <Link
+                                  href={`/ea/${ea.eaId}`}
+                                  className="text-primary hover:underline"
+                                  data-testid={`link-summary-ea-${ea.eaId}`}
+                                >
+                                  {displayName}
+                                </Link>
+                              </td>
+                              <td className="py-2 pr-4 text-muted-foreground">Charges</td>
+                              {ea.rows.map((row) => (
+                                <td key={row.ym} className="text-right py-2 px-2">
+                                  {renderCell(row.charges, "charges", row.ym, eaRef)}
+                                </td>
+                              ))}
+                              <td className="text-right py-2 pl-4 font-semibold tabular-nums border-l border-border">
+                                {formatAmount(
+                                  Math.abs(
+                                    Number(sumStrings(ea.rows.map((r) => r.charges))),
+                                  ),
+                                  currency,
+                                )}
+                              </td>
+                            </tr>
+                          )}
+                          {showPayments && (
+                            <tr
+                              className="border-b border-border"
+                              data-testid={`row-summary-ea-${ea.eaId}-payments`}
+                            >
+                              {!showCharges && (
+                                <td className="py-2 pr-4 font-medium align-top whitespace-nowrap">
+                                  <Link
+                                    href={`/ea/${ea.eaId}`}
+                                    className="text-primary hover:underline"
+                                    data-testid={`link-summary-ea-${ea.eaId}`}
+                                  >
+                                    {displayName}
+                                  </Link>
+                                </td>
+                              )}
+                              <td className="py-2 pr-4 text-muted-foreground">Payments</td>
+                              {ea.rows.map((row) => (
+                                <td key={row.ym} className="text-right py-2 px-2">
+                                  {renderCell(row.payments, "payments", row.ym, eaRef)}
+                                </td>
+                              ))}
+                              <td className="text-right py-2 pl-4 font-semibold tabular-nums border-l border-border">
+                                {formatAmount(
+                                  Math.abs(
+                                    Number(sumStrings(ea.rows.map((r) => r.payments))),
+                                  ),
+                                  currency,
+                                )}
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })}
+                    {!showCharges && !showPayments && (
+                      <tr>
+                        <td
+                          colSpan={summaryQuery.data.monthKeys.length + 3}
+                          className="py-6 text-center text-muted-foreground"
+                        >
+                          No rows selected.
                         </td>
-                      ))}
-                      <td className="text-right py-2 pl-4 font-semibold tabular-nums border-l border-border">
-                        {formatAmount(
-                          Math.abs(
-                            Number(
-                              sumStrings(summaryQuery.data.rows.map((r) => r.payments)),
-                            ),
-                          ),
-                          currency,
-                        )}
-                      </td>
-                    </tr>
+                      </tr>
+                    )}
+                  </tbody>
+                  {(summaryQuery.data.eaRows ?? []).length > 0 && (showCharges || showPayments) && (
+                    <tfoot className="border-t-2 border-border bg-muted/30" data-testid="tfoot-summary-totals">
+                      {showCharges && (
+                        <tr
+                          className={showPayments ? "border-b border-border/40" : undefined}
+                          data-testid="row-summary-charges"
+                        >
+                          <td
+                            rowSpan={showCharges && showPayments ? 2 : 1}
+                            className="py-2 pr-4 font-semibold align-top"
+                          >
+                            Total
+                          </td>
+                          <td className="py-2 pr-4 font-medium">Charges</td>
+                          {summaryQuery.data.rows.map((row) => (
+                            <td key={row.ym} className="text-right py-2 px-2 font-semibold">
+                              {renderCell(row.charges, "charges", row.ym)}
+                            </td>
+                          ))}
+                          <td className="text-right py-2 pl-4 font-semibold tabular-nums border-l border-border">
+                            {formatAmount(
+                              Math.abs(
+                                Number(
+                                  sumStrings(summaryQuery.data.rows.map((r) => r.charges)),
+                                ),
+                              ),
+                              currency,
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                      {showPayments && (
+                        <tr data-testid="row-summary-payments">
+                          {!showCharges && (
+                            <td className="py-2 pr-4 font-semibold align-top">Total</td>
+                          )}
+                          <td className="py-2 pr-4 font-medium">Payments</td>
+                          {summaryQuery.data.rows.map((row) => (
+                            <td key={row.ym} className="text-right py-2 px-2 font-semibold">
+                              {renderCell(row.payments, "payments", row.ym)}
+                            </td>
+                          ))}
+                          <td className="text-right py-2 pl-4 font-semibold tabular-nums border-l border-border">
+                            {formatAmount(
+                              Math.abs(
+                                Number(
+                                  sumStrings(summaryQuery.data.rows.map((r) => r.payments)),
+                                ),
+                              ),
+                              currency,
+                            )}
+                          </td>
+                        </tr>
+                      )}
+                    </tfoot>
                   )}
-                  {!showCharges && !showPayments && (
-                    <tr>
-                      <td
-                        colSpan={summaryQuery.data.monthKeys.length + 2}
-                        className="py-6 text-center text-muted-foreground"
+                </table>
+              ) : (
+                <table className="min-w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border">
+                      <th className="text-left py-2 pr-4 font-medium">Row</th>
+                      {summaryQuery.data.monthKeys.map((ym) => (
+                        <th
+                          key={ym}
+                          className="text-right py-2 px-2 font-medium whitespace-nowrap"
+                        >
+                          {formatMonthLabel(ym)}
+                        </th>
+                      ))}
+                      <th className="text-right py-2 pl-4 font-semibold border-l border-border">
+                        Total
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {showCharges && (
+                      <tr
+                        className="border-b border-border"
+                        data-testid="row-summary-charges"
                       >
-                        No rows selected.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+                        <td className="py-2 pr-4 font-medium">Charges</td>
+                        {summaryQuery.data.rows.map((row) => (
+                          <td key={row.ym} className="text-right py-2 px-2">
+                            {renderCell(row.charges, "charges", row.ym)}
+                          </td>
+                        ))}
+                        <td className="text-right py-2 pl-4 font-semibold tabular-nums border-l border-border">
+                          {formatAmount(
+                            Math.abs(
+                              Number(
+                                sumStrings(summaryQuery.data.rows.map((r) => r.charges)),
+                              ),
+                            ),
+                            currency,
+                          )}
+                        </td>
+                      </tr>
+                    )}
+                    {showPayments && (
+                      <tr data-testid="row-summary-payments">
+                        <td className="py-2 pr-4 font-medium">Payments</td>
+                        {summaryQuery.data.rows.map((row) => (
+                          <td key={row.ym} className="text-right py-2 px-2">
+                            {renderCell(row.payments, "payments", row.ym)}
+                          </td>
+                        ))}
+                        <td className="text-right py-2 pl-4 font-semibold tabular-nums border-l border-border">
+                          {formatAmount(
+                            Math.abs(
+                              Number(
+                                sumStrings(summaryQuery.data.rows.map((r) => r.payments)),
+                              ),
+                            ),
+                            currency,
+                          )}
+                        </td>
+                      </tr>
+                    )}
+                    {!showCharges && !showPayments && (
+                      <tr>
+                        <td
+                          colSpan={summaryQuery.data.monthKeys.length + 2}
+                          className="py-6 text-center text-muted-foreground"
+                        >
+                          No rows selected.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              )}
               {summaryQuery.data.rows.every(
                 (r) => Number(r.charges) === 0 && Number(r.payments) === 0,
               ) && (
@@ -431,6 +675,7 @@ function AccountSummaryContent() {
         <DialogContent className="max-w-4xl">
           <DialogHeader>
             <DialogTitle>
+              {drill?.eaName ? `${drill.eaName} — ` : ""}
               {drill?.side === "payments" ? "Payments" : "Charges"} —{" "}
               {drill ? formatMonthLabel(drill.ym) : ""}
             </DialogTitle>

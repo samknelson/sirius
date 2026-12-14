@@ -1491,6 +1491,7 @@ export const ledgerAccountDataSchema = z.object({
   invoicesEnabled: z.boolean().optional(),
   invoiceHeader: z.string().optional(),
   invoiceFooter: z.string().optional(),
+  summarizeByEa: z.boolean().optional(),
 }).strict();
 
 export const insertLedgerAccountSchema = createInsertSchema(ledgerAccounts).omit({
