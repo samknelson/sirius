@@ -2068,7 +2068,18 @@ export function createLedgerEntryStorage(): LedgerEntryStorage {
             eaId: sqlRaw`excluded.ea_id`,
             memo: sqlRaw`excluded.memo`,
             data: sqlRaw`excluded.data`,
-            date: sqlRaw`excluded.date`,
+            // Payment ledger rows track posting time: preserve the existing
+            // date unless an economic field (amount/sign, EA, or statement
+            // period) actually changed. Non-payment plugins keep unconditional
+            // date updates.
+            date: sqlRaw`CASE
+              WHEN (${ledger.chargePlugin} = 'payment-simple-allocation' OR ${ledger.referenceType} = 'payment' OR excluded.reference_type = 'payment')
+                AND ${ledger.amount} IS NOT DISTINCT FROM excluded.amount
+                AND ${ledger.eaId} IS NOT DISTINCT FROM excluded.ea_id
+                AND ${ledger.statementYmd} IS NOT DISTINCT FROM excluded.statement_ymd
+              THEN ${ledger.date}
+              ELSE excluded.date
+            END`,
             referenceType: sqlRaw`excluded.reference_type`,
             referenceId: sqlRaw`excluded.reference_id`,
             statementYmd: sqlRaw`excluded.statement_ymd`,

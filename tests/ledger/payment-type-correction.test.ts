@@ -69,7 +69,10 @@ function fixture(): any {
 }
 beforeEach(() => {
   mocks.state = fixture(); mocks.audit = []; mocks.execute.mockReset(); mocks.reconcile.mockReset();
-  mocks.reconcile.mockImplementation(async () => { mocks.state.entries[0].amount = "50.00"; });
+  mocks.reconcile.mockImplementation(async () => {
+    mocks.state.entries[0].amount = "50.00";
+    mocks.state.entries[0].date = new Date();
+  });
 });
 
 describe("reviewed payment type correction", () => {
@@ -125,8 +128,19 @@ describe("reviewed payment type correction", () => {
     expect(mocks.state.type.direction).toBe("credit");
     expect(mocks.state.entries[0]).toMatchObject({ id: "entry1", amount: "-50.00" }); expect(mocks.audit).toEqual([]);
   });
-  it.each(["date", "memo", "metadata", "extra-metadata"])("blocks historical %s mismatches before replay", async field => {
-    if (field === "date") mocks.state.entries[0].date = new Date("2026-01-10T13:00:00Z");
+  it("accepts a posting-time entry date different from dateReceived and advances date on confirm", async () => {
+    mocks.state.entries[0].date = new Date("2026-02-05T15:30:00Z");
+    const preview = await previewPaymentTypeCorrection("t1");
+    expect(preview.eligible).toBe(true);
+    const beforeMs = Date.now();
+    await confirmPaymentTypeCorrection("t1", { snapshot: preview.snapshot, confirmed: true });
+    const afterMs = Date.now();
+    expect(mocks.state.entries[0].amount).toBe("50.00");
+    expect(mocks.state.entries[0].statementYmd).toBe("2026-01-10");
+    expect(mocks.state.entries[0].date.getTime()).toBeGreaterThanOrEqual(beforeMs);
+    expect(mocks.state.entries[0].date.getTime()).toBeLessThanOrEqual(afterMs);
+  });
+  it.each(["memo", "metadata", "extra-metadata"])("blocks historical %s mismatches before replay", async field => {
     if (field === "memo") mocks.state.entries[0].memo = "Historical custom memo";
     if (field === "metadata") mocks.state.entries[0].data.originalAmount = "51.00";
     if (field === "extra-metadata") mocks.state.entries[0].data.legacyProvenance = "import-123";
@@ -139,13 +153,16 @@ describe("reviewed payment type correction", () => {
     expect(mocks.reconcile).not.toHaveBeenCalled();
     expect(mocks.state).toEqual(before); expect(mocks.audit).toEqual([]);
   });
-  it.each(["date", "memo", "metadata", "extra-field"])("rolls back unexpected post-replay %s changes", async field => {
+  it.each(["stale-date", "future-date", "null-date", "memo", "metadata", "extra-field"])("rolls back unexpected post-replay %s changes", async field => {
     const preview = await previewPaymentTypeCorrection("t1");
     const before = structuredClone(mocks.state);
     mocks.reconcile.mockImplementation(async () => {
       const entry = mocks.state.entries[0];
       entry.amount = "50.00";
-      if (field === "date") entry.date = new Date("2026-01-11T12:00:00Z");
+      entry.date = new Date();
+      if (field === "stale-date") entry.date = new Date("2026-01-11T12:00:00Z");
+      if (field === "future-date") entry.date = new Date(Date.now() + 60_000);
+      if (field === "null-date") entry.date = null;
       if (field === "memo") entry.memo = "Unexpected rewritten description";
       if (field === "metadata") entry.data.originalAmount = "51.00";
       if (field === "extra-field") entry.extraProvenance = "unexpected";
@@ -154,14 +171,22 @@ describe("reviewed payment type correction", () => {
       .rejects.toThrow("provenance");
     expect(mocks.state).toEqual(before); expect(mocks.audit).toEqual([]);
   });
-  it("preserves a payment-derived custom memo and exact metadata while changing only the sign", async () => {
+  it("preserves a payment-derived custom memo and exact metadata while flipping sign and advancing posting date", async () => {
     mocks.state.payments[0].memo = "Original payment memo";
     mocks.state.entries[0].memo = "Original payment memo";
     const beforeEntry = structuredClone(mocks.state.entries[0]);
     const preview = await previewPaymentTypeCorrection("t1");
     expect(preview.eligible).toBe(true);
+    const beforeMs = Date.now();
     await confirmPaymentTypeCorrection("t1", { snapshot: preview.snapshot, confirmed: true });
-    expect(mocks.state.entries[0]).toEqual({ ...beforeEntry, amount: "50.00" });
+    const afterMs = Date.now();
+    expect(mocks.state.entries[0].date.getTime()).toBeGreaterThanOrEqual(beforeMs);
+    expect(mocks.state.entries[0].date.getTime()).toBeLessThanOrEqual(afterMs);
+    expect(mocks.state.entries[0]).toEqual({
+      ...beforeEntry,
+      amount: "50.00",
+      date: mocks.state.entries[0].date,
+    });
   });
   it("requires explicit exact confirmation", async () => {
     await expect(confirmPaymentTypeCorrection("t1", { confirmed: "true", snapshot: "x" })).rejects.toThrow("Explicit");
