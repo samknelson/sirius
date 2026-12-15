@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Link } from "wouter";
 import { BookOpen, ChevronRight } from "lucide-react";
 import type { CatalogSummary } from "@shared/catalog";
@@ -23,7 +24,15 @@ export default function CatalogsConfigPage() {
     "/api/catalogs",
   );
 
-  const catalogs = data?.catalogs ?? [];
+  const catalogs = useMemo(
+    () =>
+      [...(data?.catalogs ?? [])].sort(
+        (a, b) =>
+          a.label.localeCompare(b.label, undefined, { sensitivity: "base" }) ||
+          a.id.localeCompare(b.id),
+      ),
+    [data?.catalogs],
+  );
 
   return (
     <div className="space-y-6">
