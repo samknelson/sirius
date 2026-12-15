@@ -10,7 +10,7 @@ export const RAW = {
 };
 
 /** Fictional data only; no database, providers, vendor calls, or Mask Mode server routes. */
-export async function startPrivacyFixture() {
+export async function startPrivacyFixture({ extraComponents = [] }: { extraComponents?: string[] } = {}) {
   const rows = new Map<string, any>([
     ["presenter", { passport: { user: { dbUser: { id: "fixture-admin" } } } }],
     ["other", { passport: { user: { dbUser: { id: "fixture-other" } } } }],
@@ -45,7 +45,7 @@ export async function startPrivacyFixture() {
       permissions: controls.enabled
         ? (permissionsByUser.get(userId) ?? [])
         : (permissionsByUser.get(userId) ?? []).filter(p => p !== MASK_MODE_PERMISSION),
-      components: controls.enabled ? [MASK_MODE_COMPONENT_ID] : [],
+      components: [...extraComponents, ...(controls.enabled ? [MASK_MODE_COMPONENT_ID] : [])],
       masquerade: { isMasquerading: false },
       timezone: { systemTimeZone: "UTC", userTimeZone: null, allowUserTimezones: false },
     });

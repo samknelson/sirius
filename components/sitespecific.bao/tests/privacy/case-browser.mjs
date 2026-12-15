@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { cobraFixture, caseFixtures, narrative } from "./case-data.ts";
-import { until, verifyMaskScenarios } from "../../../../tests/privacy/browser-helpers.mjs";
+import { until, verifyMaskScenarios } from "../../../system.mask_mode/tests/privacy/browser-helpers.mjs";
 
 export function registerCaseFixture(app) {
   const requests = [];

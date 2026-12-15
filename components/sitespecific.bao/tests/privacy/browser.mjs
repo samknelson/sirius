@@ -15,14 +15,8 @@ const root = fileURLToPath(new URL("../../../../", import.meta.url));
 await mkdir("scratch/verification", { recursive: true });
 const output = await mkdtemp(path.join("scratch/verification", "sirius-case-privacy-"));
 console.log(`Case privacy verification output: ${output}`);
-const fixture = await startPrivacyFixture();
+const fixture = await startPrivacyFixture({ extraComponents: ["sitespecific.bao"] });
 registerCaseFixture(fixture.app);
-fixture.app.get("/api/auth/user", (_req, res) => res.json({
-  user: { id: "fixture-admin", email: null, firstName: "Fixture", lastName: "User", isActive: true },
-  permissions: ["staff", "admin", "system.mask_mode"], components: ["sitespecific.bao", "system.mask_mode"],
-  masquerade: { isMasquerading: false },
-  timezone: { systemTimeZone: "UTC", userTimeZone: null, allowUserTimezones: false },
-}));
 fixture.app.get("/api/entity-files", (_req, res) => res.json({ files: [] }));
 fixture.app.get("/api/variables/by-name/:name", (_req, res) => res.json(""));
 fixture.app.get("/api/options/:name", (_req, res) => res.json([]));
@@ -63,6 +57,7 @@ try {
   await until(page, '[data-testid="text-case-covered-cobra-fixture"]', "Casey Lancaster");
   await toggle(page);
   await verifyCaseScreens({ page, fixture });
+  assert.equal(fixture.controls.maskModeRequests, 0, "Client-only Mask Mode must make zero /api/mask-mode requests");
   assert.deepEqual(errors, []);
   await page.screenshot({ path: path.join(output, "case-privacy.png"), fullPage: true });
   console.log("PASS owned case names, titles, links, missing identities, free text and disabled-mode restoration.");

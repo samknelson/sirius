@@ -18,3 +18,24 @@ export async function toggle(page) {
   await page.click('[data-testid="button-mask-mode"]');
   await untilAttribute(page, '[data-testid="button-mask-mode"]', "aria-label", wasOn ? "Mask Mode OFF" : "Mask Mode ON — screen only");
 }
+
+/** Reuse the same client-only ON/OFF/disabled/restored assertions for caller-owned screens. */
+export async function verifyMaskScenarios({ page, fixture, scenarios }) {
+  for (const [route, verify] of scenarios) {
+    await page.goto(`${fixture.origin}${route}`, { waitUntil: "networkidle0" });
+    await verify(true);
+    await toggle(page);
+    await verify(false);
+    await toggle(page);
+    await verify(true);
+    fixture.controls.enabled = false;
+    await page.reload({ waitUntil: "networkidle0" });
+    await page.waitForSelector('[data-testid="button-mask-mode"]', { hidden: true });
+    await verify(false);
+    fixture.controls.enabled = true;
+    await page.reload({ waitUntil: "networkidle0" });
+    await untilAttribute(page, '[data-testid="button-mask-mode"]', "aria-label", "Mask Mode ON — screen only");
+    await verify(true);
+    console.log(`PASS screen ON, OFF, disabled and restoration: ${route}`);
+  }
+}
