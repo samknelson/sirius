@@ -47,7 +47,6 @@ import { useToast } from "@/hooks/use-toast";
 import { AlertsBell } from "./AlertsBell";
 import { QuickSearch } from "./QuickSearch";
 import { TimeZoneClock } from "./TimeZoneClock";
-import { QuickMasquerade } from "./QuickMasquerade";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -436,7 +435,6 @@ export default function Header() {
           {user && <TimeZoneClock />}
           {user && <QuickSearch />}
           {user && <AlertsBell />}
-          {user && <QuickMasquerade />}
           {user && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

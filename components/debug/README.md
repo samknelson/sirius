@@ -34,6 +34,10 @@ restart to omit the feature; hot source removal is not supported.
 
 ## Access and behavior
 
+- Quick-masquerade toolbar shortcut in the top header (`header.actions` slot)
+  requires enabled Debug and either `masquerade` or `admin` permission (or an
+  active masquerade session). Core masquerade endpoints, the Users menu page,
+  and the active-masquerade header banner remain host-owned regardless of Debug.
 - Catalog viewers (`/config/catalogs` and `/config/catalogs/:catalogId`)
   require enabled Debug and admin access. Their pages, routes and navigation
   are owned here. The shared catalog framework and `/api/catalogs` endpoints

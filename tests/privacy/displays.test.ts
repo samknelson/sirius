@@ -58,7 +58,7 @@ describe("semantic JSX integration (same compiler in dev and production)", () =>
       "client/src/components/worker/NameManagement.tsx": 'contact?.displayName || "No name set"',
       "client/src/components/worker/IDsManagement.tsx": "id.value",
       "client/src/pages/employer-contact-view.tsx": "employerContact.contact.displayName",
-      "client/src/components/layout/QuickMasquerade.tsx": 'target.email || "No email"',
+      "client/src/pages/config/masquerade.tsx": "user.email",
     };
     for (const [file, expression] of Object.entries(surfaces)) {
       const result = transformPersonalDisplays(readFileSync(file, "utf8"), file);

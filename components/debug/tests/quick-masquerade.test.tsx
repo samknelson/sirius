@@ -8,6 +8,7 @@ const { auth, apiRequest, invalidateQueries } = vi.hoisted(() => ({
   auth: {
     user: { id: "admin" } as { id: string } | null,
     permissions: ["admin"] as string[],
+    components: ["debug"] as string[],
     active: false,
     stop: vi.fn(),
   },
@@ -18,6 +19,7 @@ vi.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({
     user: auth.user,
     hasPermission: (permission: string) => auth.permissions.includes(permission),
+    hasComponent: (component: string) => auth.components.includes(component),
     masquerade: { isMasquerading: auth.active },
     stopMasquerade: auth.stop,
   }),
@@ -28,7 +30,8 @@ vi.mock("@/lib/queryClient", () => ({
   queryClient: { invalidateQueries },
 }));
 
-import { QuickMasquerade } from "@/components/layout/QuickMasquerade";
+import { ComponentSlot } from "@/lib/component-contributions";
+import { QuickMasquerade } from "../client/src/components/QuickMasquerade";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -45,9 +48,9 @@ async function settle() {
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
   }
 }
-async function render() {
+async function render(node: React.ReactNode = <QuickMasquerade />) {
   await act(async () => {
-    root.render(<QueryClientProvider client={client}><QuickMasquerade /></QueryClientProvider>);
+    root.render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
   });
 }
 function find(testId: string) {
@@ -61,6 +64,7 @@ async function open() {
 beforeEach(() => {
   auth.user = { id: "admin" };
   auth.permissions = ["admin"];
+  auth.components = ["debug"];
   auth.active = false;
   auth.stop.mockReset().mockResolvedValue(undefined);
   apiRequest.mockReset().mockResolvedValue({});
@@ -84,6 +88,25 @@ afterEach(async () => {
 });
 
 describe("quick masquerade toolbar", () => {
+  it("contributes to header.actions only when debug is enabled", async () => {
+    auth.components = [];
+    auth.permissions = ["admin", "masquerade"];
+    await render(<ComponentSlot name="header.actions" props={{}} />);
+    await settle();
+    expect(find("button-quick-masquerade")).toBeNull();
+
+    auth.active = true;
+    await render(<ComponentSlot name="header.actions" props={{}} />);
+    await settle();
+    expect(find("button-quick-masquerade")).toBeNull();
+
+    auth.active = false;
+    auth.components = ["debug"];
+    await render(<ComponentSlot name="header.actions" props={{}} />);
+    await settle();
+    expect(find("button-quick-masquerade")).not.toBeNull();
+  });
+
   it("only offers start to authorized users, and limits recents to the server's first three", async () => {
     auth.permissions = [];
     await render();
