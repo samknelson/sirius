@@ -113,7 +113,7 @@ Evidence abbreviations:
 | F45 | Source complete | /config/sftp/client/example/test | sftp-destinations, incoming-web-services, outgoing-web-services | /admin/ws/clients/example/test | P config/sftp/client-test.tsx, config/ws/client-test.tsx; admin/wc overview/cache/stats; network request, upload, and expiration effects | Pass | B0 |
 | F46 | Source complete | /cron-jobs/example/run | cron-jobs, business-calendars | /config/business-calendars/example/test | P cron-job-run.tsx and calendar settings/exception/test views; manual-run consumers and calendar precedence | Pass | B0 |
 | F47 | Source complete; defaults retained | /config/ledger/settings | ledger-authorization-settings, message-provider-configuration, ledger-payment-types, email-message-defaults, postal-message-defaults | /config/ledger/payment-types | P config/ledger/settings.tsx, payment-type editors, config/email.tsx and config/postal.tsx; payment authorization validation and historical consent boundary | Pass | B0 |
-| F48 | Source complete | /config/components | component-administration, site-appearance, help-text-listing, dashboard-plugin-configuration | /config/site | P config/components.tsx, site.tsx, terminology.tsx, helps.tsx; S help registry/API and component setup consumers | Pass | B0 |
+| F48 | Source complete | /config/site | site-appearance, help-text-listing, dashboard-plugin-configuration | /config/helps | P site.tsx, terminology.tsx, helps.tsx; S help registry/API (component-administration removed by user request) | Pass | B0 |
 
 ## Pattern scope, boundaries, and source corrections
 
