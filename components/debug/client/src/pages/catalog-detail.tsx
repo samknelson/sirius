@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Link, useParams } from "wouter";
 import { ArrowLeft, BookOpen } from "lucide-react";
 import type { ResolvedCatalog, ResolvedCatalogEntry } from "@shared/catalog";
@@ -89,6 +90,16 @@ export default function CatalogDetailConfigPage() {
   const catalog = data?.catalog;
   usePageTitle(catalog?.label ?? "Catalog");
 
+  const entries = useMemo(
+    () =>
+      [...(catalog?.entries ?? [])].sort(
+        (a, b) =>
+          a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) ||
+          a.id.localeCompare(b.id),
+      ),
+    [catalog?.entries],
+  );
+
   return (
     <div className="space-y-6">
       <Link href="/config/catalogs">
@@ -143,14 +154,14 @@ export default function CatalogDetailConfigPage() {
             </div>
           </div>
 
-          {catalog.entries.length === 0 ? (
+          {entries.length === 0 ? (
             <p className="text-muted-foreground" data-testid="text-no-entries">
               This catalog offers nothing right now. Every entry it declares belongs to a
               component that is switched off.
             </p>
           ) : (
             <div className="space-y-4">
-              {catalog.entries.map((entry) => (
+              {entries.map((entry) => (
                 <EntryCard key={entry.id} entry={entry} />
               ))}
             </div>
