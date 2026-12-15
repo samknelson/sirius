@@ -5,7 +5,7 @@ const entityRoots = ["/workers/%", "/employers/%"];
 export const organizationRecordHelp: SystemHelpEntry[] = [
   {
     id: "system:entity-notes",
-    paths: [...entityRoots.map(root => `${root}/notes`), "/grievance/%/notes"],
+    paths: entityRoots.map(root => `${root}/notes`),
     summary: "Record typed notes for the displayed entity, keeping subjects clear while protecting sensitive information and preserving the intended context.",
     details: `
       <h3>Purpose</h3><p>Use Notes to record follow-up information, not to replace a case decision or a financial transaction.</p>
@@ -15,23 +15,13 @@ export const organizationRecordHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:entity-files",
-    paths: [...entityRoots.map(root => `${root}/files`), "/grievance/%/files"],
+    paths: entityRoots.map(root => `${root}/files`),
     summary: "Review and attach files to the displayed record using its configured file area, and check permanent deletion consequences before removing evidence.",
     details: `
       <h3>Purpose</h3><p>Manage files attached to this entity, including download and file details where offered.</p>
       <h3>Before you start</h3><p>Entity access and an enabled file area are required. New uploads need a configured filesystem, directory template, and allowed extension; offered file types can be scoped to this area.</p>
       <h3>How to use this page</h3><ol><li>Check the record and existing files before uploading another copy.</li><li>Use <strong>Upload file</strong> and choose the applicable Type where offered.</li><li>Review File details and download only to an approved location.</li><li>Before deleting, understand that deletion permanently removes the attachment and its stored file through this workflow.</li></ol>
       <h3>Limitations and common problems</h3><p>Existing attachments can remain readable when new uploads are not configured. A file is evidence, not an approval or a posted payment. If an upload is refused, check extension, size, file-area setup, and access rather than renaming an unsafe file to bypass validation.</p>`,
-  },
-  {
-    id: "system:entity-related-work",
-    paths: ["/workers/%/grievances", "/employers/%/grievances"],
-    summary: "Find grievances linked to this record and open the underlying workflow to review ownership, evidence, deadlines, and decisions.",
-    details: `
-      <h3>Purpose</h3><p>Use the related-work tab to locate the actual grievance rather than maintaining its outcome in an unrelated note.</p>
-      <h3>Before you start</h3><p>The entity tab, linked workflow, and required components have separate access checks.</p>
-      <h3>How to use this page</h3><ol><li>Confirm the current entity.</li><li>Review the linked records and their dates or statuses.</li><li>Open the relevant grievance to inspect evidence and authorized actions.</li></ol>
-      <h3>Limitations and common problems</h3><p>An empty list can mean no linked work or unavailable scope, not that no dispute exists elsewhere. Use the destination's grievance guidance before consequential actions.</p>`,
   },
   {
     id: "system:entity-record-history",

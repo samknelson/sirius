@@ -2,7 +2,7 @@ import type { SystemHelpEntry } from "../../../../../server/help/system";
 
 export const baoNotesHelp: SystemHelpEntry = {
   id: "system:bao-note-extensions",
-  paths: ["/workers/%/notes", "/employers/%/notes", "/trust/provider/%/notes", "/grievance/%/notes"],
+  paths: ["/workers/%/notes", "/employers/%/notes", "/trust/provider/%/notes"],
   summary: "Classify notes with BAO tags, review imported-note markers, and open or start a case linked to a note.",
   details: `
     <h3>Purpose</h3><p>Use note tags and linked cases to organize BAO follow-up without changing the note's record context.</p>

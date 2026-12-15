@@ -106,25 +106,4 @@ export const conditionalDomainHelp: SystemHelpEntry[] = [
       <h3>How to use this page</h3><ol><li>Allow camera access and start the camera using the offered control.</li><li>Point it at the intended worker's QR code.</li><li>Read Check-in Successful, Already Registered, or the failure message before scanning the next person.</li><li>Stop the camera when finished.</li></ol>
       <h3>Limitations and common problems</h3><p>A camera error is not a failed worker registration. Review browser permission and retry camera access. An invalid or wrong-purpose QR code must not be treated as attendance. Inspect the result or roster before repeating an uncertain scan.</p>`,
   },
-  {
-    id: "system:grievance-workflow",
-    paths: ["/grievances", "/grievances/add", "/grievance/%", "/grievance/%/edit", "/grievance/%/status-history", "/grievance/%/timeline", "/grievance/%/settlements", "/grievance/%/logs"],
-    summary: "Track grievance evidence, status history, timeline steps, and settlements while keeping recorded status separate from legal deadlines and completed obligations.",
-    details: `
-      <h3>Purpose</h3><p>Maintain a grievance and review the timeline derived from its selected template and status history.</p>
-      <h3>Before you start</h3><p>Grievances and relevant staff/entity access are required. Verify worker, employer, contract, dates, and local handling requirements. This help does not prescribe legal procedure.</p>
-      <h3>How to use this page</h3><ol><li>Find the existing grievance before adding one.</li><li>Review its details and status history before saving a status change.</li><li>Inspect Timeline for steps, start/completion statuses, and calculated dates.</li><li>Record settlements and evidence in the appropriate tabs, checking their scope before saving or removing records.</li></ol>
-      <h3>Results and status meanings</h3><p>Timeline completion follows the template's mapped statuses; it is not an independent legal certification or proof that settlement obligations were fulfilled. A template can be selected on the grievance editor.</p>
-      <h3>Limitations and common problems</h3><p>No timeline can mean no template or missing status evidence. Correct the source history or template rather than inventing completion dates. Verify deadlines using local procedure and the governing agreement.</p>`,
-  },
-  {
-    id: "system:grievance-timeline-templates",
-    paths: ["/grievance-timeline-templates", "/grievance-timeline-template/%"],
-    summary: "Define reusable grievance timeline steps and status mappings, checking date rules before changes affect timelines for linked grievances.",
-    details: `
-      <h3>Purpose</h3><p>Maintain timeline templates and their items for grievance workflows.</p>
-      <h3>Before you start</h3><p>Administrator access and Grievances are required. Review the actual local procedure before defining deadlines or status mappings.</p>
-      <h3>How to use this page</h3><ol><li>Open the intended template and inspect existing Items.</li><li>Review step order, date rules, and mapped start and completion statuses.</li><li>Check which grievances use this template before saving or deleting items.</li></ol>
-      <h3>Limitations and common problems</h3><p>A shared template change can affect more than one grievance. Saving a template does not establish that any worker completed a step or that historical recalculation finished. Use the grievance's status history to investigate missing evidence.</p>`,
-  },
 ];
