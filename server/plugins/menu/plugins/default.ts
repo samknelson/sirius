@@ -344,13 +344,6 @@ export function buildUsersMenuItem(): MenuItemDef {
         testId: "menu-users-permissions",
       },
       {
-        id: "users-policies",
-        label: "Policies",
-        icon: "FileText",
-        href: "/admin/users/policies",
-        testId: "menu-users-policies",
-      },
-      {
         id: "users-masquerade",
         label: "Masquerade",
         icon: "UserCog",

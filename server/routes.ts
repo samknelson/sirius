@@ -109,6 +109,7 @@ import { registerSnapshotsRoutes } from "./modules/snapshots";
 import { registerWebServiceAdminRoutes } from "./modules/webservices/admin";
 import { registerTerminologyCatalog } from "./modules/terminology-catalog";
 import { registerSystemServiceRolesCatalog } from "./modules/system-service-roles-catalog";
+import { registerAccessPoliciesCatalog } from "./modules/access-policies-catalog";
 import { registerTokenContextsCatalog } from "./modules/token-contexts-catalog";
 import { registerNotifierTokenContexts } from "./plugins/event-notifier/token-contexts";
 import { registerCompaniesRoutes } from "./modules/employers/companies";
@@ -311,6 +312,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   // readable before sign-in has to actually be readable before sign-in, and
   // every other one refuses an anonymous reader on its own.
   registerSystemServiceRolesCatalog();
+  registerAccessPoliciesCatalog();
   registerCatalogRoutes(app);
   registerRecordGoRoutes(app, requireAuth, authorizeRecordGoRequest);
 

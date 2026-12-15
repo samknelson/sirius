@@ -176,7 +176,6 @@ import UserRolesLayout from "@/components/layouts/UserRolesLayout";
 const UsersListPage = lazy(() => import("@/pages/config/users/list"));
 const RolesPage = lazy(() => import("@/pages/config/users/roles"));
 const PermissionsPage = lazy(() => import("@/pages/config/users/permissions"));
-const PoliciesPage = lazy(() => import("@/pages/config/users/policies"));
 // Fork compatibility URLs below reuse upstream role views instead of restoring
 // three removed, duplicate role editors.
 const SessionsPage = lazy(() => import("@/pages/sessions"));
@@ -1643,14 +1642,6 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/admin/users/policies">
-        <ProtectedRoute permission="admin">
-          <AuthenticatedLayout>
-            <PoliciesPage />
-          </AuthenticatedLayout>
-        </ProtectedRoute>
-      </Route>
-
       <Route path="/config/employers/user-settings">
         <ProtectedRoute permission="admin">
           <AuthenticatedLayout>
@@ -1710,9 +1701,6 @@ function Router() {
       </Route>
       <Route path="/config/users/permissions">
         <Redirect to="/admin/users/permissions" />
-      </Route>
-      <Route path="/config/users/policies">
-        <Redirect to="/admin/users/policies" />
       </Route>
       <Route path="/config/users/sessions">
         <Redirect to="/admin/users/sessions" />

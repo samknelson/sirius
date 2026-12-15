@@ -1,7 +1,7 @@
 import { componentBrowserContributions } from "../generated/component-contributions";
 import { 
   Users, MapPin, Phone, Globe, List, UserCog, Puzzle, Package, Heart, CreditCard,
-  Activity, Wallet, Settings, Shield, Key, KeyRound, FileText, Database, CalendarClock, Fingerprint,
+  Activity, Wallet, Settings, Key, KeyRound, FileText, Database, CalendarClock, Fingerprint,
   Building2, Clock, Zap, Server, Calendar, GraduationCap, Truck, Network, School, RefreshCw, HelpCircle, FolderOpen, NotebookPen, Terminal, Power, Cloud, History, type LucideIcon
 } from "lucide-react";
 import type { ResolvedCatalogEntry } from "@shared/catalog";
@@ -88,13 +88,12 @@ const baseConfigSections: NavSection[] = [
   {
     id: "user-management",
     title: "User Management",
-    description: "User accounts, roles, permissions, policies, and sessions",
+    description: "User accounts, roles, permissions, and sessions",
     icon: UserCog,
     items: [
       { path: "/admin/users/list", label: "Users", icon: Users, testId: "nav-config-users", permission: "admin" },
       { path: "/admin/users/roles", label: "Roles", icon: UserCog, testId: "nav-config-roles", permission: "admin" },
       { path: "/admin/users/permissions", label: "Permissions", icon: Key, testId: "nav-config-permissions", permission: "admin" },
-      { path: "/admin/users/policies", label: "Policies", icon: Shield, testId: "nav-config-user-policies", permission: "admin" },
       { path: "/admin/users/sessions", label: "Sessions", icon: Clock, testId: "nav-config-sessions", permission: "admin" },
       { path: "/admin/users/flood-events", label: "Flood Events", icon: Activity, testId: "nav-config-flood-events", permission: "admin" },
     ],

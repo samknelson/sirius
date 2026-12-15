@@ -1,10 +1,8 @@
 import type { Express } from 'express';
-import { requireAuth, requireAccess, buildContext, checkAccess, getComponentChecker, getAccessStorage } from '../services/access-policy-evaluator';
+import { requireAuth, buildContext, checkAccess, getComponentChecker, getAccessStorage } from '../services/access-policy-evaluator';
 import { accessPolicyRegistry } from '@shared/accessPolicies';
 import { 
-  getPolicy as getModularPolicy, 
-  getAllPolicies as getAllModularPolicies,
-  getPoliciesByScope as getModularPoliciesByScope
+  getPolicy as getModularPolicy,
 } from '@shared/access-policies/index';
 import { 
   TabEntityType, 
@@ -72,64 +70,6 @@ async function checkTabComponent(
  * Register access policy evaluation routes
  */
 export function registerAccessPolicyRoutes(app: Express) {
-  // GET /api/access/policies - List all policies (requires admin permission)
-  app.get("/api/access/policies", requireAccess('admin'), async (req, res) => {
-    try {
-      const { scope, entityType, enabledOnly } = req.query;
-      const componentChecker = getComponentChecker();
-      
-      // Get policies from modular registry (primary source)
-      let policies = getAllModularPolicies();
-      
-      // Filter by scope if provided
-      if (scope === 'route' || scope === 'entity') {
-        policies = getModularPoliciesByScope(scope);
-      }
-      
-      // Filter by entity type if provided
-      if (entityType && typeof entityType === 'string') {
-        policies = policies.filter(p => p.entityType === entityType);
-      }
-      
-      // Filter out policies whose required component is disabled
-      if (enabledOnly === 'true' && componentChecker) {
-        const enabledPolicies = [];
-        for (const policy of policies) {
-          if (!policy.component) {
-            enabledPolicies.push(policy);
-          } else if (await componentChecker(policy.component)) {
-            enabledPolicies.push(policy);
-          }
-        }
-        policies = enabledPolicies;
-      }
-
-      // Format policies for frontend display
-      const policyList = policies.map(policy => {
-        // Use describeRequirements if available (for custom evaluate functions)
-        // Otherwise fall back to declarative rules
-        const requirements = policy.describeRequirements 
-          ? policy.describeRequirements() 
-          : (policy.rules || []);
-        
-        return {
-          id: policy.id,
-          name: policy.id,
-          description: policy.description || '',
-          scope: policy.scope,
-          entityType: policy.entityType,
-          component: policy.component,
-          requirements,
-        };
-      });
-      
-      res.json(policyList);
-    } catch (error) {
-      console.error('Error listing policies:', error);
-      res.status(500).json({ message: 'Failed to list policies' });
-    }
-  });
-
   // GET /api/access/policies/:policyId - Get policy details and check access
   app.get("/api/access/policies/:policyId", requireAuth, async (req, res) => {
     try {
