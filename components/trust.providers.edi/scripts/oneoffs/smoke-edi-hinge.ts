@@ -38,10 +38,10 @@ const AS_OF = "2026-07-15";
 async function main() {
   // Pure mapping checks.
   check("relationship: subscriber → EE", hingeRelationship(null) === "EE");
-  check("relationship: SP → Spouse", hingeRelationship("SP") === "Spouse");
-  check("relationship: AC → Child", hingeRelationship("AC") === "Child");
+  check("relationship: SP → SPOUSE", hingeRelationship("SP") === "SPOUSE");
+  check("relationship: AC → CHILD", hingeRelationship("AC") === "CHILD");
   check("relationship: QMSCO → Q", hingeRelationship("QMSCO") === "Q");
-  check("relationship: other → Other", hingeRelationship("XX") === "Other");
+  check("relationship: other → OTHER", hingeRelationship("XX") === "OTHER");
   check("sex: M/F kept, odd → U, blank stays blank",
     hingeSex("M") === "M" && hingeSex("NB") === "U" && hingeSex(null) === "");
 
@@ -90,13 +90,14 @@ async function main() {
     check("sub: term date blank", subRow.coverageEnd === "");
 
     const spRow = rows.find((r) => String(r.pk).includes(relSp.id))!;
-    check("spouse: relationship Spouse, sex F", spRow.relationship === "Spouse" && spRow.sex === "F");
+    check("spouse: relationship SPOUSE, sex F", spRow.relationship === "SPOUSE" && spRow.sex === "F");
     check("spouse: address+email fall back to subscriber",
       spRow.address1 === "1 Main St" && spRow.city === "LA" && spRow.zip === "90001" && spRow.email === subRow.email, spRow);
-    check("spouse: rides under subscriber id", spRow.subscriberId === String(sub.siriusId));
+    check("spouse: subscriber_id = dependent's own sirius id", spRow.subscriberId === String(spouse.siriusId));
 
     const qRow = rows.find((r) => String(r.pk).includes(relQ.id))!;
     check("qmsco: relationship Q", qRow.relationship === "Q");
+    check("qmsco: subscriber_id = dependent's own sirius id", qRow.subscriberId === String(qmsco.siriusId));
     check("qmsco: NO subscriber address fallback", qRow.address1 === "" && qRow.city === "" && qRow.zip === "", qRow);
 
     const lines = assembleEdiFileLines(plugin, rows, ctx);

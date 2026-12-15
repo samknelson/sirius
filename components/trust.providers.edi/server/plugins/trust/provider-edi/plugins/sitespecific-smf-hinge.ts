@@ -11,7 +11,6 @@ import {
   buildMemberUnits,
   displayName,
   isQmscoRelation,
-  requireWorkerSiriusId,
   type EdiPerson,
   type EdiDependent,
   type EdiPostal,
@@ -25,9 +24,11 @@ import {
  * covered dependent — for every worker holding a monthly benefit record
  * (trust_wmb) for the configured benefit in the as-of month.
  *
- * Legacy notes carried over:
- *  - subscriber_id is always the SUBSCRIBER's Sirius ID (dependents ride
- *    under their subscriber's id).
+ * Field notes:
+ *  - subscriber_id is the covered person's own unpadded Sirius ID on each
+ *    row (dependents carry their own Sirius ID, never the employee's; no
+ *    padding or SSN fallback; blank when the person has no Sirius ID).
+ *  - relationship is emitted in all caps (EE, SPOUSE, CHILD, Q, OTHER).
  *  - Dependent address/email fall back to the subscriber's — except for
  *    QMSCO dependents, which never inherit the subscriber's address.
  *  - `language` had no source in the legacy data either; emitted blank.
@@ -55,23 +56,28 @@ const CSV_FIELDS: EdiCsvField[] = [
 export const HINGE_CSV_FIELDS = CSV_FIELDS;
 
 /**
- * Relation-type sirius id → Hinge relationship label.
+ * Relation-type sirius id → Hinge relationship label (all caps).
  * S1-taxonomy rulings (2026-08-05):
  *  - "ES" retired (ex-spouses were leaking as Spouse); "EX" is explicitly
- *    NOT spouse-like → "Other".
+ *    NOT spouse-like → "OTHER".
  *  - Legacy list had "DB" (a dead code that exists in no taxonomy) and was
- *    MISSING "DP" — Domestic Partners fell through to "Other". Fixed: DP is
+ *    MISSING "DP" — Domestic Partners fell through to "OTHER". Fixed: DP is
  *    spouse-like, DB removed.
- *  - G (Guardian/Protected Person) → "Child" is intentional (legacy parity).
+ *  - G (Guardian/Protected Person) → "CHILD" is intentional (legacy parity).
  *  - RP (QMSCO variant) → "Q" like QMSCO.
  */
 export function hingeRelationship(relationSiriusId: string | null): string {
   if (!relationSiriusId) return "EE";
-  if (["DP", "SP"].includes(relationSiriusId)) return "Spouse";
-  if (["G", "C", "AC", "H", "SC"].includes(relationSiriusId)) return "Child";
+  if (["DP", "SP"].includes(relationSiriusId)) return "SPOUSE";
+  if (["G", "C", "AC", "H", "SC"].includes(relationSiriusId)) return "CHILD";
   if (relationSiriusId === "QMSCO" || relationSiriusId === "RP") return "Q";
-  if (relationSiriusId === "EX") return "Other";
-  return "Other";
+  if (relationSiriusId === "EX") return "OTHER";
+  return "OTHER";
+}
+
+/** Covered person's own unpadded Sirius ID; blank when absent or whitespace-only. */
+function hingeSubscriberId(person: Pick<EdiPerson, "workerSiriusId">): string {
+  return str(person.workerSiriusId).trim();
 }
 
 /** Gender option code → M/F/U (legacy: blank stays blank). */
@@ -166,7 +172,6 @@ registerTrustProviderEdiPlugin({
     for (const unit of units) {
       const { wmb, subscriber } = unit;
       const shared = {
-        subscriberId: requireWorkerSiriusId(subscriber, "Hinge"),
         subscriberName: displayName(subscriber),
         coverageStart: ymdCompact(unit.coverageStartYmd),
         // Monthly benefit records have no end date; coverage is open (blank).
@@ -176,6 +181,7 @@ registerTrustProviderEdiPlugin({
       out.push({
         pk: wmb.id,
         ...shared,
+        subscriberId: hingeSubscriberId(subscriber),
         memberName: displayName(subscriber),
         firstName: subscriber.givenName ?? "",
         lastName: subscriber.familyName ?? "",
@@ -188,6 +194,7 @@ registerTrustProviderEdiPlugin({
         out.push({
           pk: `${wmb.id}:${dep.relationId}`,
           ...shared,
+          subscriberId: hingeSubscriberId(dep),
           coverageStart: ymdCompact(dep.coverageStartYmd),
           memberName: displayName(dep),
           firstName: dep.givenName ?? "",
