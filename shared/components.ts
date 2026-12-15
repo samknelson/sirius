@@ -91,6 +91,8 @@ export interface ComponentDefinition {
    * checks and source-safe integration seams; this does not permit unsafe imports.
    */
   optionalReferences?: string[];
+  /** Optional confirmation prompt shown before disabling this component in the UI. */
+  disableConfirmation?: string;
 }
 
 export interface ComponentConfig {
@@ -152,13 +154,6 @@ export interface ComponentSchemaState {
 
 // Central registry of all available components
 export const componentRegistry: ComponentDefinition[] = [
-  {
-    id: "system.mask_mode",
-    name: "Mask Mode",
-    description: "Optional screen-only masking of structured personal fields in the normal application. Admin-controlled per login; no records or permissions change. Raw responses, downloads and unstructured content remain visible. Disabling ends screen masking, not sessions.",
-    enabledByDefault: false,
-    category: "core",
-  },
   {
     id: "ledger",
     name: "Ledger",

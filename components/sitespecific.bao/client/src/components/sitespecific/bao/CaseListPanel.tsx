@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useWorkerEntityDisplay } from "@/privacy/MaskMode";
+import { useWorkerEntityDisplay } from "@/privacy/PersonalDisplay";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";

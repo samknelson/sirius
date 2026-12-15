@@ -3,7 +3,7 @@ import { AlertCircle, ExternalLink } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { useWorkerEntityDisplay } from "@/privacy/MaskMode";
+import { useWorkerEntityDisplay } from "@/privacy/PersonalDisplay";
 import type { WizardStepComponentProps } from "@/components/wizards/framework/types";
 
 interface ResultRow {

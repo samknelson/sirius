@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { EntityTabNavigation } from "@/components/shared/EntityTabNavigation";
 import { useBtuCsgTabAccess } from "@/hooks/useTabAccess";
 import { usePageTitle } from "@/contexts/PageTitleContext";
-import { usePersonalDisplay } from "@/privacy/MaskMode";
+import { usePersonalDisplay } from "@/privacy/PersonalDisplay";
 import {
   RecordTitleBar,
   RecordTitleBarLoading,

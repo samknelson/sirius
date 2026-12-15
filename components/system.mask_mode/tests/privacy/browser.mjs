@@ -6,14 +6,15 @@ import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
 import puppeteer from "puppeteer-core";
 import { startPrivacyFixture } from "./fixture.ts";
-import { personalDisplaysPlugin, transformPersonalDisplays } from "../../scripts/build/personal-displays.ts";
-import { getSystemHelp } from "../../server/help/system/index.ts";
-import { likePatternMatches } from "../../server/help/path-match.ts";
+import { personalDisplaysPlugin, transformPersonalDisplays } from "../../../../scripts/build/personal-displays.ts";
+import { getSystemHelp } from "../../../../server/help/system/index.ts";
+import { likePatternMatches } from "../../../../server/help/path-match.ts";
 import { registerLedgerFixture, verifyLedgerScreens } from "./ledger-browser.mjs";
 import { until, untilAttribute, toggle } from "./browser-helpers.mjs";
-import { alterHooks } from "../../shared/alter/index.ts";
+import { alterHooks } from "../../../../shared/alter/index.ts";
+import { register as registerMaskMode } from "../../server/startup.ts";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 console.log("Starting fictional screen masking browser fixture");
 const executablePath = ["/repl/tools/bin/chromium", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find(existsSync);
 assert.ok(executablePath, "Chromium is required for this fictional browser fixture.");
@@ -23,9 +24,15 @@ const saved = [];
 const contact = { id: "contact-fixture", given: "Morgan", family: "Lancaster", displayName: "Morgan Lancaster",
   title: "", middle: "", generational: "", credentials: "" };
 if (!alterHooks.isClosed()) {
-  alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
+  registerMaskMode();
+  alterHooks.close({
+    isKnown: () => true,
+    isEnabled: (id) => id === "system.mask_mode" && fixture.controls.enabled,
+    isEnabledSync: (id) => id === "system.mask_mode" && fixture.controls.enabled,
+  });
 }
 const builtIn = getSystemHelp("system:mask-mode");
+assert.ok(builtIn, "system:mask-mode built-in help must be registered via systemHelpEntriesHook when enabled");
 const local = { id: "local-fixture", paths: ["/config/components"], summary: "Local administrator procedure.", details: "<p>Local content unchanged.</p>" };
 fixture.app.get("/api/contacts/contact-fixture", (_req, res) => res.json(contact));
 fixture.app.put("/api/workers/worker-fixture", (req, res) => {
@@ -37,14 +44,12 @@ fixture.app.get("/api/helps/lookup", (req, res) => res.json([builtIn, local].fil
   entry.paths.some(pattern => likePatternMatches(pattern, String(req.query.path))))));
 const vite = await createServer({
   configFile: false, envFile: false, root, cacheDir: path.join(root, "node_modules/.vite-mask-browser"),
-  optimizeDeps: { entries: [path.join(root, "tests/privacy/browser.html")], holdUntilCrawlEnd: false },
+  optimizeDeps: { entries: [path.join(root, "components/system.mask_mode/tests/privacy/browser.html")], holdUntilCrawlEnd: false },
   plugins: [personalDisplaysPlugin(), {
     name: "fixture-only-tab-access",
     enforce: "pre",
     transform(_code, id) {
       if (!id.endsWith("/client/src/hooks/useTabAccess.ts")) return null;
-      // Normal auth/policy is NOT bypassed in the app. Only this isolated,
-      // fictional fixture avoids requiring the full application's auth shell.
       return { code: `const tabs = () => ({ tabs: [], getActiveRoot: () => undefined });
         export const useTabAccess = tabs;
         export const useLedgerAccountTabAccess = tabs;`, map: null };
@@ -53,7 +58,7 @@ const vite = await createServer({
     name: "mask-fictional-display-slots",
     enforce: "pre",
     transform(code, id) {
-      if (!id.endsWith("/tests/privacy/screen-fixture.tsx")) return null;
+      if (!id.endsWith("/components/system.mask_mode/tests/privacy/screen-fixture.tsx")) return null;
       return { code: transformPersonalDisplays(code, id).code, map: null };
     },
   }, react()],
@@ -65,7 +70,7 @@ console.log("Isolated Vite fixture ready");
 for (const route of ["/screen", "/config/components", "/config/helps", "/config/components/near-miss",
   "/ledger/accounts/:id/participants", "/ledger/accounts/:id/transactions", "/shared-transactions"]) {
   fixture.app.get(route, async (_req, res) => res.type("html").send(await vite.transformIndexHtml(route,
-    readFileSync(path.join(root, "tests/privacy/browser.html"), "utf8"))));
+    readFileSync(path.join(root, "components/system.mask_mode/tests/privacy/browser.html"), "utf8"))));
 }
 fixture.app.use(vite.middlewares);
 let browser;
@@ -89,8 +94,6 @@ async function assertMaskControl(page, { label, icon, color, tooltip }) {
   await page.mouse.move(0, 0);
   await new Promise(resolve => setTimeout(resolve, 100));
   await page.hover(selector);
-  // Focus also exercises the accessible tooltip path without depending on a
-  // pointer-enter timer left over from the preceding confirmation/disabled state.
   await page.focus(selector);
   await page.waitForFunction(expected => [...document.querySelectorAll('[role="tooltip"]')]
     .some(el => el.textContent === expected), { timeout: 5000 }, tooltip);
@@ -99,12 +102,51 @@ async function assertMaskControl(page, { label, icon, color, tooltip }) {
 try {
   browser = await puppeteer.launch({ executablePath, headless: true, pipe: true, args: ["--no-sandbox", "--disable-dev-shm-usage"] });
   console.log("Browser launched");
+
+  // State: disabled -> zero Mask Mode requests, no control
+  fixture.controls.enabled = false;
+  fixture.controls.maskModeRequests = 0;
+  const disabledPage = await browser.newPage();
+  disabledPage.on("pageerror", error => errors.push(error.message));
+  await disabledPage.setCookie({ name: "fixture", value: "presenter", url: fixture.origin });
+  await disabledPage.goto(`${fixture.origin}/screen`, { waitUntil: "networkidle0", timeout: 120000 });
+  await until(disabledPage, '[data-testid="worker-name"]', "Morgan Lancaster");
+  assert.equal(await disabledPage.$('[data-testid="button-mask-mode"]'), null);
+  assert.equal(fixture.controls.maskModeRequests, 0, "Disabled component must trigger zero Mask Mode HTTP requests");
+  await disabledPage.close();
+
+  // State: enabled + anonymous -> zero Mask Mode requests, no control
+  fixture.controls.enabled = true;
+  fixture.controls.maskModeRequests = 0;
+  const anonPage = await browser.newPage();
+  anonPage.on("pageerror", error => errors.push(error.message));
+  await anonPage.deleteCookie({ name: "fixture", url: fixture.origin });
+  await anonPage.goto(`${fixture.origin}/screen`, { waitUntil: "networkidle0", timeout: 120000 });
+  await until(anonPage, '[data-testid="worker-name"]', "Morgan Lancaster");
+  assert.equal(await anonPage.$('[data-testid="button-mask-mode"]'), null);
+  assert.equal(fixture.controls.maskModeRequests, 0, "Anonymous visitor must trigger zero Mask Mode HTTP requests");
+  await anonPage.close();
+
+  // State: enabled + authenticated without system.mask_mode permission -> zero Mask Mode requests, no control
+  fixture.controls.maskModeRequests = 0;
+  const restricted = await browser.newPage();
+  restricted.on("pageerror", error => errors.push(error.message));
+  await restricted.setCookie({ name: "fixture", value: "nonadmin", url: fixture.origin });
+  await restricted.goto(`${fixture.origin}/screen`, { waitUntil: "networkidle0", timeout: 120000 });
+  await until(restricted, '[data-testid="worker-name"]', "Morgan Lancaster");
+  assert.equal(await restricted.$('[data-testid="button-mask-mode"]'), null, "User without system.mask_mode permission must not see the control");
+  assert.equal(fixture.controls.maskModeRequests, 0, "User without system.mask_mode permission must trigger zero Mask Mode HTTP requests");
+  await restricted.close();
+  console.log("Verified zero requests and no UI for disabled, anonymous, and unauthorized states");
+
+  // State: enabled + permitted user
   const page = await browser.newPage();
   page.on("pageerror", error => errors.push(error.message));
   await page.setCookie({ name: "fixture", value: "presenter", url: fixture.origin });
   console.log("Loading initial screen");
   await page.goto(`${fixture.origin}/screen`, { waitUntil: "domcontentloaded", timeout: 120000 });
   await until(page, '[data-testid="worker-name"]', "Morgan Lancaster");
+  await page.waitForSelector('[data-testid="button-mask-mode"]');
   console.log("Initial normal screen ready");
   await assertMaskControl(page, { label: "Mask Mode OFF", icon: "eye", color: "text-muted-foreground", tooltip: "Mask Mode OFF" });
   page.once("dialog", dialog => dialog.dismiss());
@@ -117,6 +159,7 @@ try {
   console.log("Loading second login tab");
   await second.goto(`${fixture.origin}/screen`, { waitUntil: "domcontentloaded", timeout: 120000 });
   await until(second, '[data-testid="worker-name"]', "Morgan Lancaster");
+  await second.waitForSelector('[data-testid="button-mask-mode"]');
   console.log("Second tab ready");
 
   fixture.controls.transitionDelayMs = 400;
@@ -217,21 +260,10 @@ try {
   await verifyLedgerScreens({ page, fixture, toggle, until, requests: ledgerRequests });
   await page.goto(`${fixture.origin}/config/components/near-miss`, { waitUntil: "networkidle0" });
 
-  const restricted = await browser.newPage();
-  await restricted.setCookie({ name: "fixture", value: "nonadmin", url: fixture.origin });
-  await restricted.goto(`${fixture.origin}/screen`, { waitUntil: "domcontentloaded", timeout: 120000 });
-  await restricted.waitForSelector('[data-testid="button-mask-mode"]');
-  assert.equal(await restricted.$eval('[data-testid="button-mask-mode"]', el => el.disabled), true,
-    "A non-admin can see the active state but cannot toggle it");
-  assert.equal(await restricted.$eval('[data-testid="button-mask-mode"]', el => el.getAttribute("aria-label")), "Mask Mode ON — screen only");
-  assert.equal(await restricted.$eval('[data-testid="button-mask-mode"]', el => el.parentElement.title), "Mask Mode ON — screen only");
-  await restricted.close();
-  await page.setCookie({ name: "fixture", value: "presenter", url: fixture.origin });
-
+  // Component disable + pageshow refresh resets mode to OFF and hides control
   fixture.controls.enabled = false;
-  // Real lifecycle resets mode to OFF. Simulate the same transaction result here.
   fixture.rows.get("presenter").maskMode = { version: 1, mode: "off", revision: 99 };
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
   await until(page, '[data-testid="worker-name"]', "Morgan Lancaster");
   assert.equal(await page.$('[data-testid="mask-mode-on-indicator"]'), null);
   assert.equal(await page.$('[data-testid="button-mask-mode"]'), null, "OFF control is hidden when the component is unavailable");
@@ -240,9 +272,9 @@ try {
   await until(page, '[data-testid="worker-name"]', "Morgan Lancaster");
   fixture.controls.failComponent = true;
   await page.bringToFront();
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
   await page.waitForSelector('[data-testid="mask-mode-error-indicator"]');
-  assert.equal(await page.$('[role="alert"]'), null, "No floating alert banner appears on poll failure");
+  assert.equal(await page.$('[role="alert"]'), null, "No floating alert banner appears on state error");
   await assertMaskControl(page, {
     label: "Mask Mode OFF — Mask Mode state unavailable. Screen masking is not confirmed.",
     icon: "eye",
@@ -250,12 +282,12 @@ try {
     tooltip: "Mask Mode OFF Mask Mode state unavailable. Screen masking is not confirmed.",
   });
   fixture.controls.failComponent = false;
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
   await page.waitForSelector('[data-testid="mask-mode-error-indicator"]', { hidden: true });
   await assertMaskControl(page, { label: "Mask Mode OFF", icon: "eye", color: "text-muted-foreground", tooltip: "Mask Mode OFF" });
   assert.ok(page.url().endsWith("/config/components/near-miss"));
   assert.deepEqual(errors, []);
-  console.log("PASS screen masking, raw HTTP/WebSocket/downloads, actual name edit integrity, exclusions, header icon/tooltip/accessibility states, ON/OFF, reload/tab sync, component transitions, error recovery, built-in/local help listing and dialog.");
+  console.log("PASS all states (disabled, anonymous, unauthorized, permitted), screen masking, raw HTTP/WebSocket/downloads, actual name edit integrity, header icon/tooltip/accessibility states, ON/OFF, reload/tab sync, component disable reset, error recovery, and built-in help.");
 } catch (error) {
   console.error("Browser page errors:", errors);
   for (const page of await browser?.pages() ?? []) {

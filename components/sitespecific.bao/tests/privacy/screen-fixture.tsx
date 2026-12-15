@@ -1,7 +1,8 @@
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { MaskModeProvider } from "@/privacy/MaskMode";
+import { AuthProvider } from "@/contexts/AuthContext";
+import { ComponentWrappers } from "@/lib/component-contributions";
 import { BaoCaseFixture } from "./case-fixture";
 import "@/index.css";
 
@@ -13,7 +14,13 @@ const client = new QueryClient({ defaultOptions: { queries: {
   },
 } } });
 createRoot(document.getElementById("root")!).render(
-  <QueryClientProvider client={client}><TooltipProvider><MaskModeProvider>
-    <BaoCaseFixture />
-  </MaskModeProvider></TooltipProvider></QueryClientProvider>,
+  <QueryClientProvider client={client}>
+    <TooltipProvider>
+      <AuthProvider>
+        <ComponentWrappers name="app.presentation" props={{}}>
+          <BaoCaseFixture />
+        </ComponentWrappers>
+      </AuthProvider>
+    </TooltipProvider>
+  </QueryClientProvider>,
 );

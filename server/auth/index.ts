@@ -16,7 +16,6 @@ import { logger } from "../logger";
 import { loadProvider } from "./provider-loader";
 import { isWorkerSelfRegistrationEnabled } from "./worker-provisioning";
 import { getEnvironmentVariable } from "../config/env-registry";
-import { installMaskMode } from "../privacy";
 import { observeSuccessfulSignIns } from "./sign-in-events";
 import { createDeviceCookieMiddleware } from "./device-cookie";
 import { endSessionSocketAuthority } from "./socket-authority";
@@ -138,9 +137,6 @@ export async function setupAuth(app: Express): Promise<void> {
   app.use(passport.initialize());
   app.use(observeSuccessfulSignIns);
   app.use(passport.session());
-  // Preference controls follow session authentication, before provider routes.
-  // They no longer intercept ordinary APIs, files or application delivery.
-  installMaskMode(app);
 
   passport.serializeUser((user: Express.User, cb) => cb(null, user));
   passport.deserializeUser(async (req: Request, user: Express.User, cb: (error: unknown, user?: Express.User | false) => void) => {

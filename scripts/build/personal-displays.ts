@@ -1,5 +1,5 @@
 import ts from "typescript";
-import type { PersonalField } from "../../shared/privacy/mask-mode";
+import type { PersonalField } from "../../shared/privacy/personal-display";
 
 /**
  * Semantic display inventory, shared by dev and production compilation.
@@ -181,7 +181,7 @@ export function transformPersonalDisplays(code: string, file: string) {
   if (!edits.length && !replacements.length) return { code, sites };
   const allEdits = [...edits.map(e => ({ ...e, end: e.position })), ...replacements].sort((a, b) => b.position - a.position);
   for (const edit of allEdits) code = code.slice(0, edit.position) + edit.text + code.slice(edit.end);
-  return { code: `import { PersonalValue as SiriusPersonalValue } from "@/privacy/MaskMode";\nimport { PersonalInput as SiriusPersonalInput } from "@/privacy/PersonalInput";\nimport { PersonalSurface as SiriusPersonalSurface } from "@/privacy/PersonalSurface";\n${code}`, sites };
+  return { code: `import { PersonalValue as SiriusPersonalValue } from "@/privacy/PersonalDisplay";\nimport { PersonalInput as SiriusPersonalInput } from "@/privacy/PersonalInput";\nimport { PersonalSurface as SiriusPersonalSurface } from "@/privacy/PersonalSurface";\n${code}`, sites };
 }
 
 export function personalDisplaysPlugin() {

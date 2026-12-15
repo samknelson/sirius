@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
-import { maskName, maskSsn, maskId, maskEmail, maskPersonal, preserveMaskState } from "../../shared/privacy/mask-mode";
+import { maskName, maskSsn, maskId, maskEmail, maskPersonal, preserveMaskState } from "../../shared/mask-mode";
 import { startPrivacyFixture, RAW } from "./fixture";
 
 let fixture: Awaited<ReturnType<typeof startPrivacyFixture>> | undefined;
@@ -49,7 +49,7 @@ describe("preference-only controls", () => {
     expect(JSON.parse(data)).toEqual(RAW);
     socket.close();
   });
-  it("enforces current admin, origin, CAS and login on preference writes only", async () => {
+  it("enforces system.mask_mode permission, origin, CAS and login on preference writes and reads", async () => {
     fixture = await startPrivacyFixture();
     const init = { method: "POST", body: JSON.stringify({ mode: "on", revision: 1 }) };
     expect((await fixture.request("/api/mask-mode/state", init, "nonadmin")).status).toBe(403);

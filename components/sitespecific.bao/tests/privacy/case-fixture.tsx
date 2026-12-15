@@ -5,13 +5,12 @@ import BaoCases from "../../client/src/pages/sitespecific/bao/cases";
 import BaoCaseDetail from "../../client/src/pages/sitespecific/bao/case-detail";
 import CaseListPanel from "../../client/src/components/sitespecific/bao/CaseListPanel";
 import { PageTitleProvider } from "@/contexts/PageTitleContext";
-import { MaskModeControl } from "@/privacy/MaskMode";
-import { AuthProvider } from "@/contexts/AuthContext";
+import { ComponentSlot } from "@/lib/component-contributions";
 
 /** Real owned pages with fictional HTTP data and only tab-access chrome stubbed. */
 export function BaoCaseFixture() {
-  return <AuthProvider><PageTitleProvider>
-    <MaskModeControl />
+  return <PageTitleProvider>
+    <ComponentSlot name="header.actions" props={{}} />
     <Switch>
       <Route path="/cobra/cases" component={BaoCobraCases} />
       <Route path="/cobra/cases/:id" component={BaoCobraCaseView} />
@@ -19,5 +18,5 @@ export function BaoCaseFixture() {
       <Route path="/bao/cases/:id" component={BaoCaseDetail} />
       <Route path="/shared-cases"><CaseListPanel /></Route>
     </Switch>
-  </PageTitleProvider></AuthProvider>;
+  </PageTitleProvider>;
 }

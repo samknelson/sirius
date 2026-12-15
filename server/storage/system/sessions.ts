@@ -4,8 +4,7 @@ import { storageLogger } from "../../logger";
 import { getClient, runInTransaction, onAfterCommit, runOutsideTransaction } from '../transaction-context';
 import { allowInMaintenanceMode } from '../maintenance';
 import { sessions } from "@shared/schema";
-import { readMaskState, preserveMaskState, type MaskPolicy } from "@shared/privacy/mask-mode";
-import { lockMaskComponent, readMaskComponent } from "./mask-component";
+import { alterHooks } from "@shared/alter";
 import { eq, sql } from "drizzle-orm";
 import type { StorageLoggingConfig } from "../middleware/logging";
 import { getRequestContext } from "../../middleware/request-context";
@@ -32,9 +31,29 @@ export interface SessionWithUser {
   userLastName: string | null;
 }
 
+export interface SessionSaveAlterContext {
+  created: boolean;
+  previousSession: Record<string, unknown>;
+  newUserId: string | undefined;
+}
+
+export const sessionSavePayloadHook = alterHooks.declareSync<Record<string, unknown>, SessionSaveAlterContext>({
+  id: "sessions.save-payload",
+  description: "Preserve or initialize component-owned session fields during ordinary session saves",
+  semantics: "Runs synchronously before writing a session row. Disabled or absent components do not run.",
+});
+
+function prepareSessionSavePayload(
+  incoming: unknown,
+  context: SessionSaveAlterContext,
+): Record<string, unknown> {
+  const payload = (incoming ?? {}) as Record<string, unknown>;
+  return alterHooks.isClosed()
+    ? alterHooks.runSync(sessionSavePayloadHook, payload, context)
+    : payload;
+}
+
 export interface SessionStorage {
-  /** Row-locked CAS; never accepts arbitrary session fields. */
-  transitionMaskMode(sid: string, expectedRevision: number, mode: "on" | "off"): Promise<MaskPolicy | null>;
   getSessions(): Promise<SessionWithUser[]>;
   /**
    * Delete one session row. Logged ("Deleted session ..."); the optional
@@ -81,38 +100,6 @@ export interface SessionStorage {
 
 export function createSessionStorageImpl(): SessionStorage {
   const storage: SessionStorage = {
-
-    async transitionMaskMode(sid, expectedRevision, mode) {
-      return allowInMaintenanceMode(() => runInTransaction(async () => {
-        await lockMaskComponent();
-        const component = await readMaskComponent();
-        if (!component.enabled) return null;
-        const client = getClient();
-        const rows = await client.execute(sql`
-          SELECT sess FROM sessions
-          WHERE sid = ${sid} AND expire > now() FOR UPDATE
-        `);
-        const row = rows.rows[0] as { sess: { maskMode?: unknown; maskModeEpoch?: string; maskModeRevoked?: boolean } } | undefined;
-        if (!row) return null;
-        const before = readMaskState(row.sess.maskMode);
-        if (before.revision !== expectedRevision || before.revision >= Number.MAX_SAFE_INTEGER) return null;
-        const after: MaskPolicy = { version: 1, revision: before.revision + 1, mode };
-        await client.update(sessions).set({
-          sess: sql`jsonb_set(${sessions.sess}::jsonb - 'maskModeRevoked' - 'maskModeEpoch', '{maskMode}', ${JSON.stringify(after)}::jsonb)`,
-        }).where(eq(sessions.sid, sid));
-        const ownerId = sessionUserId(rows.rows[0].sess);
-        const effectiveId = (rows.rows[0].sess as any)?.masqueradeUserId ?? ownerId;
-        onAfterCommit(() => storageLogger.info("Screen masking preference changed", {
-          module: "privacy", operation: "mask_mode_transition",
-          user_id: effectiveId, host_entity_id: ownerId,
-          meta: {
-            mode, revision: after.revision,
-            ...(effectiveId !== ownerId ? { masqueradedBy: ownerId } : {}),
-          },
-        }));
-        return after;
-      }));
-    },
 
     async getSessions(): Promise<SessionWithUser[]> {
       const client = getClient();
@@ -221,9 +208,14 @@ export function createSessionStorageImpl(): SessionStorage {
             const ip = normalizeSessionIp(getRequestContext()?.ipAddress) ?? previousIp;
             const previousUserAgent = suppliedSessionUserAgent(previous.old_user_agent);
             const userAgent = suppliedSessionUserAgent(getRequestContext()?.userAgent) ?? previousUserAgent;
+            const prepared = prepareSessionSavePayload(sess, {
+              created: false,
+              previousSession: (previous.old_sess ?? {}) as Record<string, unknown>,
+              newUserId,
+            });
             await client
               .update(sessions)
-              .set({ sess: { ...(withSessionClientDetails(preserveMaskState(sess, previous.old_sess), ip, userAgent) as object), _socketAuthorityVersion: generation }, expire })
+              .set({ sess: { ...(withSessionClientDetails(prepared, ip, userAgent) as object), _socketAuthorityVersion: generation }, expire })
               .where(eq(sessions.sid, sid));
             if (changed) onAfterCommit(() => endSessionSocketAuthority(sid));
             announceSessionMutation(EventType.SESSION_SAVE_AFTER, {
@@ -243,15 +235,17 @@ export function createSessionStorageImpl(): SessionStorage {
           if (existingOnly) throw new Error("Session ended before it could be saved");
           const ip = normalizeSessionIp(getRequestContext()?.ipAddress);
           const userAgent = suppliedSessionUserAgent(getRequestContext()?.userAgent);
+          const prepared = prepareSessionSavePayload(sess, {
+            created: true,
+            previousSession: {},
+            newUserId,
+          });
           const inserted = await client
             .insert(sessions)
             .values({
               sid,
-              // A new login starts mask mode OFF; other logins/users remain independent.
               sess: {
-                ...(withSessionClientDetails(newUserId
-                  ? { ...preserveMaskState(sess, {}), maskMode: { version: 1, mode: "off", revision: 1 } }
-                  : preserveMaskState(sess, {}), ip, userAgent) as object),
+                ...(withSessionClientDetails(prepared, ip, userAgent) as object),
                 _socketAuthorityVersion: randomUUID(),
               },
               expire,

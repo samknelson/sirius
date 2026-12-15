@@ -1,15 +1,9 @@
 import assert from "node:assert/strict";
-import { participantFixtures, transactionFixtures, narrative } from "./ledger-data.ts";
+import { participantFixtures, transactionFixtures, narrative } from "../../../../tests/privacy/ledger-data.ts";
 import { verifyMaskScenarios } from "./browser-helpers.mjs";
 
 export function registerLedgerFixture(app) {
   const requests = [];
-  app.get("/api/auth/user", (_req, res) => res.json({
-    user: { id: "fixture-admin", email: null, firstName: "Fixture", lastName: "User", isActive: true },
-    permissions: ["staff", "admin"], components: [],
-    masquerade: { isMasquerading: false },
-    timezone: { systemTimeZone: "UTC", userTimeZone: null, allowUserTimezones: false },
-  }));
   app.get("/api/ledger/accounts/account-fixture", (_req, res) => res.json({ id: "account-fixture", name: "Fictional Account" }));
   app.get("/api/ledger/accounts/account-fixture/participants", (req, res) => {
     requests.push(req.originalUrl);

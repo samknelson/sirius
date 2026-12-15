@@ -13,7 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useAuth } from "@/contexts/AuthContext";
-import { PersonalText } from "@/privacy/MaskMode";
+import { PersonalText } from "@/privacy/PersonalDisplay";
 import { useDebounced } from "@/hooks/use-debounced";
 import {
   QUICKSEARCH_MIN_QUERY_LENGTH,

@@ -235,6 +235,13 @@ export function registerComponentRoutes(
 
       await updateComponentCache(componentId, enabled);
 
+      if (!enabled) {
+        const { componentStartups } = await import("../generated/component-startups");
+        for (const contribution of componentStartups) {
+          await contribution.onDisable?.(componentId);
+        }
+      }
+
       // Sync permissions from enabled components (registers any new permissions)
       syncComponentPermissions();
 

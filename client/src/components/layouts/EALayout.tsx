@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, FileText } from "lucide-react";
 import { Loader2 } from "lucide-react";
 import { usePageTitle } from "@/contexts/PageTitleContext";
-import { usePersonalDisplay } from "@/privacy/MaskMode";
+import { usePersonalDisplay } from "@/privacy/PersonalDisplay";
 import { RecordTitleBar } from "@/components/shared/RecordTitleBar";
 import { apiRequest, getApiErrorMessage } from "@/lib/queryClient";
 import { EmployerPayAction, type EmployerCheckout } from "@/components/ledger/EmployerPayAction";

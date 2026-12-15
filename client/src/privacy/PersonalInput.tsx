@@ -1,6 +1,6 @@
 import { forwardRef, useState, type ComponentProps } from "react";
-import { maskPersonal, type PersonalField } from "@shared/privacy/mask-mode";
-import { useMaskMode } from "./MaskMode";
+import type { PersonalField } from "@shared/privacy/personal-display";
+import { usePersonalDisplayContext } from "./PersonalDisplay";
 
 export function inputPersonalKind(props: Record<string, unknown>): PersonalField | undefined {
   if (typeof props["data-personal"] === "string") return props["data-personal"] as PersonalField;
@@ -16,30 +16,66 @@ export function inputPersonalKind(props: Record<string, unknown>): PersonalField
 
 /**
  * Raw HTML value, form ref, validation and change events remain canonical.
- * The overlay is presentation only: focusing never replaces state with stars
+ * When no presentation provider is active, short-circuits directly to a plain <input>.
+ * When active, the overlay is presentation only: focusing never replaces state
  * and never reveals the original. Selection/copy still uses the original.
  */
 export const PersonalInput = forwardRef<HTMLInputElement, ComponentProps<"input"> & {
   "data-personal"?: PersonalField;
 }>(({ style, className, type, onChange, onInvalid, onKeyDown, ...props }, ref) => {
+  const { provided, active: displayActive, format } = usePersonalDisplayContext();
   const [draft, setDraft] = useState(props.defaultValue ?? "");
   const [invalid, setInvalid] = useState(false);
-  const { mode } = useMaskMode();
+
+  if (!provided || type === "password" || type === "hidden") {
+    return (
+      <input
+        {...props}
+        onKeyDown={onKeyDown}
+        onInvalid={onInvalid}
+        onChange={onChange}
+        ref={ref}
+        type={type}
+        style={style}
+        className={className}
+      />
+    );
+  }
+
   const kind = inputPersonalKind({ ...props, type });
-  const active = mode === "on" && kind && type !== "password" && type !== "hidden";
   const change: ComponentProps<"input">["onChange"] = event => {
     setDraft(event.target.value);
     setInvalid(false);
     onChange?.(event);
   };
-  if (!kind || type === "password" || type === "hidden") return <input {...props} onKeyDown={onKeyDown} onInvalid={onInvalid} onChange={change} ref={ref} type={type} style={style} className={className} />;
+  if (!kind) {
+    return (
+      <input
+        {...props}
+        onKeyDown={onKeyDown}
+        onInvalid={onInvalid}
+        onChange={change}
+        ref={ref}
+        type={type}
+        style={style}
+        className={className}
+      />
+    );
+  }
+
+  const active = displayActive;
   const canonical = props.value ?? draft;
-  // A native date control formats a calendar date in the browser's locale,
-  // not an instant in the site's zone. Keep that ordering and native validity.
-  const dateParts = type === "date" && /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(canonical));
-  const displayed = dateParts ? new Intl.DateTimeFormat(undefined, {
-    year: "numeric", month: "2-digit", day: "2-digit", timeZone: "UTC",
-  }).format(new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3])))) : canonical;
+  let overlayText: string | undefined;
+  if (active) {
+    // A native date control formats a calendar date in the browser's locale,
+    // not an instant in the site's zone. Keep that ordering and native validity.
+    const dateParts = type === "date" && /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(canonical));
+    const displayed = dateParts ? new Intl.DateTimeFormat(undefined, {
+      year: "numeric", month: "2-digit", day: "2-digit", timeZone: "UTC",
+    }).format(new Date(Date.UTC(Number(dateParts[1]), Number(dateParts[2]) - 1, Number(dateParts[3])))) : canonical;
+    overlayText = canonical === "" ? props.placeholder : String(format(displayed, kind));
+  }
+
   return <span className="relative inline-flex w-full flex-col">
     <input {...props} onChange={change} ref={ref} type={type} className={className}
       onKeyDown={event => {
@@ -53,7 +89,7 @@ export const PersonalInput = forwardRef<HTMLInputElement, ComponentProps<"input"
       data-screen-masked={active ? "true" : undefined} title={active && kind === "dob" ? "Screen-masked date; edit using the keyboard." : props.title}
       style={active ? { ...style, color: "transparent", caretColor: "currentColor", WebkitTextFillColor: "transparent", textShadow: "none" } : style} />
     {active && <span aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre px-3 text-sm">
-      {canonical === "" ? props.placeholder : maskPersonal(displayed, kind)}
+      {overlayText}
     </span>}
     {invalid && <span role="alert" className="text-xs text-destructive">Invalid personal field. Check the value.</span>}
   </span>;

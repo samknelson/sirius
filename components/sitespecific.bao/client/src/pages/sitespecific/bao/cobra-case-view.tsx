@@ -1,5 +1,5 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PersonalText } from "@/privacy/MaskMode";
+import { PersonalText } from "@/privacy/PersonalDisplay";
 import { Badge } from "@/components/ui/badge";
 import {
   BaoCobraCaseLayout,

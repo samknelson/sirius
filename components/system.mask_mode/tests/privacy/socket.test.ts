@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { guardedPresentationDelivery } from "../../server/privacy/socket";
+
 it("never uses mask preference as authority but retains expiry and effective actor checks", async () => {
   for (const mode of ["on", "off", "unknown"]) {
     let sends = 0;

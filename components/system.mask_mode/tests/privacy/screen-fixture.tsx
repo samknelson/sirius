@@ -1,10 +1,12 @@
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MaskModeProvider, MaskModeControl } from "@/privacy/MaskMode";
+import { AuthProvider } from "@/contexts/AuthContext";
+import { ComponentWrappers, ComponentSlot } from "@/lib/component-contributions";
 import NameManagement from "@/components/worker/NameManagement";
 import { HelpDisplay } from "@/components/HelpDisplay";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { sanitizeHtml } from "@shared/utils/html";
 import HelpTextConfig from "@/pages/config/helps";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { LedgerFixture } from "./ledger-fixture";
@@ -26,7 +28,7 @@ const qc = new QueryClient({ defaultOptions: { queries: { retry: false, queryFn:
 function Fixture() {
   const [unrelated, setUnrelated] = useState("unchanged");
   return <main className="p-4 space-y-3">
-    <MaskModeControl />
+    <ComponentSlot name="header.actions" props={{}} />
     <section data-testid="worker-table">
       <a href={`/workers/${worker.id}`} data-testid="worker-name">{worker.contactName}</a>
       <span data-testid="worker-email">{worker.email}</span>
@@ -49,7 +51,7 @@ function Fixture() {
     <Avatar><AvatarFallback>ML</AvatarFallback></Avatar>
     <div data-testid="ordinary">{organization.name} {organization.benefit} {organization.balance} {organization.coverageDate}</div>
     <div data-testid="note">{body}</div>
-    <div data-testid="template-preview" dangerouslySetInnerHTML={{ __html: `<p>${body}</p>` }} />
+    <div data-testid="template-preview" dangerouslySetInnerHTML={{ __html: sanitizeHtml(`<p>${body}</p>`, "rich-document") }} />
     <a href="/files/canary.pdf" download>Download original</a>
     <input id="unrelated" value={unrelated} onChange={e => setUnrelated(e.target.value)} />
     <input name="birthDate" type="date" defaultValue="1980-12-31" data-testid="dob-input" />
@@ -61,8 +63,15 @@ function Fixture() {
     {location.pathname === "/config/helps" && <HelpTextConfig />}
   </main>;
 }
+
 createRoot(document.getElementById("root")!).render(
-  <QueryClientProvider client={qc}><TooltipProvider><MaskModeProvider>
-    {/^\/(?:ledger\/|shared-transactions$)/.test(location.pathname) ? <LedgerFixture /> : <Fixture />}
-  </MaskModeProvider></TooltipProvider></QueryClientProvider>,
+  <QueryClientProvider client={qc}>
+    <TooltipProvider>
+      <AuthProvider>
+        <ComponentWrappers name="app.presentation" props={{}}>
+          {/^\/(?:ledger\/|shared-transactions$)/.test(location.pathname) ? <LedgerFixture /> : <Fixture />}
+        </ComponentWrappers>
+      </AuthProvider>
+    </TooltipProvider>
+  </QueryClientProvider>,
 );

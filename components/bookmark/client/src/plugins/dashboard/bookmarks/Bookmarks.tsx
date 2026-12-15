@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Bookmark, User, Building, ArrowRight } from "lucide-react";
 import { Link } from "wouter";
-import { PersonalText } from "@/privacy/MaskMode";
+import { PersonalText } from "@/privacy/PersonalDisplay";
 import { Button } from "@/components/ui/button";
 import type { DashboardPluginProps } from "@/plugins/dashboard/registry";
 import { useDashboardContent } from "@/plugins/dashboard/useDashboardContent";

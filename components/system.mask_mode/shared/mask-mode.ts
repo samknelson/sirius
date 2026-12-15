@@ -1,3 +1,7 @@
+import type { PersonalField } from "../../../shared/privacy/personal-display";
+
+export type { PersonalField };
+
 /** Session display preference, not an authorization or disclosure boundary. */
 export const MASK_POLICY_VERSION = 1;
 export type MaskPolicy = {
@@ -32,7 +36,6 @@ export function preserveMaskState(incoming: unknown, existing: unknown): Record<
     ? { ...rest, maskMode: prior.maskMode } : rest;
 }
 
-export type PersonalField = "name" | "email" | "phone" | "ssn" | "dob" | "address" | "identifier" | "initials";
 const EMPTY_LABEL = /^(?:N\/A|None|Unknown(?: worker)?|Unnamed(?: worker| contact)?|Not (?:provided|set|available)|No (?:name(?: set)?|email(?: set)?|phone|address|Sirius ID)|Loading(?:\.\.\.|…)?|—|-)$/i;
 const text = (value: unknown) => value == null ? "" : String(value);
 const eligible = (value: string) => value !== "" && !EMPTY_LABEL.test(value.trim());

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PersonalText } from "@/privacy/MaskMode";
+import { PersonalText } from "@/privacy/PersonalDisplay";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Bookmark, Trash2, ArrowUpDown, User, Building } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";

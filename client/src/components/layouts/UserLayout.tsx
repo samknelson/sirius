@@ -9,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUserTabAccess } from "@/hooks/useTabAccess";
 import { usePageTitle } from "@/contexts/PageTitleContext";
-import { usePersonalDisplay } from "@/privacy/MaskMode";
+import { usePersonalDisplay } from "@/privacy/PersonalDisplay";
 import {
   RecordTitleBar,
   RecordTitleBarLoading,

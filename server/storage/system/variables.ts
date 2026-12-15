@@ -10,7 +10,6 @@ import {
   uncachedRead,
   type StorageReadCacheConfig,
 } from "../middleware/read-cache";
-import { withMaskComponentChange } from "./mask-component";
 import { defineStorage, getStorage } from "../registry";
 import {
   invalidateSessionIdleTimeoutCache,
@@ -176,15 +175,6 @@ export function createVariableStorageImpl(): VariableStorage {
       return result.length;
     }
   };
-  // Cover generic config writes and imports as well as the Components UI.
-  for (const method of ["create", "setByName", "setComponentEnabled", "update", "delete", "deleteByNamePrefix"] as const) {
-    const original = implementation[method].bind(implementation) as (...args: any[]) => Promise<any>;
-    // A pre-read of the variable name is insufficient: a concurrent rename
-    // could otherwise turn an ordinary update into an unguarded components
-    // write. Config writes are rare; serialize them before inspecting state.
-    (implementation as any)[method] = (...args: any[]) =>
-      withMaskComponentChange(() => original(...args));
-  }
   return implementation;
 }
 

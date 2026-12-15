@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PersonalText } from "@/privacy/MaskMode";
+import { PersonalText } from "@/privacy/PersonalDisplay";
 import { ShieldPlus, Plus, RefreshCw } from "lucide-react";
 import { Link } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";

@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useEmployerContactTabAccess } from "@/hooks/useTabAccess";
 import { usePageTitle } from "@/contexts/PageTitleContext";
-import { usePersonalDisplay } from "@/privacy/MaskMode";
+import { usePersonalDisplay } from "@/privacy/PersonalDisplay";
 import { RecordTitleBar } from "@/components/shared/RecordTitleBar";
 import { EntityTabNavigation } from "@/components/shared/EntityTabNavigation";
 

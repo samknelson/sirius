@@ -1,8 +1,11 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
-import { maskPersonal, type PersonalField } from "@shared/privacy/mask-mode";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useAuth } from "@/contexts/AuthContext";
+import { PersonalDisplayContext, type PersonalDisplayContextValue } from "@/privacy/PersonalDisplay";
+import { MASK_MODE_COMPONENT_ID, MASK_MODE_PERMISSION } from "../../shared/component";
+import { maskPersonal } from "../../shared/mask-mode";
 
 interface State {
   enabled: boolean;
@@ -16,12 +19,23 @@ interface DisplayState extends State {
   refresh(): Promise<void>;
   toggle(): Promise<void>;
 }
-const INITIAL: State = { enabled: false, mode: "off", revision: 0, canToggle: false };
-const MaskContext = createContext<DisplayState>({ ...INITIAL, error: "", busy: false,
-  refresh: async () => {}, toggle: async () => {} });
 
-/** This state contains no person data and never touches the application query cache. */
-export function MaskModeProvider({ children }: { children: ReactNode }) {
+const INITIAL: State = { enabled: false, mode: "off", revision: 0, canToggle: false };
+const MaskContext = createContext<DisplayState>({
+  ...INITIAL,
+  error: "",
+  busy: false,
+  refresh: async () => {},
+  toggle: async () => {},
+});
+
+/**
+ * Mounted only when the user is authenticated, the component is enabled, and
+ * the user holds the `system.mask_mode` permission. Uses initial fetch,
+ * BroadcastChannel cross-tab invalidation, and `pageshow` refresh — no
+ * background polling timer.
+ */
+function ActiveMaskModeProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(INITIAL);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,6 +44,7 @@ export function MaskModeProvider({ children }: { children: ReactNode }) {
   const channel = useRef<BroadcastChannel | null>(null);
   const inFlight = useRef<AbortController | null>(null);
   const unloading = useRef(false);
+
   const refresh = useCallback(async () => {
     if (unloading.current) return;
     const token = ++generation.current;
@@ -41,6 +56,16 @@ export function MaskModeProvider({ children }: { children: ReactNode }) {
       : controller.signal;
     try {
       const response = await fetch("/api/mask-mode/state", { credentials: "same-origin", cache: "no-store", signal });
+      if (response.status === 403) {
+        const body = await response.json().catch(() => null);
+        if (token !== generation.current || unloading.current) return;
+        if (body?.error === "component_disabled") {
+          setState(INITIAL);
+          setError("");
+          return;
+        }
+        throw new Error();
+      }
       if (!response.ok) throw new Error();
       const next = await response.json();
       if (!["on", "off"].includes(next.mode) || typeof next.enabled !== "boolean") throw new Error();
@@ -55,6 +80,7 @@ export function MaskModeProvider({ children }: { children: ReactNode }) {
       if (token === generation.current && !unloading.current) setLoaded(true);
     }
   }, []);
+
   useEffect(() => {
     unloading.current = false;
     void refresh();
@@ -70,22 +96,19 @@ export function MaskModeProvider({ children }: { children: ReactNode }) {
       inFlight.current?.abort();
     };
     channel.current?.addEventListener("message", sync);
-    window.addEventListener("focus", sync);
     window.addEventListener("pageshow", sync);
     window.addEventListener("beforeunload", onUnload);
     window.addEventListener("pagehide", onUnload);
-    const timer = window.setInterval(() => void refresh(), 5000);
     return () => {
       generation.current++;
       inFlight.current?.abort();
       channel.current?.close();
-      window.removeEventListener("focus", sync);
       window.removeEventListener("pageshow", sync);
       window.removeEventListener("beforeunload", onUnload);
       window.removeEventListener("pagehide", onUnload);
-      window.clearInterval(timer);
     };
   }, [refresh]);
+
   const toggle = async () => {
     if (busy || !state.canToggle) return;
     if (!window.confirm(state.mode === "on"
@@ -94,7 +117,8 @@ export function MaskModeProvider({ children }: { children: ReactNode }) {
     setBusy(true);
     try {
       const response = await fetch("/api/mask-mode/state", {
-        method: "POST", credentials: "same-origin",
+        method: "POST",
+        credentials: "same-origin",
         signal: AbortSignal.timeout(15000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode: state.mode === "on" ? "off" : "on", revision: state.revision }),
@@ -112,43 +136,44 @@ export function MaskModeProvider({ children }: { children: ReactNode }) {
       if (!unloading.current) setBusy(false);
     }
   };
-  return <MaskContext.Provider value={{ ...state, error, busy, refresh, toggle }}>
-    {loaded ? children : <div role="status" className="p-4">Checking screen masking preference…</div>}
-    {state.mode === "on" && <div role="status" data-testid="mask-mode-on-indicator"
-      className="pointer-events-none fixed bottom-2 left-2 z-[1000] rounded border bg-background px-3 py-1 text-xs font-bold shadow">
-      Mask Mode ON — screen only
-    </div>}
-  </MaskContext.Provider>;
+
+  const displayValue = useMemo<PersonalDisplayContextValue>(
+    () => ({ provided: true, active: state.mode === "on", format: maskPersonal }),
+    [state.mode],
+  );
+
+  return (
+    <MaskContext.Provider value={{ ...state, error, busy, refresh, toggle }}>
+      <PersonalDisplayContext.Provider value={displayValue}>
+        {loaded ? children : <div role="status" className="p-4">Checking screen masking preference…</div>}
+        {state.mode === "on" && (
+          <div
+            role="status"
+            data-testid="mask-mode-on-indicator"
+            className="pointer-events-none fixed bottom-2 left-2 z-[1000] rounded border bg-background px-3 py-1 text-xs font-bold shadow"
+          >
+            Mask Mode ON — screen only
+          </div>
+        )}
+      </PersonalDisplayContext.Provider>
+    </MaskContext.Provider>
+  );
+}
+
+/**
+ * Auth- and permission-gated provider. Anonymous users and authenticated users
+ * lacking `system.mask_mode` pass straight through with zero requests, timers,
+ * listeners, or display overlays.
+ */
+export function MaskModeProvider({ children }: { children: ReactNode }) {
+  const { user, hasComponent, hasPermission } = useAuth();
+  if (!user || !hasComponent(MASK_MODE_COMPONENT_ID) || !hasPermission(MASK_MODE_PERMISSION)) {
+    return <>{children}</>;
+  }
+  return <ActiveMaskModeProvider>{children}</ActiveMaskModeProvider>;
 }
 
 export const useMaskMode = () => useContext(MaskContext);
-
-/** Use only at semantic personal-field displays, never matching/filtering or writes. */
-export function PersonalText({ children, kind = "name" }: { children: ReactNode; kind?: PersonalField }) {
-  const { mode } = useMaskMode();
-  if (mode !== "on" || (typeof children !== "string" && typeof children !== "number")) return <>{children}</>;
-  return <>{maskPersonal(children, kind)}</>;
-}
-
-export function usePersonalDisplay() {
-  const { mode } = useMaskMode();
-  return (value: string, kind: PersonalField = "name") => mode === "on" ? maskPersonal(value, kind) : value;
-}
-
-/** Polymorphic entity labels: only workers are people. Pass fallbacks separately. */
-export function useWorkerEntityDisplay() {
-  const personal = usePersonalDisplay();
-  return (entityType: string, name: string | null | undefined, fallback: string) =>
-    name == null ? fallback : (entityType === "worker" ? personal(name) : name);
-}
-
-export type PersonalFormatter = (value: any, kind: PersonalField) => any;
-export function PersonalValue({ render }: { render: (mask: PersonalFormatter) => ReactNode }) {
-  const { mode } = useMaskMode();
-  const mask: PersonalFormatter = (value, kind) => mode === "on" &&
-    (typeof value === "string" || typeof value === "number") ? maskPersonal(value, kind) : value;
-  return <>{render(mask)}</>;
-}
 
 export function MaskModeControl() {
   const { enabled, mode, canToggle, error, busy, toggle } = useMaskMode();

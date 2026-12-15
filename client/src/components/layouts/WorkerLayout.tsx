@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { RECORD_ACTIONS_SLOT, type RecordActionsProps } from "@/lib/record-actions";
 import { useWorkerTabAccess } from "@/hooks/useTabAccess";
 import { usePageTitle } from "@/contexts/PageTitleContext";
-import { usePersonalDisplay } from "@/privacy/MaskMode";
+import { usePersonalDisplay } from "@/privacy/PersonalDisplay";
 import { useAuth } from "@/contexts/AuthContext";
 import { EntityTabNavigation } from "@/components/shared/EntityTabNavigation";
 import {

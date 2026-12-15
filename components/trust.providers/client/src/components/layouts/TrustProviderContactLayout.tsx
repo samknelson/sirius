@@ -8,7 +8,7 @@ import { Users } from "lucide-react";
 import { createContext, useContext } from "react";
 import { useProviderContactTabAccess } from "../../hooks/provider-tabs";
 import { usePageTitle } from "@/contexts/PageTitleContext";
-import { usePersonalDisplay } from "@/privacy/MaskMode";
+import { usePersonalDisplay } from "@/privacy/PersonalDisplay";
 import { RecordTitleBar } from "@/components/shared/RecordTitleBar";
 
 interface Contact {

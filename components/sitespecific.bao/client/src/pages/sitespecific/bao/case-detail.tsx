@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useWorkerEntityDisplay } from "@/privacy/MaskMode";
+import { useWorkerEntityDisplay } from "@/privacy/PersonalDisplay";
 import { useParams } from "wouter";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, getApiErrorMessage, queryClient } from "@/lib/queryClient";

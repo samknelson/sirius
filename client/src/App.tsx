@@ -1,5 +1,6 @@
 import { Switch, Route, Redirect, useLocation, useParams } from "wouter";
 import { componentBrowserContributions } from "./generated/component-contributions";
+import { ComponentWrappers } from "@/lib/component-contributions";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -3130,16 +3131,18 @@ function App() {
       <TooltipProvider>
         <AuthProvider>
           {componentBrowserContributions.flatMap(p => p.lifecycle ?? []).map((Observer, index) => <Observer key={index} />)}
-          <TerminologyProvider>
-            <PageTitleProvider>
-              <Toaster />
-              <ServerInjections />
-              <SessionIdleWarning />
-              <WebSocketProvider>
-                <Router />
-              </WebSocketProvider>
-            </PageTitleProvider>
-          </TerminologyProvider>
+          <ComponentWrappers name="app.presentation" props={{}}>
+            <TerminologyProvider>
+              <PageTitleProvider>
+                <Toaster />
+                <ServerInjections />
+                <SessionIdleWarning />
+                <WebSocketProvider>
+                  <Router />
+                </WebSocketProvider>
+              </PageTitleProvider>
+            </TerminologyProvider>
+          </ComponentWrappers>
         </AuthProvider>
       </TooltipProvider>
     </QueryClientProvider>

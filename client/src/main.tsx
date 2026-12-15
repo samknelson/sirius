@@ -6,7 +6,6 @@ import { ClerkProvider, useClerk } from "@clerk/react";
 import { registerClerkSignOut } from "@/contexts/AuthContext";
 import { installTimeZoneRedirection } from "@/lib/display-timezone";
 import { initializeComponents } from "./generated/component-initializers";
-import { MaskModeProvider } from "@/privacy/MaskMode";
 
 // Before anything renders, so no date is ever formatted by an unredirected
 // path. A no-op for everyone whose display zone is their own browser's.
@@ -29,13 +28,13 @@ function Root() {
     return (
       <ClerkProvider publishableKey={CLERK_PUBLISHABLE_KEY} afterSignOutUrl="/api/logout">
         <ClerkSignOutRegistrar>
-          <MaskModeProvider><App /></MaskModeProvider>
+          <App />
         </ClerkSignOutRegistrar>
       </ClerkProvider>
     );
   }
 
-  return <MaskModeProvider><App /></MaskModeProvider>;
+  return <App />;
 }
 
 createRoot(document.getElementById("root")!).render(<Root />);

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EffectiveEmailPreview } from "@/components/comm/EffectiveEmailPreview";
 import { useQuery } from "@tanstack/react-query";
-import { PersonalText } from "@/privacy/MaskMode";
+import { PersonalText } from "@/privacy/PersonalDisplay";
 import {
   Dialog,
   DialogContent,

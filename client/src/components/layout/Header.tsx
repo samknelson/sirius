@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ComponentSlot } from "@/lib/component-contributions";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTerm } from "@/contexts/TerminologyContext";
-import { MaskModeControl, usePersonalDisplay } from "@/privacy/MaskMode";
+import { usePersonalDisplay } from "@/privacy/PersonalDisplay";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Link, useLocation } from "wouter";
 import {
@@ -432,7 +432,7 @@ export default function Header() {
 
         {/* User menu - right side of row 1 */}
         <div className="flex shrink-0 items-center gap-1 md:gap-2">
-          {user && <MaskModeControl />}
+          {user && <ComponentSlot name="header.actions" props={{}} />}
           {user && <TimeZoneClock />}
           {user && <QuickSearch />}
           {user && <AlertsBell />}

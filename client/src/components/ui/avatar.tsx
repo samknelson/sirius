@@ -4,7 +4,7 @@ import * as React from "react"
 import * as AvatarPrimitive from "@radix-ui/react-avatar"
 
 import { cn } from "@/lib/utils"
-import { useMaskMode } from "@/privacy/MaskMode"
+import { usePersonalDisplayContext } from "@/privacy/PersonalDisplay"
 
 const Avatar = React.forwardRef<
   React.ElementRef<typeof AvatarPrimitive.Root>,
@@ -37,7 +37,7 @@ const AvatarFallback = React.forwardRef<
   React.ElementRef<typeof AvatarPrimitive.Fallback>,
   React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Fallback>
 >(({ className, children, ...props }, ref) => {
-  const { mode } = useMaskMode();
+  const { active, format } = usePersonalDisplayContext();
   return (
   <AvatarPrimitive.Fallback
     ref={ref}
@@ -46,7 +46,7 @@ const AvatarFallback = React.forwardRef<
       className
     )}
     {...props}
-  >{mode === "on" ? "*" : children}</AvatarPrimitive.Fallback>
+  >{active ? (typeof children === "string" || typeof children === "number" ? format(children, "initials") : "*") : children}</AvatarPrimitive.Fallback>
   );
 })
 AvatarFallback.displayName = AvatarPrimitive.Fallback.displayName

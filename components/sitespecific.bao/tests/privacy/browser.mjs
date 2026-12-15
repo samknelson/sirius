@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
 import puppeteer from "puppeteer-core";
-import { startPrivacyFixture } from "../../../../tests/privacy/fixture.ts";
-import { until, toggle } from "../../../../tests/privacy/browser-helpers.mjs";
+import { startPrivacyFixture } from "../../../system.mask_mode/tests/privacy/fixture.ts";
+import { until, toggle } from "../../../system.mask_mode/tests/privacy/browser-helpers.mjs";
 import { personalDisplaysPlugin } from "../../../../scripts/build/personal-displays.ts";
 import { registerCaseFixture, verifyCaseScreens } from "./case-browser.mjs";
 
@@ -19,7 +19,7 @@ const fixture = await startPrivacyFixture();
 registerCaseFixture(fixture.app);
 fixture.app.get("/api/auth/user", (_req, res) => res.json({
   user: { id: "fixture-admin", email: null, firstName: "Fixture", lastName: "User", isActive: true },
-  permissions: ["staff", "admin"], components: ["sitespecific.bao"],
+  permissions: ["staff", "admin", "system.mask_mode"], components: ["sitespecific.bao", "system.mask_mode"],
   masquerade: { isMasquerading: false },
   timezone: { systemTimeZone: "UTC", userTimeZone: null, allowUserTimezones: false },
 }));
