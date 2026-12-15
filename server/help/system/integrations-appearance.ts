@@ -88,7 +88,7 @@ export const integrationsAppearanceHelp: SystemHelpEntry[] = [
   },
   {
     id: "system:site-appearance",
-    paths: ["/config/site", "/config/terminology"],
+    paths: ["/config/terminology"],
     summary: "Maintain shared site presentation and terminology, checking selected menus and labels without assuming cosmetic changes alter access or business rules.",
     details: `
       <h3>Purpose</h3><p>Configure site presentation, naming, and the offered main-menu selection.</p>
