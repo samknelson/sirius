@@ -1,6 +1,7 @@
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { ChevronDown, BookOpen, Menu, Palette, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { ChevronDown, BookOpen, Menu, Palette, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
 import {
   Collapsible,
   CollapsibleContent,
@@ -20,6 +21,7 @@ import { useAccessibleConfigSections, useConfigNavigation } from "@/hooks/useCon
 import { cn } from "@/lib/utils";
 import {
   createConfigurationSectionOpenState,
+  filterConfigSections,
   loadConfigurationMenuOpen,
   reconcileConfigurationSectionNavigation,
   saveConfigurationMenuOpen,
@@ -45,15 +47,34 @@ export default function ConfigurationLayout({ children }: ConfigurationLayoutPro
 
 function ConfigurationLayoutContents({ children }: ConfigurationLayoutProps) {
   const layoutRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const focusSearchOnExpandRef = useRef(false);
   const [location] = useLocation();
   const [desktopMenuOpen, setDesktopMenuOpen] = useState(loadConfigurationMenuOpen);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [openFlyoutId, setOpenFlyoutId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window === "undefined" ? true : window.matchMedia("(min-width: 768px)").matches,
   );
   const { sections } = useConfigNavigation();
-  const { sections: accessibleSections } = useAccessibleConfigSections();
+  const {
+    sections: accessibleSections,
+    isLoading,
+    isError,
+  } = useAccessibleConfigSections();
+  const hasSearchQuery = searchQuery.trim().length > 0;
+  const displayedSections = useMemo(
+    () => filterConfigSections(accessibleSections, searchQuery),
+    [accessibleSections, searchQuery],
+  );
+  const hasVisibleLinks = useMemo(
+    () => displayedSections.some(section =>
+      section.items.length > 0
+      || section.subsections?.some(subsection => subsection.items.length > 0),
+    ),
+    [displayedSections],
+  );
   const topLevelSectionIds = useMemo(() => accessibleSections.map(section => section.id), [accessibleSections]);
   const activeItemPath = useMemo(() => findActiveItemPath(location, sections), [location, sections]);
   const activeSectionIds = useMemo(() => {
@@ -141,10 +162,23 @@ function ConfigurationLayoutContents({ children }: ConfigurationLayoutProps) {
     setOpenFlyoutId(null);
   }, [desktopMenuOpen]);
 
+  useEffect(() => {
+    if (!desktopMenuOpen || !focusSearchOnExpandRef.current) return;
+    focusSearchOnExpandRef.current = false;
+    searchInputRef.current?.focus();
+  }, [desktopMenuOpen]);
+
+  const expandAndFocusSearch = () => {
+    focusSearchOnExpandRef.current = true;
+    setOpenFlyoutId(null);
+    setDesktopMenuOpen(true);
+  };
+
   const toggleSection = (sectionId: string) => {
+    if (hasSearchQuery) return;
     setSectionState(previous => toggleConfigurationSection(previous, sectionId, topLevelSectionIds));
   };
-  const isSectionOpen = (section: NavSection) => !!sectionState.openSections[section.id];
+  const isSectionOpen = (section: NavSection) => hasSearchQuery || !!sectionState.openSections[section.id];
   const isSectionActive = (section: NavSection) => isPathInSection(activeItemPath, section);
   const closeNavigation = () => {
     setMobileMenuOpen(false);
@@ -309,6 +343,29 @@ function ConfigurationLayoutContents({ children }: ConfigurationLayoutProps) {
         >
           {isDesktop && !desktopMenuOpen ? (
             <div className="flex h-full min-h-0 flex-col items-center gap-2 py-3">
+              <div className="shrink-0 border-b pb-2">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Search configuration links"
+                      aria-controls="configuration-menu"
+                      onClick={expandAndFocusSearch}
+                      data-testid="button-configuration-search-rail"
+                      className="h-10 w-10 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                    >
+                      <Search className="h-4 w-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipPortal>
+                    <TooltipContent side="right" className="motion-reduce:animate-none">
+                      Search configuration links
+                    </TooltipContent>
+                  </TooltipPortal>
+                </Tooltip>
+              </div>
               <nav data-testid="configuration-nav-scroll" className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto [&>button]:shrink-0" aria-label="Configuration sections">
                 {accessibleSections.map(renderRailSection)}
               </nav>
@@ -328,8 +385,58 @@ function ConfigurationLayoutContents({ children }: ConfigurationLayoutProps) {
               <div className="flex shrink-0 justify-end px-3 pb-2 pt-3 md:hidden">
                 <Button type="button" variant="ghost" size="icon" className="md:hidden" aria-label="Close configuration menu" aria-controls="configuration-menu" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen(false)}><X className="h-5 w-5" /></Button>
               </div>
+              <div className="shrink-0 px-3 pb-2 md:pt-3">
+                <div className="relative">
+                  <label htmlFor="configuration-search" className="sr-only">
+                    Search configuration links
+                  </label>
+                  <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                  />
+                  <Input
+                    ref={searchInputRef}
+                    id="configuration-search"
+                    type="search"
+                    value={searchQuery}
+                    onChange={event => setSearchQuery(event.target.value)}
+                    placeholder="Search configuration links"
+                    className={cn(
+                      "h-9 pl-8 text-sm [&::-webkit-search-cancel-button]:appearance-none",
+                      searchQuery.length > 0 ? "pr-8" : "pr-2.5",
+                    )}
+                    data-testid="input-configuration-search"
+                  />
+                  {searchQuery.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => {
+                        setSearchQuery("");
+                        searchInputRef.current?.focus();
+                      }}
+                      className="absolute right-0.5 top-1/2 h-8 w-8 -translate-y-1/2"
+                      aria-label="Clear configuration search"
+                      data-testid="button-clear-configuration-search"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  )}
+                </div>
+              </div>
               <nav id="configuration-nav-scroll" data-testid="configuration-nav-scroll" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-4" aria-label="Configuration sections">
-                {accessibleSections.map(renderSection)}
+                {hasSearchQuery && !hasVisibleLinks && !isLoading && !isError ? (
+                  <div
+                    className="rounded-md border border-dashed px-3 py-6 text-center text-sm text-muted-foreground"
+                    role="status"
+                    data-testid="text-configuration-search-empty"
+                  >
+                    No accessible configuration links match your search.
+                  </div>
+                ) : (
+                  displayedSections.map(renderSection)
+                )}
               </nav>
               <div className="hidden shrink-0 border-t p-2 md:block">
                 <Button type="button" variant="ghost" className="w-full justify-start text-muted-foreground" aria-label="Collapse configuration menu" aria-controls="configuration-menu" aria-expanded onClick={() => setDesktopMenuOpen(false)} data-testid="button-configuration-menu-desktop">

@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import type { NavSection } from "../../client/src/config/navigation-registry";
 import {
   CONFIGURATION_MENU_STORAGE_KEY,
   createConfigurationSectionOpenState,
+  filterConfigSections,
   loadConfigurationMenuOpen,
   reconcileConfigurationSectionNavigation,
   saveConfigurationMenuOpen,
@@ -106,5 +108,113 @@ describe("configuration whole-menu preference", () => {
         throw new Error("blocked");
       },
     })).not.toThrow();
+  });
+});
+
+const StubIcon = (() => null) as unknown as NavSection["icon"];
+
+function makeSections(): NavSection[] {
+  return [
+    {
+      id: "system",
+      title: "System",
+      description: "Core system settings",
+      icon: StubIcon,
+      items: [
+        { path: "/config/system-mode", label: "System Mode", icon: StubIcon, testId: "nav-system-mode" },
+        { path: "/config/auth", label: "Authentication", icon: StubIcon, testId: "nav-auth" },
+      ],
+    },
+    {
+      id: "employers",
+      title: "Employers",
+      description: "Employer configuration",
+      icon: StubIcon,
+      items: [
+        { path: "/config/employers/types", label: "Employer Types", icon: StubIcon, testId: "nav-emp-types" },
+      ],
+      subsections: [
+        {
+          id: "employers-compliance",
+          title: "Compliance",
+          description: "Compliance settings",
+          icon: StubIcon,
+          items: [
+            { path: "/config/employers/rates", label: "Rate Schedules", icon: StubIcon, testId: "nav-rates" },
+            { path: "/config/employers/audits", label: "Audit Rules", icon: StubIcon, testId: "nav-audits" },
+          ],
+        },
+        {
+          id: "employers-other",
+          title: "Other",
+          description: "Other settings",
+          icon: StubIcon,
+          items: [
+            { path: "/config/employers/notes", label: "Notes", icon: StubIcon, testId: "nav-notes" },
+          ],
+        },
+      ],
+    },
+    {
+      id: "dropdown-lists",
+      title: "Dropdown Lists",
+      description: "Dynamic option lists",
+      icon: StubIcon,
+      itemsStatus: "loading",
+      items: [],
+    },
+    {
+      id: "plugins",
+      title: "Plugins",
+      description: "Dynamic plugin kinds",
+      icon: StubIcon,
+      itemsStatus: "error",
+      items: [],
+    },
+    {
+      id: "ready-empty",
+      title: "Ready Empty",
+      description: "Loaded but empty",
+      icon: StubIcon,
+      itemsStatus: "ready",
+      items: [],
+    },
+  ];
+}
+
+describe("filterConfigSections", () => {
+  it("returns the original sections unchanged when the query is blank or whitespace", () => {
+    const sections = makeSections();
+    expect(filterConfigSections(sections, "")).toBe(sections);
+    expect(filterConfigSections(sections, "   ")).toBe(sections);
+  });
+
+  it("matches top-level link labels case-insensitively and ignores section titles/descriptions", () => {
+    const sections = makeSections();
+    const filtered = filterConfigSections(sections, "  aUtH  ");
+
+    expect(filtered.map(s => s.id)).toEqual(["system", "dropdown-lists", "plugins"]);
+    expect(filtered[0].items.map(i => i.label)).toEqual(["Authentication"]);
+
+    const byTitleOnly = filterConfigSections(sections, "Core system settings");
+    expect(byTitleOnly.map(s => s.id)).toEqual(["dropdown-lists", "plugins"]);
+  });
+
+  it("filters subsections to only matching links and drops non-matching subsections", () => {
+    const sections = makeSections();
+    const filtered = filterConfigSections(sections, "rate");
+
+    expect(filtered.map(s => s.id)).toEqual(["employers", "dropdown-lists", "plugins"]);
+    expect(filtered[0].items).toEqual([]);
+    expect(filtered[0].subsections?.map(sub => sub.id)).toEqual(["employers-compliance"]);
+    expect(filtered[0].subsections?.[0].items.map(i => i.label)).toEqual(["Rate Schedules"]);
+  });
+
+  it("retains loading and errored dynamic sections while omitting ready sections with no matches", () => {
+    const sections = makeSections();
+    const filtered = filterConfigSections(sections, "no-such-link");
+
+    expect(filtered.map(s => s.id)).toEqual(["dropdown-lists", "plugins"]);
+    expect(filtered.map(s => s.itemsStatus)).toEqual(["loading", "error"]);
   });
 });

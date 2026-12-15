@@ -387,6 +387,55 @@ try {
     "a newly active destination opens its ancestor",
   );
 
+  // Sidebar search filters accessible links, auto-expands matching sections and
+  // subsections, shows an empty state on no matches, and restores prior section
+  // open/closed state when cleared.
+  const searchInput = '[data-testid="input-configuration-search"]';
+  const searchClear = '[data-testid="button-clear-configuration-search"]';
+  const searchEmpty = '[data-testid="text-configuration-search-empty"]';
+  await page.waitForSelector(searchInput);
+  assert.equal(
+    await page.$eval('[data-testid="nav-config-fixture"]', node => node.getAttribute("aria-expanded")),
+    "false",
+    "fixture section starts collapsed before searching",
+  );
+  await page.type(searchInput, "Subsection");
+  await page.waitForSelector('[data-testid="nav-config-fixture-subsection-destination"]');
+  assert.equal(await page.$('[data-testid="nav-config-system"]'), null,
+    "non-matching sections are hidden during search");
+  assert.equal(
+    await page.$eval('[data-testid="nav-config-fixture"]', node => node.getAttribute("aria-expanded")),
+    "true",
+    "matching section auto-expands during search",
+  );
+  assert.equal(
+    await page.$eval('[data-testid="nav-config-fixture-subsection"]', node => node.getAttribute("aria-expanded")),
+    "true",
+    "matching subsection auto-expands during search",
+  );
+  await page.click(searchClear);
+  await waitForAbsent(page, searchClear);
+  await page.waitForSelector('[data-testid="nav-config-system"]');
+  assert.equal(
+    await page.$eval('[data-testid="nav-config-system"]', node => node.getAttribute("aria-expanded")),
+    "true",
+    "clearing search restores previously open section",
+  );
+  assert.equal(
+    await page.$eval('[data-testid="nav-config-fixture"]', node => node.getAttribute("aria-expanded")),
+    "false",
+    "clearing search restores previously closed section",
+  );
+  await page.type(searchInput, "zzzz-no-such-link");
+  await page.waitForSelector(searchEmpty);
+  assert.match(
+    await page.$eval(searchEmpty, node => node.textContent),
+    /No accessible configuration links match your search/,
+    "empty search state renders inside the sidebar when nothing matches",
+  );
+  await page.click(searchClear);
+  await waitForAbsent(page, searchEmpty);
+
   // The bottom toggle collapses to a persistent 56px rail.
   await page.focus(desktopToggle);
   await page.keyboard.press("Enter");
@@ -513,6 +562,20 @@ try {
   await page.click(`${trustFlyout} [data-testid="nav-config-fixture-root"]`);
   await waitForAbsent(page, trustFlyout);
 
+  // Collapsed rail search button expands the sidebar and focuses the search input.
+  const railSearchButton = '[data-testid="button-configuration-search-rail"]';
+  await page.waitForSelector(railSearchButton);
+  await page.click(railSearchButton);
+  await waitForSidebarWidth(page, 256);
+  await page.waitForSelector(searchInput);
+  assert.equal(
+    await page.evaluate(selector => document.activeElement === document.querySelector(selector), searchInput),
+    true,
+    "clicking the collapsed rail search button expands the sidebar and focuses the search input",
+  );
+  await page.click(desktopToggle);
+  await waitForSidebarWidth(page, 56);
+
   // Collapsed preference survives navigation and a full remount/refresh.
   await navigate(page, "/config/auth-settings");
   assert.equal(await page.$eval(desktopToggle, node => node.getAttribute("aria-expanded")), "false",
@@ -560,10 +623,14 @@ try {
   assert.equal(await page.$eval(navScroll, node => node.scrollHeight > node.clientHeight), true,
     "a long configuration menu has an independently scrollable navigation region");
   const toggleBefore = await box(page, desktopToggle);
+  const searchBefore = await box(page, searchInput);
   await page.$eval(navScroll, node => {
     node.scrollTop = node.scrollHeight;
   });
   const toggleAfter = await box(page, desktopToggle);
+  const searchAfter = await box(page, searchInput);
+  assert.equal(Math.round(searchAfter.top), Math.round(searchBefore.top),
+    "scrolling links does not move the pinned search input");
   assert.equal(Math.round(toggleAfter.top), Math.round(toggleBefore.top),
     "scrolling links does not move the bottom toggle");
   assert.ok(toggleAfter.bottom <= 420 && toggleAfter.top >= 0,
@@ -657,6 +724,13 @@ try {
     "false",
     "opening the mobile drawer does not overwrite the collapsed desktop preference",
   );
+  await page.waitForSelector(searchInput);
+  await page.type(searchInput, "Gender");
+  await page.waitForSelector('[data-testid="nav-config-options-gender"]');
+  assert.equal(await page.$('[data-testid="nav-config-fixture"]'), null,
+    "mobile drawer search filters non-matching sections");
+  await page.click(searchClear);
+  await page.waitForSelector('[data-testid="nav-config-fixture"]');
 
   await page.screenshot({
     path: path.join(screenshotDirectory, "config-navigation-mobile-200-percent.png"),

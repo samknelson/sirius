@@ -1,3 +1,5 @@
+import type { NavSection } from "../../config/navigation-registry";
+
 export const CONFIGURATION_MENU_STORAGE_KEY = "configuration-menu-open";
 
 type StorageReader = Pick<Storage, "getItem">;
@@ -103,4 +105,29 @@ export function toggleConfigurationSection(
     ...state,
     openSections,
   };
+}
+
+export function filterConfigSections(sections: NavSection[], query: string): NavSection[] {
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  if (!normalizedQuery) return sections;
+
+  return sections.flatMap((section) => {
+    const items = section.items.filter(item =>
+      item.label.toLocaleLowerCase().includes(normalizedQuery),
+    );
+    const subsections = section.subsections
+      ?.map(subsection => ({
+        ...subsection,
+        items: subsection.items.filter(item =>
+          item.label.toLocaleLowerCase().includes(normalizedQuery),
+        ),
+      }))
+      .filter(subsection => subsection.items.length > 0);
+
+    const hasMatches = items.length > 0 || (subsections?.length ?? 0) > 0;
+    const isStillResolving = section.itemsStatus !== undefined && section.itemsStatus !== "ready";
+    return hasMatches || isStillResolving
+      ? [{ ...section, items, subsections }]
+      : [];
+  });
 }
