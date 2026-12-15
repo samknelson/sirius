@@ -1,0 +1,5 @@
+{
+  "definition": "shared/component.ts",
+  "developerChecks": "developer-checks.json",
+  "server": ["server/plugins/system/oneoff/plugins/dbwipe.ts"]
+}
