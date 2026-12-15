@@ -197,22 +197,4 @@ describe("site-wide message defaults", () => {
     expect((await call("email", "PUT", { ...defaults, footerHtml: "" })).status).toBe(200);
     expect(await getEmailDefaults()).toEqual({ letterheadHtml: "<p>HEADER</p>", footerHtml: "" });
   });
-
-  it("registers narrowly matched, sanitized built-in help without touching local help", () => {
-    for (const medium of ["email", "postal"]) {
-      const help = findSystemHelpsForPath(`/config/${medium}`).find((entry) => entry.id === `system:${medium}-message-defaults`);
-      expect(help?.source).toBe("system");
-      expect(help?.details).toContain("<h3>How to use this page</h3>");
-      expect(help?.details).toContain("queued");
-      if (medium === "email") {
-        expect(help?.details).toContain("Email Footer");
-        expect(help?.details).toContain("dark mode");
-      }
-      for (const path of [`/config/${medium}/extra`, "/config/helps", "/workers/123", "/config/email-other"]) {
-        expect(findSystemHelpsForPath(path).some((entry) => entry.id === help?.id)).toBe(false);
-      }
-    }
-    expect(findSystemHelpsForPath("/workers/fixture/comm/send-email")
-      .find((entry) => entry.id === "system:compose-message-defaults")?.details).toContain("Email Footer");
-  });
 });

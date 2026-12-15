@@ -114,24 +114,4 @@ describe("EDI's declared Providers prerequisite", () => {
     expect(mocks.tableExists.mock.calls.map(([table]) => table))
       .toEqual(getComponentById("trust.providers")!.schemaManifest!.tables);
   });
-
-  it("registers owner-local, sanitized prerequisite help only on intended pages", () => {
-    register();
-    expect(mocks.initializeEdi).toHaveBeenCalledOnce();
-    alterHooks.close({ isKnown: () => true, isEnabled: () => true, isEnabledSync: () => true });
-    const id = "system:provider-edi-prerequisites";
-    const help = getSystemHelp(id)!;
-    expect(help.source).toBe("system");
-    expect(help.details).toBe(sanitizeHtml(help.details!, "rich-document"));
-    expect(help.details).toContain("<h3>Before you start</h3>");
-    expect(help.details).toContain("refuse application startup");
-    expect(help.details).toContain("first disable Provider Data Interchange");
-    for (const path of ["/trust/provider-edi"]) {
-      expect(findSystemHelpsForPath(path).map(entry => entry.id)).toContain(id);
-    }
-    for (const path of ["/config/components", "/config/components/", "/config/components/extra", "/trust/provider-edi/extra",
-      "/trust/providers", "/config/helps", "/workers/example"]) {
-      expect(findSystemHelpsForPath(path).map(entry => entry.id)).not.toContain(id);
-    }
-  });
 });

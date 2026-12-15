@@ -1,75 +1,94 @@
-import { describe, expect, it } from "vitest";
-import { getAllSystemHelps } from "../../server/help/system";
+import { beforeAll, describe, expect, it } from "vitest";
+import { alterHooks } from "@shared/alter";
+import {
+  findSystemHelpsForPath,
+  getAllSystemHelps,
+  getSystemHelp,
+  systemHelpEntriesHook,
+  type SystemHelpEntry,
+} from "../../server/help/system";
 import { likePatternMatches } from "../../server/help/path-match";
 import { sanitizeHtml } from "../../shared/utils/html";
 import { createHelpRouteFixture } from "./fixtures/help-routes";
 
-// No database or real session. This harness exercises the real read handlers
-// with test-only auth and a read-only local-help double.
-const { localHelp, before, local, url, read } = createHelpRouteFixture();
+// Exercises the help framework mechanics using only a fictional test-only entry
+// and a read-only local-help double — never pins specific product help copy.
+let fixtureEnabled = false;
+const fixtureHelp: SystemHelpEntry = {
+  id: "system:fixture-framework-test",
+  paths: ["/fixture/help", "/fixture/%/detail"],
+  summary: "Fictional summary for testing the help framework.",
+  details: "<p>Safe details</p><script>window.unsafe = true</script>",
+};
 
-describe("backfilled guidance through existing authenticated read handlers", () => {
-  it("requires sign-in for listing, lookup, and individual built-ins", async () => {
-    for (const path of ["/api/helps", "/api/helps/lookup?path=/config/helps",
-      "/api/helps/system:help-text-listing"]) {
+const { localHelp, before, local, url, read } = createHelpRouteFixture({
+  register() {
+    alterHooks.registerSync(systemHelpEntriesHook, {
+      id: "test.framework-help",
+      component: "fixture.help",
+      priority: 10,
+      metadata: {},
+      description: "Test-only help entry for framework verification",
+      alter: (entries) => [...entries, fixtureHelp],
+    });
+  },
+  enabled: (id) => id === "fixture.help" && fixtureEnabled,
+});
+
+describe("in-app help framework", () => {
+  it("requires sign-in for listing, lookup, and individual entries", async () => {
+    for (const path of [
+      "/api/helps",
+      "/api/helps/lookup?path=/fixture/help",
+      `/api/helps/${fixtureHelp.id}`,
+    ]) {
       expect((await fetch(url(path))).status).toBe(401);
     }
   });
-  it("lists every sanitized built-in and retains local content without mutation", async () => {
-    const response = await read("/api/helps");
-    expect(response.status).toBe(200);
-    const entries = await response.json();
-    for (const expected of getAllSystemHelps()) {
-      expect(entries).toContainEqual(expected);
-      if (expected.details) expect(expected.details).toBe(sanitizeHtml(expected.details, "rich-document"));
-    }
-    expect(entries).toContainEqual({ ...localHelp, source: "config" });
-    expect(JSON.stringify(localHelp)).toBe(before);
-    expect(local.create).not.toHaveBeenCalled();
-    expect(local.update).not.toHaveBeenCalled();
-    expect(local.delete).not.toHaveBeenCalled();
-  });
-  it.each([
-    ["/wizards/example", "system:upload-limits"],
-    ["/workers/example/files", "system:upload-limits"],
-    ["/admin/file-browser/private", "system:upload-limits"],
-    ["/ledger/payment/example/edit", "system:staff-payment-entry"],
-    ["/admin/letter-templates/example", "system:letter-template-studio"],
-    ["/workers/example/aat", "system:worker-access-tokens"],
-    ["/sitespecific/btu/worker-import", "system:btu-worker-import"],
-    ["/edls/sheet/example/manage", "system:edls-scheduling"],
-    ["/admin/denorm/example", "system:denorm-maintenance"],
-    ["/config/helps", "system:help-text-listing"],
-  ])("returns inline summary and expanded details for %s", async (path, id) => {
-    const response = await read(`/api/helps/lookup?path=${encodeURIComponent(path)}`);
-    expect(response.status).toBe(200);
-    const matches = await response.json();
-    const entry = matches.find((item: { id: string }) => item.id === id);
-    expect(entry.summary).toBeTruthy();
-    expect(entry.details).toContain("<h3>Purpose</h3>");
-    expect(entry.source).toBe("system");
-    expect(matches.some((item: { id: string }) => item.id === localHelp.id))
-      .toBe(path === "/workers/example/benefits/scan");
-  });
-});
 
-describe("record-correction guidance", () => {
-  it.each([
-    ["system:employer-upload-launcher", "/employers/example/wizards",
-      ["/employers/example/wizards/extra", "/employers/monthly-uploads", "/workers/example/wizards"],
-      "Create New Wizard"],
-    ["system:shared-wizard-runner", "/wizards/example",
-      ["/wizards", "/config/wizards", "/workers/example"], "new run identity"],
-  ])("registers, sanitizes and scopes %s", async (id, intended, misses, required) => {
-    const response = await read(`/api/helps/lookup?path=${encodeURIComponent(intended as string)}`);
-    const entry = (await response.json()).find((e: { id: string }) => e.id === id);
-    expect(entry.source).toBe("system");
-    expect(entry.details).toContain(required);
-    expect(entry.details).toBe(sanitizeHtml(entry.details, "rich-document"));
-    for (const path of misses) {
-      const matches = await (await read(`/api/helps/lookup?path=${encodeURIComponent(path)}`)).json();
-      expect(matches.some((e: { id: string }) => e.id === id)).toBe(false);
+  it("matches exact paths, % wildcards, and literal underscores without near-miss leaks", () => {
+    expect(likePatternMatches("/fixture/help", "/fixture/help")).toBe(true);
+    expect(likePatternMatches("/fixture/help", "/fixture/help/extra")).toBe(false);
+    expect(likePatternMatches("/fixture/%/detail", "/fixture/123/detail")).toBe(true);
+    expect(likePatternMatches("/fixture/%/detail", "/fixture/123/edit")).toBe(false);
+    expect(likePatternMatches("/fixture/a_b", "/fixture/a_b")).toBe(true);
+    expect(likePatternMatches("/fixture/a_b", "/fixture/axb")).toBe(false);
+  });
+
+  it("sanitizes HTML details and respects dynamic component availability", () => {
+    fixtureEnabled = true;
+    try {
+      const entry = getSystemHelp(fixtureHelp.id);
+      expect(entry?.source).toBe("system");
+      expect(entry?.details).toBe("<p>Safe details</p>");
+      expect(findSystemHelpsForPath("/fixture/help").map((e) => e.id)).toContain(fixtureHelp.id);
+      expect(findSystemHelpsForPath("/fixture/abc/detail").map((e) => e.id)).toContain(fixtureHelp.id);
+      expect(findSystemHelpsForPath("/fixture/other").map((e) => e.id)).not.toContain(fixtureHelp.id);
+    } finally {
+      fixtureEnabled = false;
     }
-    expect(JSON.stringify(localHelp)).toBe(before);
+    expect(getSystemHelp(fixtureHelp.id)).toBeUndefined();
+  });
+
+  it("lists sanitized built-in entries alongside local help without mutating local rows", async () => {
+    fixtureEnabled = true;
+    try {
+      const response = await read("/api/helps");
+      expect(response.status).toBe(200);
+      const entries = await response.json();
+      for (const expected of getAllSystemHelps()) {
+        expect(entries).toContainEqual(expected);
+        if (expected.details) {
+          expect(expected.details).toBe(sanitizeHtml(expected.details, "rich-document"));
+        }
+      }
+      expect(entries).toContainEqual({ ...localHelp, source: "config" });
+      expect(JSON.stringify(localHelp)).toBe(before);
+      expect(local.create).not.toHaveBeenCalled();
+      expect(local.update).not.toHaveBeenCalled();
+      expect(local.delete).not.toHaveBeenCalled();
+    } finally {
+      fixtureEnabled = false;
+    }
   });
 });

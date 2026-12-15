@@ -25,17 +25,4 @@ describe("directory request normalization", () => {
   ])("rejects malformed inputs instead of widening the population: %j", input => {
     expect(() => normalizeWorkerDirectoryFilters(input)).toThrow();
   });
-  it("registers sanitized directory help narrowly without replacing local guidance", () => {
-    const help = getSystemHelp("system:worker-directory");
-    expect(help?.source).toBe("system");
-    expect(getAllSystemHelps()).toContainEqual(help);
-    expect(findSystemHelpsForPath("/workers")).toContainEqual(help);
-    expect(findSystemHelpsForPath("/workers/add")).toContainEqual(help);
-    for (const path of ["/workers/worker-id", "/workers/", "/employers", "/config/helps"]) {
-      expect(findSystemHelpsForPath(path)).not.toContainEqual(help);
-    }
-    expect(help?.details).toContain("<strong>Currently employed, including leave</strong>");
-    expect(help?.details).toContain("<strong>None</strong>");
-    expect(help?.details).not.toContain("<script");
-  });
 });

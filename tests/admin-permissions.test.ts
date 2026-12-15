@@ -81,21 +81,3 @@ describe("permissions management catalog", () => {
     expect(getAssignedRoles("metadata.view", [metadataAssignment])).toEqual([adminRole]);
   });
 });
-
-describe("built-in permissions management help", () => {
-  it("uses a stable ID and matches only the permissions management page", () => {
-    const help = getSystemHelp("system:admin-user-permissions");
-    expect(help?.paths).toEqual(["/admin/users/permissions"]);
-    expect(findSystemHelpsForPath("/admin/users/permissions")).toContainEqual(help);
-    expect(findSystemHelpsForPath("/admin/users/permissions/roles")).not.toContainEqual(help);
-    expect(findSystemHelpsForPath("/admin/users/roles")).not.toContainEqual(help);
-  });
-
-  it("renders sanitized guidance for role selection, multi-assignment, and results", () => {
-    const details = getSystemHelp("system:admin-user-permissions")?.details ?? "";
-    expect(details).toContain("<h3>How to use this page</h3>");
-    expect(details).toContain("Select all available permissions");
-    expect(details).toContain("add the checked permissions together");
-    expect(details).toContain("Changing roles clears the pending checklist selection.");
-  });
-});

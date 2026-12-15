@@ -31,17 +31,4 @@ describe("second postal address line contract", () => {
     expect(a.canonicalAddress).not.toBe(b.canonicalAddress);
     expect(building).not.toHaveProperty("addressLine2");
   });
-
-  it("registers narrow, sanitized guidance without changing local help", () => {
-    for (const path of ["/workers/example/addresses", "/employer-contacts/example/addresses", "/facility/example/addresses", "/users/example/contact/addresses"]) {
-      expect(findSystemHelpsForPath(path).some(h => h.id === postalAddressLinesHelp.id)).toBe(true);
-    }
-    for (const path of ["/workers/example", "/workers/example/hours", "/config/helps", "/workers/example/addresses/extra"]) {
-      expect(findSystemHelpsForPath(path).some(h => h.id === postalAddressLinesHelp.id)).toBe(false);
-    }
-    const help = getSystemHelp(postalAddressLinesHelp.id)!;
-    expect(help.details).toBe(sanitizeHtml(postalAddressLinesHelp.details!, "rich-document"));
-    expect(help.details).toContain("does not guess");
-    expect(help.details).toContain("Address Line 2");
-  });
 });

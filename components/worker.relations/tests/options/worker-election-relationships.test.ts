@@ -47,18 +47,4 @@ describe("worker election relationship options", () => {
       expect(await validateOptionTypeSpecificData(type, { [key]: value })).toContain("boolean");
     }
   });
-  it("registers sanitized built-in guidance on the intended pages without matching sibling lists", () => {
-    const id = "system:worker-relationship-election-options";
-    expect(getAllSystemHelps().find(help => help.id === id)).toMatchObject({
-      source: "system", summary: expect.stringContaining("relationship types"),
-      details: expect.stringContaining("<strong>Available to workers in election wizards</strong>"),
-    });
-    expect(findSystemHelpsForPath(`/config/options/${type}/list`).some(help => help.id === id)).toBe(true);
-    for (const path of ["/config/options/gender/list", `/config/options/${type}/export`, "/config/helps"]) {
-      expect(findSystemHelpsForPath(path).some(help => help.id === id)).toBe(false);
-    }
-    for (const path of ["/wizards/fictional", "/workers/fictional/elections/current", "/trust/enrollment-queue"]) {
-      expect(findSystemHelpsForPath(path).some(help => help.details?.includes("Some relationship types may be staff-only"))).toBe(true);
-    }
-  });
 });

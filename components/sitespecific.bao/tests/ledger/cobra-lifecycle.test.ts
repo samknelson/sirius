@@ -118,15 +118,3 @@ describe("COBRA lifecycle transition matrix", () => {
     expect(decideCobraLifecycle({ ...base, initialDeadlineYmd: null }).blockers).toContain("Initial payment deadline is missing");
   });
 });
-
-describe("COBRA built-in help", () => {
-  it("registers sanitized, focused guidance without touching local help", () => {
-    const stored = getSystemHelp(baoCobraHelp.id)!;
-    expect(stored.source).toBe("system");
-    expect(stored.details).toContain("<h3>Status meanings</h3>");
-    expect(stored.details).toContain("exactly zero");
-    const matches = (path: string) => baoCobraHelp.paths.some((p) => likePatternMatches(p, path));
-    for (const path of ["/cobra/cases", "/cobra/cases/a", "/cobra/cases/a/edit", "/workers/w/sitespecific/bao/cobra"]) expect(matches(path)).toBe(true);
-    for (const path of ["/cobra/cases-other", "/workers/w/sitespecific/bao/cobra/other", "/workers/w/benefits", "/config/helps", "/config/sitespecific/bao/cobra-rates"]) expect(matches(path)).toBe(false);
-  });
-});

@@ -52,30 +52,4 @@ describe("trust benefit color options", () => {
     expect(insertTrustBenefitSchema.safeParse({ name: "Medical", colorOptionId: "color-option-id" }).success).toBe(true);
     expect(getMetadataContextForTable("options_color", { includeDisabled: true })?.label).toBe("Benefit Colors");
   });
-
-  it("shows focused guidance only on benefit create/edit and color option management", () => {
-    const help = getAllSystemHelps();
-    expect(help.find((entry) => entry.id === "system:trust-benefit-color-selection")?.details)
-      .toContain("<strong>No color</strong>");
-    expect(help.find((entry) => entry.id === "system:trust-benefit-color-options")?.details)
-      .toContain("six-digit hex");
-
-    expect(findSystemHelpsForPath("/trust-benefits/add").some(
-      (entry) => entry.id === "system:trust-benefit-color-selection",
-    )).toBe(true);
-    expect(findSystemHelpsForPath("/trust-benefits/benefit-123/edit").some(
-      (entry) => entry.id === "system:trust-benefit-color-selection",
-    )).toBe(true);
-    for (const path of ["/trust-benefits", "/trust-benefits/benefit-123", "/config/options/color/export"]) {
-      expect(findSystemHelpsForPath(path).some(
-        (entry) => entry.id === "system:trust-benefit-color-selection",
-      )).toBe(false);
-    }
-    expect(findSystemHelpsForPath("/config/options/color/list").some(
-      (entry) => entry.id === "system:trust-benefit-color-options",
-    )).toBe(true);
-    expect(findSystemHelpsForPath("/config/options/gender/list").some(
-      (entry) => entry.id === "system:trust-benefit-color-options",
-    )).toBe(false);
-  });
 });

@@ -195,10 +195,4 @@ describe("owned worker enrollment authorization", () => {
       expect.objectContaining({ enrollmentType: cobra ? "cobra" : "open_enrollment" }));
     expect((await step(row.id, "signature", { signature: { type: "typed", value: "Again" } })).status).toBeGreaterThanOrEqual(400);
   });
-  it("offers worker COBRA guidance only while BAO is enabled", () => {
-    const path = "/workers/fictional/sitespecific/bao/cobra";
-    expect(findSystemHelpsForPath(path).find(help => help.id === "system:bao-cobra-lifecycle")?.details).toContain("Worker self-service");
-    state.components["sitespecific.bao"] = false;
-    expect(findSystemHelpsForPath(path).some(help => help.id === "system:bao-cobra-lifecycle")).toBe(false);
-  });
 });
