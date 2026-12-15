@@ -168,20 +168,16 @@ describe("worker SSN disclosure boundary", () => {
     }
   });
 
-  it("keeps the shipped SSN help on the directory and identity pages", () => {
-    const directory = workerRecordHelp.find(entry => entry.id === "system:worker-directory")!;
+  it("keeps the shipped SSN help on the identity page", () => {
+    expect(workerRecordHelp.find(entry => entry.id === "system:worker-directory")).toBeUndefined();
     const identity = workerRecordHelp.find(entry => entry.id === "system:worker-identity")!;
-    expect(directory.paths.some(pattern => likePatternMatches(pattern, "/workers"))).toBe(true);
     expect(identity.paths.some(pattern => likePatternMatches(pattern, "/workers/synthetic-worker/ids"))).toBe(true);
-    for (const entry of [directory, identity]) {
-      expect(entry.paths.some(pattern => likePatternMatches(pattern, "/employers"))).toBe(false);
-      expect(entry.paths.some(pattern => likePatternMatches(pattern, "/workers/synthetic-worker/email"))).toBe(false);
-      const clean = sanitizeHtml(entry.details!, "rich-document");
-      expect(clean).toContain("SSN");
-      expect(clean).toContain("<h3>");
-      expect(clean).not.toContain(fixture.ssn);
-    }
-    expect(directory.details).toContain("omit the SSN column");
+    expect(identity.paths.some(pattern => likePatternMatches(pattern, "/employers"))).toBe(false);
+    expect(identity.paths.some(pattern => likePatternMatches(pattern, "/workers/synthetic-worker/email"))).toBe(false);
+    const clean = sanitizeHtml(identity.details!, "rich-document");
+    expect(clean).toContain("SSN");
+    expect(clean).toContain("<h3>");
+    expect(clean).not.toContain(fixture.ssn);
     expect(identity.details).toContain("masked value unchanged");
   });
 });

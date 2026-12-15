@@ -10,7 +10,7 @@ import { mkdir } from "node:fs/promises";
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
 import puppeteer from "puppeteer-core";
-import { getSystemHelp } from "../../server/help/system/index.ts";
+import { findSystemHelpsForPath } from "../../server/help/system/index.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const origin = "http://127.0.0.1:5193";
@@ -22,7 +22,7 @@ const worker = { id: "fixture-worker-1", contact_id: "fixture-contact-1", sirius
   given: "Morgan", family: "Example", contact_name: "Morgan Example", denorm_job_title: "Fixture carpenter",
   denorm_ms_ids: [], denorm_employer_ids: [], benefits: [] };
 const components = ["cardcheck", "bargainingunits", "trust.benefits", "sitespecific.btu.political", "worker.steward", "sitespecific.btu", "bulk"];
-const help = getSystemHelp("system:worker-directory");
+const helps = findSystemHelpsForPath("/workers");
 const vite = await createServer({
   configFile: false, envFile: false, root,
   cacheDir: path.join(root, "node_modules/.vite-worker-directory-browser"),
@@ -94,7 +94,7 @@ try {
       case "/api/workers/export":
         return request.respond({ status: 200, contentType: "text/csv",
           headers: { "Content-Disposition": 'attachment; filename="fixture-workers.csv"' }, body: "First Name\nMorgan\n" });
-      case "/api/helps/lookup": response = [help]; break;
+      case "/api/helps/lookup": response = helps; break;
       default:
         if (url.pathname.startsWith("/api/variables/by-name/")) response = { value: null };
     }
@@ -225,12 +225,7 @@ try {
   await page.waitForNetworkIdle({ idleTime: 200 });
   assert.equal(populationCalls().at(-1).body.employmentMode, undefined);
   assert.ok(!populationCalls().at(-1).body.employmentStatusIds);
-  await page.click('[data-testid="button-help-more-system:worker-directory"]');
-  await page.waitForSelector('[role="dialog"]');
-  assert.ok(await page.$eval('[role="dialog"]', el => el.textContent.includes("Group All/None")));
-  await page.keyboard.press("Escape");
-  await page.waitForSelector('[role="dialog"]', { hidden: true });
-  await page.waitForFunction(() => document.body.style.pointerEvents !== "none");
+  assert.equal(await page.$('[data-testid="button-help-more-system:worker-directory"]'), null);
   await mkdir(path.join(root, "scratch/verification/worker-directory"), { recursive: true });
   await page.screenshot({ path: path.join(root, "scratch/verification/worker-directory/desktop.jpg"), fullPage: true });
   optional = false;
@@ -250,7 +245,7 @@ try {
   assert.ok(await page.$eval("body", el => el.innerText.includes("L-456")), "Legacy consumers retain their batch-loaded ID values");
   assert.deepEqual(requests.filter(request => request.path === "/api/worker-ids/for-list").at(-1).body.workerIds, ["legacy-visible-worker"]);
   assert.deepEqual(errors, []);
-  console.log("Worker directory Chromium fixture passed: accordion draft persistence, metadata groups, search-independent bulk actions, employer defaults and cleanup, applied/export/select-all parity, page ID batching, optional modules, help and mobile rendering");
+  console.log("Worker directory Chromium fixture passed: accordion draft persistence, metadata groups, search-independent bulk actions, employer defaults and cleanup, applied/export/select-all parity, page ID batching, optional modules, and mobile rendering");
 } catch (error) {
   if (browser) {
     const current = (await browser.pages()).at(-1);

@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeWorkerDirectoryFilters } from "@shared/worker-directory-filters";
 import { serializeQueryKey } from "@/lib/queryClient";
-import { getSystemHelp, getAllSystemHelps, findSystemHelpsForPath } from "../../server/help/system";
-import { alterHooks } from "../../shared/alter";
-
-alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
 
 describe("directory request normalization", () => {
   it("keeps GET and body-based sensitive request arrays equivalent", () => {
