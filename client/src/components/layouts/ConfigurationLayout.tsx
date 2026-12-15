@@ -47,6 +47,7 @@ export default function ConfigurationLayout({ children }: ConfigurationLayoutPro
 
 function ConfigurationLayoutContents({ children }: ConfigurationLayoutProps) {
   const layoutRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const focusSearchOnExpandRef = useRef(false);
   const [location] = useLocation();
@@ -172,6 +173,25 @@ function ConfigurationLayoutContents({ children }: ConfigurationLayoutProps) {
     focusSearchOnExpandRef.current = true;
     setOpenFlyoutId(null);
     setDesktopMenuOpen(true);
+  };
+
+  const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === "Escape") {
+      if (searchQuery.length > 0) {
+        event.preventDefault();
+        setSearchQuery("");
+        searchInputRef.current?.focus();
+      }
+      return;
+    }
+    if (event.key === "ArrowDown" && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      const firstLink = navRef.current?.querySelector<HTMLAnchorElement>("a[href]");
+      if (firstLink) {
+        event.preventDefault();
+        firstLink.focus();
+      }
+    }
   };
 
   const toggleSection = (sectionId: string) => {
@@ -400,6 +420,7 @@ function ConfigurationLayoutContents({ children }: ConfigurationLayoutProps) {
                     type="search"
                     value={searchQuery}
                     onChange={event => setSearchQuery(event.target.value)}
+                    onKeyDown={handleSearchKeyDown}
                     placeholder="Search configuration links"
                     className={cn(
                       "h-9 pl-8 text-sm [&::-webkit-search-cancel-button]:appearance-none",
@@ -425,7 +446,7 @@ function ConfigurationLayoutContents({ children }: ConfigurationLayoutProps) {
                   )}
                 </div>
               </div>
-              <nav id="configuration-nav-scroll" data-testid="configuration-nav-scroll" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-4" aria-label="Configuration sections">
+              <nav ref={navRef} id="configuration-nav-scroll" data-testid="configuration-nav-scroll" className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-4" aria-label="Configuration sections">
                 {hasSearchQuery && !hasVisibleLinks && !isLoading && !isError ? (
                   <div
                     className="rounded-md border border-dashed px-3 py-6 text-center text-sm text-muted-foreground"

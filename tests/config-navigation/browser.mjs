@@ -413,8 +413,26 @@ try {
     "true",
     "matching subsection auto-expands during search",
   );
-  await page.click(searchClear);
+  await page.keyboard.press("ArrowDown");
+  assert.equal(
+    await page.evaluate(selector => document.activeElement === document.querySelector(selector),
+      '[data-testid="nav-config-fixture-subsection-destination"]'),
+    true,
+    "ArrowDown from the search input moves focus directly to the first matching link",
+  );
+  await page.focus(searchInput);
+  await page.keyboard.press("Escape");
   await waitForAbsent(page, searchClear);
+  assert.equal(
+    await page.$eval(searchInput, node => node.value),
+    "",
+    "Escape clears an active search query",
+  );
+  assert.equal(
+    await page.evaluate(selector => document.activeElement === document.querySelector(selector), searchInput),
+    true,
+    "Escape keeps focus in the search input after clearing",
+  );
   await page.waitForSelector('[data-testid="nav-config-system"]');
   assert.equal(
     await page.$eval('[data-testid="nav-config-system"]', node => node.getAttribute("aria-expanded")),
@@ -432,6 +450,12 @@ try {
     await page.$eval(searchEmpty, node => node.textContent),
     /No accessible configuration links match your search/,
     "empty search state renders inside the sidebar when nothing matches",
+  );
+  await page.keyboard.press("ArrowDown");
+  assert.equal(
+    await page.evaluate(selector => document.activeElement === document.querySelector(selector), searchInput),
+    true,
+    "ArrowDown keeps focus in the search input when no links match",
   );
   await page.click(searchClear);
   await waitForAbsent(page, searchEmpty);
