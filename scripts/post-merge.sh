@@ -28,10 +28,20 @@ install_log=$(mktemp scratch/.cache/post-merge-install.XXXXXX)
 trap 'rm -f "$install_log"' EXIT
 
 echo "[post-merge] Checking runtime and installing locked npm dependencies"
-test "$(node --version)" = "v$(cat .node-version)" || {
-  echo "[post-merge] Wrong Node runtime; reload the Replit Nix environment" >&2
-  exit 1
-}
+expected_node="$(tr -d '[:space:]' < .node-version)"
+expected_major="${expected_node%%.*}"
+actual_node="$(node --version)"
+case "$actual_node" in
+  "v${expected_major}."*)
+    if [ "$actual_node" != "v${expected_node}" ]; then
+      echo "[post-merge] Note: running Node ${actual_node} (major matches .node-version ${expected_node})"
+    fi
+    ;;
+  *)
+    echo "[post-merge] Wrong Node major runtime: got ${actual_node}, expected v${expected_major}.x; reload the Replit Nix environment" >&2
+    exit 1
+    ;;
+esac
 if npm ci --no-audit --no-fund >"$install_log" 2>&1; then
   cat "$install_log"
 else
