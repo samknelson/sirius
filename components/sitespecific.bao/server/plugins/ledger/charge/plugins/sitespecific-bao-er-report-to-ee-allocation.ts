@@ -93,8 +93,7 @@ class BaoErReportToEeAllocationPlugin extends ChargePlugin {
     configId: string,
     allocations: BaoWithholdingAllocation[],
   ): LedgerTransaction[] {
-    const transactionDate =
-      paymentContext.dateCleared || paymentContext.dateReceived || new Date();
+    const transactionDate = new Date();
     return allocations.map((a) => {
       const ym = `${a.year}-${pad2(a.month)}`;
       return {

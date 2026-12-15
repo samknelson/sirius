@@ -309,8 +309,7 @@ class BaoCobraChargePlugin extends ChargePlugin {
           const isCovered = covered.has(ym);
           const hasEntries = netByMonth.has(ym);
           const statementYmd = `${ym}-01`;
-          const [y, m] = ym.split("-").map(Number);
-          const transactionDate = new Date(y, m - 1, 1);
+          const transactionDate = new Date();
 
           if (isCovered) {
             if (!election || !tier) continue; // unreachable when covered

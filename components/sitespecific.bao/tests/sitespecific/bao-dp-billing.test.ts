@@ -258,13 +258,17 @@ beforeEach(() => {
 
 describe("DP premium pricing by medical benefit", () => {
   it("bills a bundled election at the medical rate; ancillary WMB benefits never block the month", async () => {
+    const before = Date.now();
     const r1 = await run();
+    const after = Date.now();
     expect(r1.transactions).toHaveLength(3);
     for (const t of r1.transactions) {
       expect(t.amount).toBe("400.00");
       expect(t.referenceType).toBe("dp_election");
       // Only the medical rate actually used is recorded in the metadata.
       expect(Object.keys(t.metadata?.benefitRates ?? {})).toEqual([MEDICAL]);
+      expect(t.transactionDate.getTime()).toBeGreaterThanOrEqual(before);
+      expect(t.transactionDate.getTime()).toBeLessThanOrEqual(after);
       expect(t.statementYmd).toBe(`${t.metadata?.billingMonth}-01`);
     }
     expect([startYm, midYm, currentYm].sort()).toEqual(
@@ -308,11 +312,16 @@ describe("DP premium pricing by medical benefit", () => {
   it("reverses months no longer covered and never double-reverses", async () => {
     await run();
     relations[0].endYmd = `${startYm}-15`;
+    const before = Date.now();
     const r = await run();
+    const after = Date.now();
     expect(r.transactions).toHaveLength(2);
     for (const t of r.transactions) {
       expect(t.referenceType).toBe("dp_election_adjustment");
       expect(t.amount).toBe("-400.00");
+      expect(t.transactionDate.getTime()).toBeGreaterThanOrEqual(before);
+      expect(t.transactionDate.getTime()).toBeLessThanOrEqual(after);
+      expect(t.statementYmd).toBe(`${t.metadata?.billingMonth}-01`);
     }
     const net = netByMonth();
     expect(net.get(startYm)).toBe(400);
@@ -327,12 +336,17 @@ describe("DP premium pricing by medical benefit", () => {
     relations[0].endYmd = `${startYm}-15`;
     await run();
     relations[0].endYmd = null;
+    const before = Date.now();
     const r = await run();
+    const after = Date.now();
     expect(r.transactions).toHaveLength(2);
     for (const t of r.transactions) {
       expect(t.referenceType).toBe("dp_election_adjustment");
       expect(t.amount).toBe("400.00");
       expect(Object.keys(t.metadata?.benefitRates ?? {})).toEqual([MEDICAL]);
+      expect(t.transactionDate.getTime()).toBeGreaterThanOrEqual(before);
+      expect(t.transactionDate.getTime()).toBeLessThanOrEqual(after);
+      expect(t.statementYmd).toBe(`${t.metadata?.billingMonth}-01`);
     }
     const net = netByMonth();
     for (const ym of [startYm, midYm, currentYm]) expect(net.get(ym)).toBe(400);

@@ -27,7 +27,9 @@ const context: CareIncentiveSavedContext = {
 
 describe("BAO Care Incentive charge plugin", () => {
   it("returns one positive worker ledger credit with a stable service-date key", async () => {
+    const before = Date.now();
     const first = await plugin.execute(context, config);
+    const after = Date.now();
     const retried = await plugin.execute({ ...context, wizardId: "wizard-two", rowIndex: 99 }, config);
 
     expect(first.success).toBe(true);
@@ -37,9 +39,12 @@ describe("BAO Care Incentive charge plugin", () => {
       entityType: "worker",
       entityId: "worker-1",
       amount: "18.29",
+      statementYmd: "2026-05-14",
       referenceType: "bao_care_incentive",
       memo: expect.stringContaining("service date 2026-05-14"),
     });
+    expect(first.transactions[0].transactionDate.getTime()).toBeGreaterThanOrEqual(before);
+    expect(first.transactions[0].transactionDate.getTime()).toBeLessThanOrEqual(after);
     expect(retried.transactions[0].chargePluginKey).toBe(first.transactions[0].chargePluginKey);
   });
 

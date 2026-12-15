@@ -440,8 +440,7 @@ class BaoDpChargePlugin extends ChargePlugin {
           const netTotal = Number((netByMonth.get(ym) ?? 0).toFixed(2));
           const hasEntries = netByMonth.has(ym);
           const statementYmd = `${ym}-01`;
-          const [y, m] = ym.split("-").map(Number);
-          const transactionDate = new Date(y, m - 1, 1);
+          const transactionDate = new Date();
 
           // Benefits the subscriber actually has for this month, out of the
           // election's benefit set.

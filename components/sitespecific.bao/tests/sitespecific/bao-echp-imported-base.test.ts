@@ -230,12 +230,17 @@ describe("BaoEchpChargePlugin reconciliation against attributed imported bases",
   it("price change posts only the signed adjustment delta and is idempotent on rerun", async () => {
     addImportedBase("150.00");
     // purchased=80 => hoursWorked=40 (< 60 => $200), delta = +$50.00
+    const before = Date.now();
     const res = await plugin.execute(hoursCtx(80), config);
+    const after = Date.now();
     expect(res.success).toBe(true);
     expect(res.transactions).toHaveLength(1);
     const adj = res.transactions[0];
     expect(adj.referenceType).toBe("hour_adjustment");
     expect(adj.amount).toBe("50.00");
+    expect(adj.transactionDate.getTime()).toBeGreaterThanOrEqual(before);
+    expect(adj.transactionDate.getTime()).toBeLessThanOrEqual(after);
+    expect(adj.statementYmd).toBe("2026-03-01");
     expect(adj.metadata).toMatchObject({
       adjustmentType: "amount_change",
       originalAmount: "150.00",
@@ -256,7 +261,9 @@ describe("BaoEchpChargePlugin reconciliation against attributed imported bases",
     const imported = addImportedBase("150.00");
 
     // Hours cleared to 0 => no charge applies
+    const before = Date.now();
     const res = await plugin.execute(hoursCtx(0), config);
+    const after = Date.now();
     expect(res.success).toBe(true);
     expect(mocks.deleteEntry).not.toHaveBeenCalled();
     expect(mocks.entries.some((e) => e.id === imported.id)).toBe(true);
@@ -264,6 +271,9 @@ describe("BaoEchpChargePlugin reconciliation against attributed imported bases",
     const rev = res.transactions[0];
     expect(rev.referenceType).toBe("hour_adjustment");
     expect(rev.amount).toBe("-150.00");
+    expect(rev.transactionDate.getTime()).toBeGreaterThanOrEqual(before);
+    expect(rev.transactionDate.getTime()).toBeLessThanOrEqual(after);
+    expect(rev.statementYmd).toBe("2026-03-01");
     expect(rev.metadata).toMatchObject({
       adjustmentType: "no_longer_qualifying",
       baseSource: "s1-import",
@@ -289,8 +299,13 @@ describe("BaoEchpChargePlugin reconciliation against attributed imported bases",
   });
 
   it("still hard-deletes pure native ECHP entries when no longer qualifying", async () => {
+    const before = Date.now();
     const first = await plugin.execute(hoursCtx(40), config);
+    const after = Date.now();
     expect(first.transactions).toHaveLength(1);
+    expect(first.transactions[0].transactionDate.getTime()).toBeGreaterThanOrEqual(before);
+    expect(first.transactions[0].transactionDate.getTime()).toBeLessThanOrEqual(after);
+    expect(first.transactions[0].statementYmd).toBe("2026-03-01");
     persistTransactions(first.transactions);
     expect(mocks.entries).toHaveLength(1);
 

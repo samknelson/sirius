@@ -161,10 +161,16 @@ interface ExpectedEntry {
   amount: string;
   description: string;
   transactionDate: Date;
+  statementYmd: string;
   eaId: string;
   referenceType: string;
   referenceId: string;
   metadata: Record<string, any>;
+}
+
+/** First day of the work month, as a YYYY-MM-DD string. */
+function workMonthStatementYmd(year: number, month: number): string {
+  return `${year}-${String(month).padStart(2, "0")}-01`;
 }
 
 /** Last day of the given month, as a YYYY-MM-DD string. */
@@ -359,7 +365,8 @@ class BaoEchpChargePlugin extends ChargePlugin {
       chargePluginKey,
       amount,
       description,
-      transactionDate: new Date(hoursContext.year, hoursContext.month - 1, 1),
+      transactionDate: new Date(),
+      statementYmd: workMonthStatementYmd(hoursContext.year, hoursContext.month),
       eaId: ea.id,
       referenceType: "hour",
       referenceId: hoursContext.hoursId,
@@ -491,10 +498,10 @@ class BaoEchpChargePlugin extends ChargePlugin {
             entityId: hoursContext.workerId,
             amount: adjustmentAmount,
             description,
-            transactionDate: new Date(
+            transactionDate: new Date(),
+            statementYmd: workMonthStatementYmd(
               hoursContext.year,
-              hoursContext.month - 1,
-              1,
+              hoursContext.month,
             ),
             referenceType: "hour_adjustment",
             referenceId: hoursContext.hoursId,
@@ -580,6 +587,7 @@ class BaoEchpChargePlugin extends ChargePlugin {
           amount: expectedEntry.amount,
           description: expectedEntry.description,
           transactionDate: expectedEntry.transactionDate,
+          statementYmd: expectedEntry.statementYmd,
           referenceType: expectedEntry.referenceType,
           referenceId: expectedEntry.referenceId,
           metadata: expectedEntry.metadata,
@@ -640,6 +648,7 @@ class BaoEchpChargePlugin extends ChargePlugin {
         amount: adjustmentAmount,
         description,
         transactionDate: expectedEntry.transactionDate,
+        statementYmd: expectedEntry.statementYmd,
         referenceType: "hour_adjustment",
         referenceId: hoursContext.hoursId,
         metadata: {

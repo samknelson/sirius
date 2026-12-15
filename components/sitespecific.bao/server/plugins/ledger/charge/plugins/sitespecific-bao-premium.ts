@@ -149,7 +149,7 @@ class SitespecificBaoPremiumPlugin extends ChargePlugin {
       chargePluginKey,
       amount: Number(rate.rate).toFixed(2),
       description,
-      transactionDate: new Date(year, month - 1, 1),
+      transactionDate: new Date(),
       statementYmd,
       eaId: ea.id,
       providerId: benefit.providerId,

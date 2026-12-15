@@ -67,24 +67,26 @@ class BaoCareIncentivePlugin extends ChargePlugin {
       return { success: false, transactions: [], error: "The configured incentive account is unavailable or does not match" };
     }
     const amount = parsed.data.rate.toFixed(2);
+    const serviceDateYmd = ctx.serviceDate.toISOString().slice(0, 10);
     return {
       success: true,
       transactions: [{
         chargePlugin: this.metadata.id,
-        chargePluginKey: `care-incentive:${ctx.accountId}:${ctx.workerId}:${ctx.serviceDate.toISOString().slice(0, 10)}`,
+        chargePluginKey: `care-incentive:${ctx.accountId}:${ctx.workerId}:${serviceDateYmd}`,
         chargePluginConfigId: config.id,
         accountId: ctx.accountId,
         entityType: "worker",
         entityId: ctx.workerId,
         amount,
         description: `${ctx.reportName} care incentive`,
-        memo: `${ctx.reportName} care incentive — service date ${ctx.serviceDate.toISOString().slice(0, 10)}`,
-        transactionDate: ctx.serviceDate,
+        memo: `${ctx.reportName} care incentive — service date ${serviceDateYmd}`,
+        transactionDate: new Date(),
+        statementYmd: serviceDateYmd,
         referenceType: "bao_care_incentive",
         referenceId: ctx.wizardId,
         metadata: {
           reportName: ctx.reportName,
-          serviceDate: ctx.serviceDate.toISOString().slice(0, 10),
+          serviceDate: serviceDateYmd,
           rate: amount,
           sourceWizardId: ctx.wizardId,
           sourceRow: ctx.rowIndex,

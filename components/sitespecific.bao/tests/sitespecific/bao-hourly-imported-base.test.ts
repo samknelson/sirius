@@ -7,10 +7,15 @@ import {
 
 describe("imported S1 history as billing base", () => {
   it("creates a full base when neither native nor imported base exists", async () => {
+    const before = Date.now();
     const r = await run(100);
+    const after = Date.now();
     expect(r.transactions).toHaveLength(1);
     expect(r.transactions[0].referenceType).toBe("hour");
     expect(r.transactions[0].amount).toBe("400.00");
+    expect(r.transactions[0].transactionDate.getTime()).toBeGreaterThanOrEqual(before);
+    expect(r.transactions[0].transactionDate.getTime()).toBeLessThanOrEqual(after);
+    expect(r.transactions[0].statementYmd).toBe("2026-04-01");
   });
 
   it("unchanged historical save: linked imported base, no new charge", async () => {
@@ -22,11 +27,16 @@ describe("imported S1 history as billing base", () => {
 
   it("changed historical save: only the net delta adjustment vs the imported base", async () => {
     const imported = addImported("400.00");
+    const before = Date.now();
     const r = await run(120); // expected 480 → +80 delta
+    const after = Date.now();
     expect(r.transactions).toHaveLength(1);
     const t = r.transactions[0];
     expect(t.referenceType).toBe("hour_adjustment");
     expect(t.amount).toBe("80.00");
+    expect(t.transactionDate.getTime()).toBeGreaterThanOrEqual(before);
+    expect(t.transactionDate.getTime()).toBeLessThanOrEqual(after);
+    expect(t.statementYmd).toBe("2026-04-01");
     expect(t.metadata?.baseSource).toBe("s1-import");
     expect(t.metadata?.originalEntryId).toBe(imported.id);
     expect(t.metadata?.importedBaseIds).toEqual([imported.id]);
@@ -97,11 +107,16 @@ describe("imported S1 history as billing base", () => {
 
   it("zeroed hours: imported base preserved, one offset adjustment to net $0, rerun no-op", async () => {
     const imported = addImported("400.00");
+    const before = Date.now();
     const r = await run(0); // no charge applies
+    const after = Date.now();
     expect(r.transactions).toHaveLength(1);
     const t = r.transactions[0];
     expect(t.referenceType).toBe("hour_adjustment");
     expect(t.amount).toBe("-400.00");
+    expect(t.transactionDate.getTime()).toBeGreaterThanOrEqual(before);
+    expect(t.transactionDate.getTime()).toBeLessThanOrEqual(after);
+    expect(t.statementYmd).toBe("2026-04-01");
     expect(t.metadata?.adjustmentType).toBe("no_longer_qualifying");
     expect(t.metadata?.baseSource).toBe("s1-import");
     expect(netTotalForEa()).toBe(0.0);
@@ -259,10 +274,15 @@ describe("imported S1 history as billing base", () => {
 
     it("zeroed hours never hard-deletes attributed imported bases; appends reversing adjustment", async () => {
       const imp = addAttributedImported("400.00", 9504);
+      const before = Date.now();
       const r = await run(0);
+      const after = Date.now();
       expect(r.transactions).toHaveLength(1);
       expect(r.transactions[0].referenceType).toBe("hour_adjustment");
       expect(r.transactions[0].amount).toBe("-400.00");
+      expect(r.transactions[0].transactionDate.getTime()).toBeGreaterThanOrEqual(before);
+      expect(r.transactions[0].transactionDate.getTime()).toBeLessThanOrEqual(after);
+      expect(r.transactions[0].statementYmd).toBe("2026-04-01");
       expect(r.transactions[0].metadata?.baseSource).toBe("s1-import");
       expect(entries.some((e) => e.id === imp.id)).toBe(true);
       expect(netTotalForEa()).toBe(0.0);

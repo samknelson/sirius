@@ -315,11 +315,7 @@ class BaoHourlyChargePlugin extends ChargePlugin {
       chargePluginKey,
       amount: charge.toFixed(2),
       description,
-      transactionDate: new Date(
-        hoursContext.year,
-        hoursContext.month - 1,
-        1,
-      ),
+      transactionDate: new Date(),
       statementYmd: workMonthStatementYmd(hoursContext.year, hoursContext.month),
       eaId: ea.id,
       referenceType: "hour",
@@ -515,11 +511,7 @@ class BaoHourlyChargePlugin extends ChargePlugin {
             entityId: hoursContext.employerId,
             amount: offsetAmount,
             description: `BAO Hourly Adjustment: migrated charge no longer applies — $${residualStr} → $0.00 (${offsetAmount})`,
-            transactionDate: new Date(
-              hoursContext.year,
-              hoursContext.month - 1,
-              1,
-            ),
+            transactionDate: new Date(),
             statementYmd: workMonthStatementYmd(
               hoursContext.year,
               hoursContext.month,
@@ -624,11 +616,7 @@ class BaoHourlyChargePlugin extends ChargePlugin {
           entityId: hoursContext.employerId,
           amount: offsetAmount,
           description: `BAO Hourly Adjustment: migrated charge no longer applies — $${residualStr} → $0.00 (${offsetAmount})`,
-          transactionDate: new Date(
-            hoursContext.year,
-            hoursContext.month - 1,
-            1,
-          ),
+          transactionDate: new Date(),
           statementYmd: workMonthStatementYmd(
             hoursContext.year,
             hoursContext.month,
