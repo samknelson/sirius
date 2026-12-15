@@ -42,7 +42,6 @@ import { renderLetterPdf } from "../../server/services/comm/letter-pdf";
 import { LetterLayoutError } from "../../server/services/comm/letter-layout-error";
 import { LetterImageError } from "../../server/services/comm/letter-image-error";
 import { htmlToPlainText } from "@shared/utils/html";
-import { findSystemHelpsForPath } from "../../server/help/system";
 
 describe("site-wide message defaults", () => {
   let server: Server;

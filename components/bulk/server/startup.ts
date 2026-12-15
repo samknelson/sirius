@@ -9,16 +9,9 @@ import { registerBulkMessageRoutes } from "./modules/bulk/messages";
 import { registerComplianceEnqueue } from "./services/compliance-enqueue";
 import { registerComplianceTokens } from "./plugins/tokens/compliance";
 import { registerEmployerComplianceEnqueueRoute } from "./routes/compliance";
-import { systemHelpEntriesHook } from "../../../server/help/system";
-import { bulkHelp, extendBulkHelp } from "./help";
 import { menuTreeHook } from "../../../server/plugins/menu/resolve";
 
 export function register() {
-  alterHooks.registerSync(systemHelpEntriesHook, {
-    id: "bulk.help", component: "bulk", priority: 10, metadata: {},
-    description: "Contribute Bulk Messaging guidance and shared-guide additions",
-    alter: entries => [...entries.map(extendBulkHelp), ...bulkHelp],
-  });
   alterHooks.register(menuTreeHook, {
     id: "bulk.menu-parent", component: "bulk", priority: 0, metadata: {},
     description: "Offer the Workers menu to authorized Bulk Messaging users",

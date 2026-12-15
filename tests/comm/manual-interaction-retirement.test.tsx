@@ -7,7 +7,6 @@ import { Router } from "wouter";
 import { workerTabTree, userTabTree } from "@shared/tabRegistry";
 import { CommList } from "@/components/worker/CommList";
 import { registerCommRoutes } from "../../server/modules/comm";
-import { workerRecordHelp } from "../../server/help/system/worker-records";
 
 const appSource = readFileSync(new URL("../../client/src/App.tsx", import.meta.url), "utf8");
 
@@ -30,9 +29,6 @@ describe("manual interaction retirement", () => {
 
     // The page route is contributed by worker.relations (componentTabRoute
     // applies the same tab gate); core tests do not read component source.
-
-    const help = workerRecordHelp.find((entry) => entry.id === "system:worker-relationships");
-    expect(help?.paths).toContain("/workers/%/relations");
   });
 
   it.each([

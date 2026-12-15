@@ -7,7 +7,6 @@ import {
   type Permission,
   type RolePermission,
 } from "../client/src/components/admin/PermissionsManagement";
-import { findSystemHelpsForPath, getSystemHelp } from "../server/help/system";
 
 const permissions: Permission[] = [
   {

@@ -2,7 +2,6 @@ import type { ComponentStartup } from "../../../server/services/component/startu
 import { alterHooks } from "@shared/alter";
 import { tabEntityPolicyHook } from "@shared/tab-visibility";
 import { storage } from "../../../server/storage";
-import { systemHelpEntriesHook } from "../../../server/help/system";
 import { composeScopeHook } from "../../../server/services/comm-compose-scope";
 import { ledgerEntityNamesHook } from "../../../server/storage/ledger-entity-names";
 import { contactLinkCandidatesHook } from "../../../server/services/contact-link-contributions";
@@ -14,9 +13,6 @@ import { cleanUpFilesForDeletedRecord } from "../../../server/services/entity-fi
 import { cleanUpNotesForDeletedRecord } from "../../../server/services/entity-notes/delete-cleanup";
 import { eventBus } from "../../../server/services/event-bus";
 import { trustProviders } from "../shared/schema/trust/providers-schema";
-import { trustProvidersHelp } from "./help/system/trust-providers";
-import { providerRecordsHelp } from "./help/system/provider-records";
-import { providerContactHelpPaths } from "./help/host-paths";
 import { TRUST_PROVIDER_DELETE_AFTER } from "./events";
 import { registerTrustProvidersRoutes } from "./modules/trust/providers";
 import { registerTrustProviderContactRoutes } from "./modules/trust/provider/contact-routes";
@@ -64,11 +60,6 @@ export function register(): void {
     description: "Removes a deleted trust_provider record's notes, one note at a time.",
     event: TRUST_PROVIDER_DELETE_AFTER,
     handler: payload => cleanUpNotesForDeletedRecord("trust_provider", payload.trustProviderId),
-  });
-  alterHooks.registerSync(systemHelpEntriesHook, {
-    id: `${component}.help`, component, priority: 10, metadata: {},
-    description: "Contribute provider listing guidance",
-    alter: entries => [...entries.map(providerContactHelpPaths), trustProvidersHelp, providerRecordsHelp],
   });
   registerProviderComposeContext();
   alterHooks.register(composeScopeHook, {

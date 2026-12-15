@@ -11,9 +11,6 @@ import { registerWorkerExportRoute } from "../../server/modules/workers/export";
 import { workerExportPlanHook } from "../../server/modules/workers/export-extensions";
 import { stripWorkerData, toPublicWorker, toPublicWorkerListRow } from "../../server/storage/workers/row-projection";
 import { SAVED_SSN } from "../../shared/utils/worker-ssn";
-import { workerRecordHelp } from "../../server/help/system/worker-records";
-import { likePatternMatches } from "../../server/help/path-match";
-import { sanitizeHtml } from "../../shared/utils/html";
 
 // Deliberately invalid SSA area. Never use production identities in privacy checks.
 const fixture = Object.freeze({
@@ -166,18 +163,5 @@ describe("worker SSN disclosure boundary", () => {
       }
       else expect(getBatch).not.toHaveBeenCalled();
     }
-  });
-
-  it("keeps the shipped SSN help on the identity page", () => {
-    expect(workerRecordHelp.find(entry => entry.id === "system:worker-directory")).toBeUndefined();
-    const identity = workerRecordHelp.find(entry => entry.id === "system:worker-identity")!;
-    expect(identity.paths.some(pattern => likePatternMatches(pattern, "/workers/synthetic-worker/ids"))).toBe(true);
-    expect(identity.paths.some(pattern => likePatternMatches(pattern, "/employers"))).toBe(false);
-    expect(identity.paths.some(pattern => likePatternMatches(pattern, "/workers/synthetic-worker/email"))).toBe(false);
-    const clean = sanitizeHtml(identity.details!, "rich-document");
-    expect(clean).toContain("SSN");
-    expect(clean).toContain("<h3>");
-    expect(clean).not.toContain(fixture.ssn);
-    expect(identity.details).toContain("masked value unchanged");
   });
 });

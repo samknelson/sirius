@@ -1,21 +1,11 @@
 import type { ComponentStartup } from "../../../server/services/component/startup-types";
 import { alterHooks } from "@shared/alter";
-import { systemHelpEntriesHook } from "../../../server/help/system";
 import { reportSelectionValidationHook, WorkerCommsError } from "../../../server/services/worker-comms-extensions";
 import { WORKER_COMMS_COMPONENT } from "../shared/component";
-import { workerCommsComplianceHelp } from "./help";
 import { assertWorkerCommsSelection } from "./services/worker-comms-compliance";
 import { registerWorkerCommsComplianceRoutes } from "./modules/worker-comms-compliance";
 
 export function register() {
-  alterHooks.registerSync(systemHelpEntriesHook, {
-    id: "worker.comms_compliance.help",
-    component: WORKER_COMMS_COMPONENT,
-    priority: 0,
-    metadata: {},
-    description: "Contribute Worker Comms Compliance guidance",
-    alter: entries => [...entries, workerCommsComplianceHelp],
-  });
   alterHooks.register(reportSelectionValidationHook, {
     id: "worker.comms_compliance.report-selection",
     component: WORKER_COMMS_COMPONENT,

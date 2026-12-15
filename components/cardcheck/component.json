@@ -8,7 +8,6 @@
     "scripts/migrate/core/1130_cardcheck_status_notifier.ts"
   ],
   "server": [
-    "server/help.ts",
     "server/plugins/worker-list/plugins/membershipColumn.ts",
     "server/plugins/wc-vendors/plugins/btu-cardcheck.ts",
     "server/plugins/dashboard/plugins/btu-bu-summary.ts",

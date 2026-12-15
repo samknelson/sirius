@@ -4,9 +4,6 @@ import AdmZip from "adm-zip";
 import { readFileSync } from "node:fs";
 import { readSpreadsheetRows, SPREADSHEET_MAX_BYTES } from "../../server/services/files/spreadsheet-reader";
 import { findViolations } from "../../scripts/dev/check-lockfile-registry";
-import { likePatternMatches } from "../../server/help/path-match";
-import { uploadLimitsHelp } from "../../server/help/system/upload-limits";
-import { sanitizeHtml } from "../../shared/utils/html";
 
 const excel = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 function fixture(type: "xls" | "xlsx", compression = false) {
@@ -86,10 +83,5 @@ describe("bounded spreadsheet parsing with small fictional inputs", () => {
     expect(findViolations({ packages: { "node_modules/xlsx": entry } })).toEqual([]);
     expect(findViolations({ packages: { "node_modules/other": entry } })).toHaveLength(1);
     expect(findViolations({ packages: { "node_modules/xlsx": { ...entry, integrity: "sha512-other" } } })).toHaveLength(1);
-  });
-  it("keeps parsing guidance on existing upload pages and preserves its HTML", () => {
-    expect(uploadLimitsHelp.paths.some(path => likePatternMatches(path, "/wizards/fictional"))).toBe(true);
-    expect(uploadLimitsHelp.paths.some(path => likePatternMatches(path, "/workers"))).toBe(false);
-    expect(sanitizeHtml(uploadLimitsHelp.details!, "rich-document")).toContain("50,000 data rows");
   });
 });

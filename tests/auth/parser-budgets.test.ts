@@ -7,9 +7,6 @@ import { createBoundedUpload } from "../../server/middleware/bounded-upload";
 import { ParserBudget } from "../../server/middleware/parser-budget";
 import { createBoundedBodyParser, createGlobalBodyParser, isDeferredLargeBody } from "../../server/middleware/bounded-body";
 import { gzipSync } from "node:zlib";
-import { uploadLimitsHelp } from "../../server/help/system/upload-limits";
-import { likePatternMatches } from "../../server/help/path-match";
-import { sanitizeHtml } from "@shared/utils/html";
 
 const servers: Server[] = [];
 afterEach(async () => {
@@ -329,14 +326,4 @@ describe("bounded JSON and form parsing with tiny synthetic limits", () => {
       ["POST", "/api/wizards/example/dispatch/step/submit/extra"],
     ]) expect(isDeferredLargeBody({ method, path })).toBe(false);
   });
-});
-
-it("scopes and sanitizes the built-in upload guidance", () => {
-  for (const path of ["/wizards/example", "/workers/example/files", "/admin/file-browser/private"]) {
-    expect(uploadLimitsHelp.paths.some(pattern => likePatternMatches(pattern, path))).toBe(true);
-  }
-  for (const path of ["/config/users", "/workers/example/notes", "/wizards-other/example"]) {
-    expect(uploadLimitsHelp.paths.some(pattern => likePatternMatches(pattern, path))).toBe(false);
-  }
-  expect(sanitizeHtml(uploadLimitsHelp.details!, "rich-document")).toContain("wait one minute and retry");
 });

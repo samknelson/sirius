@@ -37,8 +37,6 @@ import { disableComponentSchema, enableComponentSchema } from "../../../../serve
 import { component as edi } from "../../shared/component";
 import { start, register } from "../../server/startup";
 import { alterHooks } from "@shared/alter";
-import { findSystemHelpsForPath, getSystemHelp } from "../../../../server/help/system";
-import { sanitizeHtml } from "../../../../shared/utils/html";
 
 beforeEach(() => {
   vi.clearAllMocks();

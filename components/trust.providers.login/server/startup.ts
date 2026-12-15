@@ -8,20 +8,12 @@ import { ledgerEaEntityAccessHook } from "@shared/access-policies/ledger/ea/enti
 import type { ComponentStartup } from "../../../server/services/component/startup-types";
 import { registerTrustProviderContactUserRoutes } from "./modules/trust/provider/user";
 import { registerProviderRoleVariables } from "./variables";
-import { systemHelpEntriesHook } from "../../../server/help/system";
-import { isComponentEnabledSync } from "../../../server/services/component/cache";
-import { withProviderUserSettingsHelp } from "./help/system/linked-user-settings";
 
 const component = "trust.providers.login";
 export const registerRoutes: NonNullable<ComponentStartup["registerRoutes"]> =
   (app, auth) => registerTrustProviderContactUserRoutes(app, auth);
 export function register(): void {
   registerProviderRoleVariables();
-  alterHooks.registerSync(systemHelpEntriesHook, {
-    id: `${component}.system-help`, component, priority: 20, metadata: {},
-    description: "Offer provider settings guidance only with its login and provider owners",
-    alter: entries => isComponentEnabledSync("trust.providers") ? withProviderUserSettingsHelp(entries) : entries,
-  });
   alterHooks.register(workerListGrantHook, {
     id: `${component}.worker-list`, component, priority: 10,
     description: "Preserve provider directory access without adding record-only aliases",

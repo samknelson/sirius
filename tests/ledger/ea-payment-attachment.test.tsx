@@ -4,9 +4,6 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { mocks, root, queryClient, upload, json, until, get, click, change, select, render, submit } from "./fixtures/ea-payment-form";
 import EAPaymentCreate from "@/pages/ea-payment-create";
-import { financeUploadHelp } from "../../server/help/system/finance-uploads";
-import { likePatternMatches } from "../../server/help/path-match";
-import { sanitizeHtml } from "@shared/utils/html";
 
 describe("EA payment and adjustment attachments", () => {
   it("keeps selection local, supports preview/replace/remove, and Cancel uploads nothing", async () => {
@@ -103,19 +100,5 @@ describe("EA payment and adjustment attachments", () => {
     act(() => root.render(<QueryClientProvider client={queryClient}><EAPaymentCreate /></QueryClientProvider>));
     expect(get("payment-attachment-picker")).toBeNull();
     expect(get("button-submit")).toBeNull();
-  });
-});
-
-describe("payment-entry help", () => {
-  const help = financeUploadHelp.find(entry => entry.id === "system:staff-payment-entry")!;
-  it.each(["/ea/example/payments/new", "/ea/example/payments/new/check", "/ea/example/payments/new/adjustment"])("covers %s", path => {
-    expect(help.paths.some(pattern => likePatternMatches(pattern, path))).toBe(true);
-  });
-  it.each(["/ea/example/payments", "/ea/example/payments/newish", "/ea/example/summary", "/employers/example", "/ledger/accounts/example/payments"])("does not match sibling %s", path => {
-    expect(help.paths.some(pattern => likePatternMatches(pattern, path))).toBe(false);
-  });
-  it("preserves actionable selection, configuration and recovery guidance after sanitization", () => {
-    const html = sanitizeHtml(help.details!, "rich-document");
-    for (const text of ["Select image", "Replace image", "Remove", "Preview image", "Cancel uploads nothing", "Retry attachment", "do not create another payment", "Config → Entity Files"]) expect(html).toContain(text);
   });
 });

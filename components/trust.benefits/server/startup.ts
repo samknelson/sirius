@@ -16,7 +16,6 @@ import { registerBenefitCommsCompliance } from "./storage/comms-compliance";
 import { registerBenefitOnboarding } from "./employer-onboarding";
 import { alterHooks } from "../../../shared/alter";
 import { tabEntityPolicyHook } from "../../../shared/tab-visibility";
-import { registerBenefitHelp } from "./help";
 
 export const registerEarlyRoutes: NonNullable<ComponentStartup["registerEarlyRoutes"]> =
   (app, auth, permission, access) => {
@@ -25,7 +24,6 @@ export const registerEarlyRoutes: NonNullable<ComponentStartup["registerEarlyRou
   };
 
 export function register(): void {
-  registerBenefitHelp();
   registerTrustEligibilityKind();
   registerElectionBenefitFacts();
   registerHostBenefitEffects();

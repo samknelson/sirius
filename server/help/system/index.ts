@@ -2,27 +2,6 @@ import type { Help } from "@shared/schema";
 import { sanitizeHtml } from "@shared/utils/html";
 import { likePatternMatches } from "../path-match";
 import { alterHooks } from "@shared/alter";
-import { oneoffHelp } from "./oneoff";
-import { richEditorFormattingHelp } from "./editor-formatting";
-import { adminUserPermissionsHelp } from "./admin-user-permissions";
-import { emailMessageDefaultsHelp, postalMessageDefaultsHelp, composeMessageDefaultsHelp } from "./message-defaults";
-import { workerPaymentChooserHelp, onlineCheckoutHelp, onlinePaymentReceiptHelp, adminTestPaymentHelp, adminAssistedWorkerPaymentHelp } from "./online-checkout";
-import { workerPaymentMethodsHelp } from "./worker-payment-methods";
-import { financeUploadHelp } from "./finance-uploads";
-import { uploadLimitsHelp } from "./upload-limits";
-import { messagingConfigurationHelp } from "./messaging-configuration";
-import { workerRecordHelp } from "./worker-records";
-import { organizationRecordHelp } from "./organization-records";
-import { conditionalDomainHelp } from "./conditional-domains";
-import { importsPensionReportsHelp } from "./imports-pension-reports";
-import { administrationHelp } from "./administration";
-import { studioPublicImagesHelp } from "./studio-public-images";
-import { integrationsAppearanceHelp } from "./integrations-appearance";
-import { additionalPluginKindHelp } from "./additional-plugin-kinds";
-import { reportTypeHelp } from "./report-types";
-import { maskModeHelp } from "./mask-mode";
-import { denormStatusHelp, denormRelationshipsHelp } from "./denorm";
-import { postalAddressLinesHelp } from "./postal-address-lines";
 
 /**
  * A "system" help entry ships as source code and is always present,
@@ -46,36 +25,7 @@ export const systemHelpEntriesHook = alterHooks.declareSync<SystemHelpEntry[], R
   semantics: "All readers use the same enabled-component entries, with unique stable IDs and the existing rich-document sanitizer. Local authored help is independent.",
 });
 
-const entries: SystemHelpEntry[] = [
-  postalAddressLinesHelp,
-  richEditorFormattingHelp,
-  maskModeHelp,
-  workerPaymentChooserHelp,
-  onlineCheckoutHelp,
-  onlinePaymentReceiptHelp,
-  adminTestPaymentHelp,
-  adminAssistedWorkerPaymentHelp,
-  workerPaymentMethodsHelp,
-  adminUserPermissionsHelp,
-  emailMessageDefaultsHelp,
-  postalMessageDefaultsHelp,
-  composeMessageDefaultsHelp,
-  ...financeUploadHelp,
-  uploadLimitsHelp,
-  ...messagingConfigurationHelp,
-  ...workerRecordHelp,
-  ...organizationRecordHelp,
-  ...conditionalDomainHelp,
-  ...importsPensionReportsHelp,
-  ...administrationHelp,
-  studioPublicImagesHelp,
-  ...integrationsAppearanceHelp,
-  ...additionalPluginKindHelp,
-  ...reportTypeHelp,
-  oneoffHelp,
-  denormStatusHelp,
-  denormRelationshipsHelp,
-];
+const entries: SystemHelpEntry[] = [];
 
 // Cache only sanitization, not the offered registry: component availability is
 // re-evaluated on every read. Comparing raw text also handles an updated entry.

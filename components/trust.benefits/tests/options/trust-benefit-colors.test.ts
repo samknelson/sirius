@@ -3,19 +3,16 @@ import { alterHooks } from "../../../../shared/alter";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { insertTrustBenefitSchema, optionsColor, trustBenefits } from "@shared/schema";
 import { isValidHexColor } from "@shared/utils/color";
-import { findSystemHelpsForPath, getAllSystemHelps } from "../../../../server/help/system";
 import { optionsMetadata } from "../../../../server/storage/unified-options";
 import { validateOptionTypeSpecificFields } from "../../../../server/modules/options-write-rules";
 import { getMetadataContextForTable } from "../../../../server/storage/entity-metadata-record-tables";
 import "../../server/options";
-import { registerBenefitHelp } from "../../server/help";
 
 vi.mock("../../../../server/services/component/cache", async importOriginal => ({
   ...await importOriginal<typeof import("../../../../server/services/component/cache")>(),
   isCacheInitialized: () => true,
   isComponentEnabledSync: () => true,
 }));
-registerBenefitHelp();
 alterHooks.close({ isKnown: () => true, isEnabled: () => true, isEnabledSync: () => true });
 
 describe("trust benefit color options", () => {

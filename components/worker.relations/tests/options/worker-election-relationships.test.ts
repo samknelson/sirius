@@ -8,7 +8,6 @@ import {
 } from "../../../../server/modules/options-write-rules";
 import { formDataToPayload } from "../../../../client/src/components/shared/options-form-payload";
 import { isWorkerElectionRelationshipAvailable } from "@shared/utils/enrollment-relationship-choices";
-import { findSystemHelpsForPath, getAllSystemHelps } from "../../../../server/help/system";
 
 const key = "availableToWorkersInElectionWizards";
 const type = "worker-relation-type";

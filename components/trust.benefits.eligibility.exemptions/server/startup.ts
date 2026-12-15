@@ -1,6 +1,5 @@
 import type { ComponentStartup } from "../../../server/services/component/startup-types";
 import { alterHooks } from "@shared/alter";
-import { systemHelpEntriesHook } from "../../../server/help/system";
 import { exemptedPluginsHook } from "../../trust.benefits/server/plugins/trust/eligibility/exempted-plugins";
 import { benefitEvidenceChangedHook } from "../../trust.benefits/server/services/benefit-evidence-changed";
 import { eventBus } from "../../../server/services/event-bus";
@@ -8,7 +7,6 @@ import { storage } from "../../../server/storage";
 import { isComponentEnabledSync } from "../../../server/services/component/cache";
 import { registerTrustBenefitEligibilityExemptionsRoutes } from "./modules/trust/eligibility-exemptions";
 import { TRUST_EXEMPTION_SAVED } from "./events";
-import { exemptionsHelp } from "./help";
 
 const component = "trust.benefits.eligibility.exemptions";
 
@@ -29,11 +27,6 @@ export function register(): void {
       }
       return result;
     },
-  });
-  alterHooks.registerSync(systemHelpEntriesHook, {
-    id: `${component}.help`, component, priority: 10, metadata: {},
-    description: "Contribute eligibility exemption guidance",
-    alter: entries => [...entries, exemptionsHelp],
   });
 }
 

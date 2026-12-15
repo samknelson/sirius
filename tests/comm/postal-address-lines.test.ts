@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import { insertContactPostalSchema } from "@shared/schema";
-import { findSystemHelpsForPath, getSystemHelp } from "../../server/help/system";
-import { postalAddressLinesHelp } from "../../server/help/system/postal-address-lines";
 import { sanitizeHtml } from "@shared/utils/html";
 
 const mocks = vi.hoisted(() => ({ request: vi.fn() }));

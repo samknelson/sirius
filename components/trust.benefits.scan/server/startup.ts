@@ -1,13 +1,11 @@
 import type { ComponentStartup } from "../../../server/services/component/startup-types";
 import { alterHooks } from "@shared/alter";
-import { systemHelpEntriesHook } from "../../../server/help/system";
 import { workerEvidenceChangedHook } from "../../../server/storage/workers/evidence-changed";
 import { storage } from "../../../server/storage";
 import { requireComponent } from "../../../server/modules/components";
 import { initWmbAutoRescan } from "./services/wmb-auto-rescan";
 import { registerWorkerBenefitsScanRoutes } from "./modules/worker-benefits-scan";
 import { registerWmbScanQueueRoutes } from "./modules/wmb-scan-queue";
-import { benefitsScanHelp, scanMonitoringHelp } from "./help";
 import { coverageDecisionEvidenceHook, coverageTerminationReplayHook } from "../../trust.benefits/server/services/coverage-spans/decision-evidence";
 import { readCoverageDecisionEvidence } from "./storage/coverage-decision-evidence";
 import { readTerminationReplay } from "./storage/termination-replay";
@@ -34,12 +32,6 @@ export function register(): void {
       await storage.wmbScanQueue.invalidateWorkerScans(workerId);
       return notified + 1;
     },
-  });
-  alterHooks.registerSync(systemHelpEntriesHook, {
-    id: `${component}.help`, component, priority: 10, metadata: {},
-    description: "Contribute scan workflow and monitoring guidance",
-    alter: entries => entries.map(entry => entry.id === scanMonitoringHelp.id ? scanMonitoringHelp : entry)
-      .concat(benefitsScanHelp),
   });
 }
 

@@ -17,8 +17,6 @@ import { registerEdlsTasksRoutes } from "./modules/edls/tasks";
 import { registerWorkerEdlsRoutes } from "./modules/edls/workers";
 import { registerEdlsLogsRoutes } from "./modules/edls/logs";
 import { registerEdlsTosRoutes } from "./modules/edls/tos";
-import { registerEdlsAbsenceHelp } from "./absence-help";
-import { registerEdlsSheetsHelp } from "./sheets-help";
 import { registerEdlsSheetNotes } from "./notes";
 import "../shared/access-policies/edls/any";
 import "../shared/access-policies/edls/reader";
@@ -33,8 +31,6 @@ import "../shared/access-policies/edls/sheet/manage-view";
 import "../shared/access-policies/edls/sheet/set-status";
 
 export function register(): void {
-  registerEdlsAbsenceHelp();
-  registerEdlsSheetsHelp();
   registerEdlsSheetNotes();
   registerEdlsCommViewAlter();
   registerEntityLoader("edls_sheet", async (id, injectedStorage) =>
