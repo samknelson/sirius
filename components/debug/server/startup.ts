@@ -5,13 +5,11 @@ import { getEffectiveUser } from "../../../server/modules/masquerade";
 import { storage } from "../../../server/storage";
 import { registerSamlCapture } from "./saml";
 import { registerWebServiceCapture } from "./webservices";
-import { registerWebServiceCaptureHelp } from "./webservices-help";
 import { registerEventBusIntrospectRoutes } from "./modules/event-bus-introspect";
 
 export function register(): void {
   registerSamlCapture();
   registerWebServiceCapture();
-  registerWebServiceCaptureHelp();
   alterHooks.register(requestEffectiveDateHook, {
     id: "debug.request.effective-date", component: "debug", priority: 10, metadata: {},
     description: "Allow effective administrators to evaluate at a supplied date",
