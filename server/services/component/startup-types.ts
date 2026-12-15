@@ -15,6 +15,4 @@ export interface ComponentStartup {
   registerEarlyRoutes?: ComponentRouteRegistration;
   registerRoutes?: ComponentRouteRegistration;
   start?: (context: { roles: ResolvedServiceRoles }) => Promise<void>;
-  /** Called after a component is disabled so its owner can clear active runtime/session state. */
-  onDisable?: (componentId: string) => void | Promise<void>;
 }
