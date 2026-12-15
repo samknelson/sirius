@@ -18,6 +18,7 @@ export function RunView(props: WizardStepComponentProps) {
           : needsAcknowledgement
             ? `This file would leave out ${review.data?.exclusionCount} coverage record group(s). Ask an administrator to open Coverage sources, review the exclusion list and acknowledge it before generating.`
             : undefined;
+  const generated = props.data?.progress?.run?.status === "completed" ? props.data?.reportMeta?.coverage : null;
   const acknowledged = ready && review.data?.applicable ? review.data.acknowledgement : null;
   const chosenCount = ready && review.data?.applicable ? (review.data.chosenCount ?? review.data.chosenSources?.length ?? 0) : 0;
   return <div className="space-y-4">
@@ -28,14 +29,16 @@ export function RunView(props: WizardStepComponentProps) {
       </AlertDescription>
     </Alert>}
     {ready && review.data?.applicable &&
-      <StaleMaintenanceNotice staleMaintenance={review.data.staleMaintenance} phase="generate" />}
+      <StaleMaintenanceNotice staleMaintenance={review.data.staleMaintenance} maintenanceChanged={review.data.maintenanceChanged} phase="generate" />}
+    {generated && <StaleMaintenanceNotice phase="generated" staleMaintenance={generated.staleMaintenance}
+      maintenanceChanged={generated.maintenanceChanged} evidenceRefreshed={generated.evidenceRefreshed} />}
     {chosenCount > 0 && <p role="status" className="rounded-md border p-3 text-sm" data-testid="text-run-chosen-sources">
       This run applies {chosenCount} administrator-chosen coverage source{chosenCount === 1 ? "" : "s"} for this file only.
-      Underlying coverage records are unchanged. Generation re-verifies every choice and stops if coverage has changed.
+      Underlying coverage records are unchanged. Generation re-verifies every choice and stops if a choice is no longer valid.
     </p>}
     {acknowledged && <p role="status" className="rounded-md border p-3 text-sm">
       This file will leave out {acknowledged.exclusionCount} coverage record group(s), acknowledged by {acknowledged.acknowledgedBy} on {formatWhen(acknowledged.acknowledgedAt)}.
-      Generation reads coverage again and stops if the list has changed.
+      Generation requires acknowledgement for any new or changed exclusions.
     </p>}
     <RunProgressView {...props} step={{ ...props.step, runBlocker: props.step.runBlocker || coverageBlocker }} />
   </div>;

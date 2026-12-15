@@ -388,9 +388,9 @@ export function createWizardStorage(): WizardStorage {
       const client = getClient();
       const result = await client
         .delete(wizardReportData)
-        .where(eq(wizardReportData.wizardId, wizardId))
-        .returning();
-      return result.length;
+        .where(eq(wizardReportData.wizardId, wizardId));
+      // Replacing a large report must not materialize its discarded payload.
+      return result.rowCount ?? 0;
     },
 
     async deleteReportDataById(id: string): Promise<boolean> {

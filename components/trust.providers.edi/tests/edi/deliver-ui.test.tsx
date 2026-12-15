@@ -65,6 +65,20 @@ describe("Deliver download choice", () => {
     vi.unstubAllGlobals();
   });
 
+  it("shows saved activity without stale counts and no notice for a legacy file", async () => {
+    data.coverage = { rule: "exclude-conflicting", byReason: {}, exclusionCount: 0, warningCount: 0,
+      maintenanceChanged: true, evidenceRefreshed: true };
+    await act(async () => render()); await flush();
+    expect(container.textContent).toContain("Background maintenance changed during generation");
+    expect(container.textContent).toContain("Generate rebuilt the file");
+    expect(container.textContent).toContain("Later updates may not be reflected");
+    expect(button().disabled).toBe(false);
+    delete data.coverage.maintenanceChanged;
+    delete data.coverage.evidenceRefreshed;
+    await act(async () => render("legacy")); await flush();
+    expect(container.textContent).toContain("No coverage was left out");
+    expect(container.textContent).not.toContain("Later updates");
+  });
   it("defaults to Provider file and downloads each selection with its server filename", async () => {
     await act(async () => render());
     await flush();

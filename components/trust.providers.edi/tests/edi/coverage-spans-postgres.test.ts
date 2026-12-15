@@ -46,6 +46,7 @@ import { applyComputed } from "../../../../server/plugins/system/denorm/apply";
 import { maintainedStarts, maintainedConflicts, maintainedTerminations } from "../../server/plugins/trust/provider-edi/maintained-coverage";
 import { assertCoverageEventsReady } from "../../server/plugins/trust/provider-edi/coverage-readiness";
 import { deriveCoverageSpans } from "../../../trust.benefits/server/services/coverage-spans/derive";
+import { getCoverageSourceClassification } from "../../../trust.benefits/shared/coverage-source-classification";
 import { COVERAGE_SPAN_PLUGIN, type CoverageSpanPayload } from "../../../trust.benefits/shared/coverage-span";
 import migration from "../../../../scripts/migrate/core/1226_reconcile_denorm_spans";
 import readinessWorkMigration from "../../../trust.benefits/scripts/migrate/core/1227_coverage_readiness_work";
@@ -135,7 +136,7 @@ describe("maintained coverage on isolated PostgreSQL", () => {
         generation integer NOT NULL DEFAULT 1, claim_token varchar, claim_at timestamp,
         UNIQUE(entity_id, config_id));
       CREATE TABLE employers (id varchar PRIMARY KEY, sirius_id varchar);
-      INSERT INTO employers VALUES ('employer', 'ordinary'), ('cobra-emp', 'COBRA');
+      INSERT INTO employers VALUES ('employer', 'ordinary'), ('cobra-emp', 'fixture-continuation');
       CREATE TABLE trust_wmb(id varchar PRIMARY KEY, worker_id varchar, benefit_id varchar,
         year int, month int, source_relation_id varchar, employer_id varchar DEFAULT 'employer');
       INSERT INTO trust_wmb VALUES ('w-3','worker','benefit',2026,3,NULL,'employer');
@@ -178,8 +179,8 @@ describe("maintained coverage on isolated PostgreSQL", () => {
       { id: "w-1", workerId: "worker", benefitId: "benefit", year: 2026, month: 1, employerId: "employer", employerSiriusId: "ordinary", sourceRelationId: null },
       { id: "w-2", workerId: "worker", benefitId: "benefit", year: 2026, month: 2, employerId: "employer", employerSiriusId: "ordinary", sourceRelationId: null },
       { id: "w-3", workerId: "worker", benefitId: "benefit", year: 2026, month: 3, employerId: "employer", employerSiriusId: "ordinary", sourceRelationId: null },
-      { id: "w-3-cobra", workerId: "worker", benefitId: "benefit", year: 2026, month: 3, employerId: "cobra-emp", employerSiriusId: "COBRA", sourceRelationId: null },
-    ], [], []);
+      { id: "w-3-cobra", workerId: "worker", benefitId: "benefit", year: 2026, month: 3, employerId: "cobra-emp", employerSiriusId: "fixture-continuation", sourceRelationId: null },
+    ], [], [], getCoverageSourceClassification());
     await pool.query("INSERT INTO trust_wmb VALUES ('w-3-cobra','worker','benefit',2026,3,NULL,'cobra-emp')");
     await status.insertStaleBatch([seed]);
     const conflictClaim = (await status.claimStaleForEntity(seed, "conflict"))!;

@@ -14,6 +14,7 @@ export const COVERAGE_CHOICE_PK = "coverage-choice:";
 export function coverageSummary(
   evidence: Pick<CoverageEvidence, "rule" | "exclusions" | "warnings" | "fingerprint" | "exclusionDigest"> & {
     chosenSources?: EdiCoverageSourceChoice[];
+    maintenanceChanged?: boolean;
     staleMaintenance?: CoverageEvidence["staleMaintenance"];
   },
   acknowledgement: EdiCoverageAcknowledgement | null,
@@ -33,6 +34,7 @@ export function coverageSummary(
     exclusionDigest: evidence.exclusionDigest,
     acknowledgement,
     ...(chosenSources.length ? { chosenSources } : {}),
+    ...(evidence.maintenanceChanged ? { maintenanceChanged: true } : {}),
     ...(staleMaintenance ? { staleMaintenance } : {}),
   };
 }

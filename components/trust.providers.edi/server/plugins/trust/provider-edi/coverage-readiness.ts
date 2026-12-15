@@ -71,6 +71,13 @@ export async function assertCoverageEventsReady(
   return { population, revision: revisions.join("|"), staleMaintenance };
 }
 
+/** Peak counts per configuration, not a sum of repeated observations. */
+export function peakStale(...samples: (EdiStaleMaintenanceSummary | undefined)[]): EdiStaleMaintenanceSummary {
+  const coverageSpans = Math.max(0, ...samples.map(s => s?.coverageSpans ?? 0));
+  const terminationEvents = Math.max(0, ...samples.map(s => s?.terminationEvents ?? 0));
+  return { coverageSpans, terminationEvents, total: coverageSpans + terminationEvents };
+}
+
 export function staleStartsError(missing: number, inconsistent: number): CoverageEventsNotReadyError {
   return new CoverageEventsNotReadyError(
     `${missing} people have missing coverage spans and ${inconsistent} have inconsistent evidence. Rebuild their coverage spans and retry.`);

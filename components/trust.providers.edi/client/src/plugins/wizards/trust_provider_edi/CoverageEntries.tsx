@@ -509,29 +509,28 @@ function formatStaleCounts(stale: EdiStaleMaintenanceSummary): string {
   return parts.join(" and ");
 }
 
-/** Non-blocking warning shown when a check or generated file relied on stale maintenance records. */
-export function StaleMaintenanceNotice({ staleMaintenance, phase }: {
-  staleMaintenance: EdiStaleMaintenanceSummary | null | undefined;
+/** Population activity is not evidence that any particular member changed. */
+export function StaleMaintenanceNotice({ staleMaintenance, maintenanceChanged, evidenceRefreshed, phase }: {
+  staleMaintenance?: EdiStaleMaintenanceSummary | null;
+  maintenanceChanged?: boolean;
+  evidenceRefreshed?: boolean;
   phase: "check" | "generate" | "generated";
 }) {
-  if (!staleMaintenance || staleMaintenance.total <= 0) return null;
-  const counts = formatStaleCounts(staleMaintenance);
-  const heading = phase === "check"
-    ? `Stale coverage maintenance detected (${counts})`
-    : phase === "generate"
-      ? `Stale coverage maintenance present (${counts})`
-      : `Generated with stale coverage maintenance (${counts})`;
-  const body = phase === "check"
-    ? "This check used the last computed coverage spans while background maintenance catches up. You can continue to Generate, or wait for scheduled maintenance to finish and select Check coverage again for updated spans."
-    : phase === "generate"
-      ? "The last Coverage sources check found records pending recomputation. Generating now uses the last computed coverage spans while background maintenance catches up."
-      : "This file was generated using the last computed coverage spans while background maintenance was still catching up. Regenerate after scheduled maintenance finishes if you need updated spans.";
+  const counts = staleMaintenance?.total ? formatStaleCounts(staleMaintenance) : null;
+  if (!counts && !maintenanceChanged && !evidenceRefreshed) return null;
+  const heading = phase === "generated" ? "Generated file: coverage notice" : "Coverage sources check: coverage notice";
+  const body = phase === "generated" ? "This file" : "The check";
   return <Alert data-testid={`alert-stale-maintenance-${phase}`}
     className="border-amber-300 bg-amber-50/70 text-foreground dark:border-amber-800 dark:bg-amber-950/30 [&>svg]:text-amber-600 dark:[&>svg]:text-amber-400">
     <AlertTriangle className="h-4 w-4" />
     <AlertDescription className="space-y-1">
       <p className="font-medium">{heading}</p>
-      <p className="text-sm">{body}</p>
+      {counts && <p>Stale coverage maintenance (peak counts): {counts}.</p>}
+      {maintenanceChanged && <p>Background maintenance changed during {phase === "generated" ? "generation" : "the check"}.
+        This may involve workers outside this file.</p>}
+      {evidenceRefreshed && <p>Final validation found updated coverage evidence. Generate rebuilt the file using that evidence.</p>}
+      <p className="text-sm">{body} used the latest computed coverage spans available when read.
+        Later updates may not be reflected.{phase === "generate" && " Generate reads the spans again."}</p>
     </AlertDescription>
   </Alert>;
 }
@@ -546,7 +545,8 @@ export function GeneratedExclusions({ wizardId, coverage }: {
   const chosenCount = coverage.chosenCount ?? chosenSources.length;
   return <aside aria-label="Coverage left out of this file" data-testid="generated-exclusions"
     className={`space-y-2 rounded-md border p-4 text-sm ${coverage.exclusionCount ? "border-destructive/50" : ""}`}>
-    <StaleMaintenanceNotice staleMaintenance={coverage.staleMaintenance} phase="generated" />
+    <StaleMaintenanceNotice staleMaintenance={coverage.staleMaintenance}
+      maintenanceChanged={coverage.maintenanceChanged} evidenceRefreshed={coverage.evidenceRefreshed} phase="generated" />
     <p className="font-medium" role="status">
       {coverage.exclusionCount
         ? `${coverage.exclusionCount} coverage record group${coverage.exclusionCount === 1 ? " was" : "s were"} left out of this file.`

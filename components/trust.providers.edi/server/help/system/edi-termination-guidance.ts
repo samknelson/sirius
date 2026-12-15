@@ -95,15 +95,15 @@ export const ediTerminationGuidance = `
   <strong>Trust WMB Terminate Events</strong>, when endings are enabled) does not have
   exactly one enabled configuration; any worker in the maintenance population is awaiting
   initial backfill; any maintenance record is in <strong>Error</strong> (failed) status;
-  coverage or maintenance state changes during a check or generation; or an included
-  member's coverage record has no computed span yet. Ask an administrator to verify
+  or an included
+  member's coverage record has no usable computed span. Ask an administrator to verify
   <strong>Worker benefit coverage spans</strong> under denormalization settings.
   Backfill queues missing initial records; recompute processes stale records.
   Failed records need administrator review before rebuilding. Do not clear coverage
   or run eligibility scans to refresh this reading. Then select
   <strong>Check coverage again</strong>. Backfill queues work; it does not mean
-  computation has finished. Coverage changed during a check or generation requires
-  another check and generation before delivery.</p>
+  computation has finished. Maintenance activity alone does not require another check.
+  Generation uses the latest usable computed spans available when read; later updates may not be reflected.</p>
   <p><strong>Saved failed coverage check</strong> shows a historical result and its
   recorded finish time (or start time for older checks), not current maintenance
   counts. Older checks without a timestamp say so. Refresh the relevant denorm
@@ -243,8 +243,8 @@ ${REASON_ITEMS}
   records the administrator and the time. Saving or clearing a choice, changing underlying
   coverage records, changing Configuration or Parameters, or changing the conflict rule
   invalidates stale choices and prior acknowledgements. Generation reads coverage again:
-  it stops if any saved choice became stale or if the list differs from the acknowledged
-  one, and it fails the attempt if coverage changes while the file is being generated.
+  it stops if any saved choice became invalid or exclusions lack an exact acknowledgement.
+  If final validation finds updated usable evidence, generation rebuilds the rows once and saves a warning.
   Old or partial output is not downloadable.</p>
   <p>Both excluded groups and administrator-chosen sources are saved with the generated
   file. <strong>Results</strong>, <strong>Deliver</strong>, and the downloaded coverage

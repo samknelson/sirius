@@ -63,3 +63,15 @@ Timing taken on a local-socket database with synthetic rows hides per-round-trip
 The config UI labels the provider field "Provider (label only — does not filter members)" so admins aren't misled. Layout risk is pinned by a registry-driven conformance suite (`tests/edi/`): provider-neutral behavior is asserted once for every registered provider, each provider declares its field table on the plugin and an independent transcription of the legacy PHP layout as a checked-in fixture, and a provider registered without that fixture fails the suite. Golden records and provider quirks (Kaiser overpunch, HealthNet member type) sit alongside as per-provider assertions.
 
 **How to apply:** New EDI file-type plugins should scope by benefit the same way; if a provider↔benefit relation is ever added, tighten `getPrimaryKeys` in each plugin and validate configs point at benefits owned by their provider.
+
+## Maintenance scope and carrier output
+
+A population-wide maintenance revision is advisory, even while reading endings. It does not establish a change to any member in a file.
+
+**Why:** A worker outside the feed can change the revision repeatedly. The operator wants the latest usable computed spans, including stale ones, without requiring maintenance to stop.
+
+**How to apply:** Keep check and generation notices distinct. Rebuild at most once on changed file evidence; never estimate missing dates or relax source choices or exclusion acknowledgement.
+
+For isolated heap stress runs, constrain V8's semi-space as well as old space.
+
+**Why:** On this runtime the default young generation inflated the reported heap limit to 576 MiB with 384 MiB old space. The test's long-lived ballast then exhausted old space before reaching the intended refusal threshold.

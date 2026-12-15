@@ -154,6 +154,7 @@ export interface EdiStaleMaintenanceSummary {
 }
 /** Saved with a generated run; small enough to travel with every load. */
 export interface EdiCoverageRunSummary {
+  evidenceRefreshed?: boolean;
   rule: EdiCoverageRule;
   exclusionCount: number;
   warningCount: number;
@@ -164,6 +165,7 @@ export interface EdiCoverageRunSummary {
   acknowledgement: EdiCoverageAcknowledgement | null;
   /** Run-scoped choices applied to this generated file. */
   chosenSources?: EdiCoverageSourceChoice[];
+  maintenanceChanged?: boolean;
   staleMaintenance?: EdiStaleMaintenanceSummary | null;
 }
 
@@ -205,6 +207,7 @@ export interface EdiCoverageReview {
   checkedAt?: string;
   /** People with coverage in the months the check read. */
   population?: number;
+  maintenanceChanged?: boolean;
   staleMaintenance?: EdiStaleMaintenanceSummary | null;
   timings?: { phase: string; milliseconds: number }[];
   exclusionDigest?: string;

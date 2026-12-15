@@ -202,7 +202,7 @@ describe("ended families are judged on every record a family member holds", () =
   });
   it("applies a valid run-scoped choice to a report-month conflict and unblocks its dependent", async () => {
     const parentOwn = coverage("parent-own", "parent", 11);
-    const parentCobra = coverage("parent-cobra", "parent", 11, { employerId: "cobra-emp", employerSiriusId: "COBRA" });
+    const parentCobra = coverage("parent-cobra", "parent", 11, { employerId: "cobra-emp", employerSiriusId: "fixture-continuation" });
     const dep = coverage("child-11", "child", 11, { sourceRelationId: "rel-1" });
     const rel = { relationId: "rel-1", worker1: "parent", worker2: "child", startYmd: null, endYmd: null, relationType: "child" };
     const digest = candidateEvidenceDigest([parentOwn, parentCobra]);
@@ -267,7 +267,7 @@ describe("ended families are judged on every record a family member holds", () =
   });
   it("unblocks an ended-family dependent when the ended subscriber's termination-conflict is resolved to own coverage", async () => {
     const parentOwn = coverage("parent-10", "parent", 10);
-    const parentCobra = coverage("parent-cobra-10", "parent", 10, { employerId: "cobra-emp", employerSiriusId: "COBRA" });
+    const parentCobra = coverage("parent-cobra-10", "parent", 10, { employerId: "cobra-emp", employerSiriusId: "fixture-continuation" });
     const dep = coverage("child-10", "child", 10, { sourceRelationId: "relation" });
     const rel = { relationId: "relation", worker1: "parent", worker2: "child", startYmd: null, endYmd: null, relationType: "child" };
     const fixture = evidenceFixture([
@@ -453,7 +453,7 @@ describe("stale coverage maintenance warnings and fail-closed boundaries", () =>
     fixture.assertReadsConsumed();
   });
 
-  it("fails closed when stale maintenance finishes mid-check and changes the revision", async () => {
+  it("warns when stale maintenance finishes mid-check and changes the revision", async () => {
     const fixture = ediReadFixture([
       [{ id: "benefit", siriusId: "M" }],
       [{ population: 3, missing: 0, stale: 1, failed: 0, revision: "stale-rev" }],
@@ -468,7 +468,29 @@ describe("stale coverage maintenance warnings and fail-closed boundaries", () =>
     Object.assign(fixture.ctx.storage, {
       pluginConfigs: { getByKindAndPlugin: async (_kind: string, pluginId: string) => [{ id: pluginId, enabled: true }] },
     });
-    await expect(readCoverageEvidence(fixture.ctx, kaiser)).rejects.toThrow(/Coverage changed during this check/);
+    const result = await readCoverageEvidence(fixture.ctx, kaiser);
+    expect(result.maintenanceChanged).toBe(true);
+    expect(result.staleMaintenance?.coverageSpans).toBe(1);
     fixture.assertReadsConsumed();
+  });
+  it("tracks nested termination revision changes without changing the file fingerprint", async () => {
+    async function check(revision: string) {
+      const fixture = ediReadFixture([
+        [{ id: "benefit", siriusId: "M" }], ready(), ready(), [member],
+        ready(), ready(), [], [], ready(), [{ ...ready()[0], revision }],
+        [segmentStartRow(member, { restart: 1 })], ready(), ready(),
+      ]);
+      fixture.ctx.input = { asOfDate: "2026-11-15" };
+      fixture.ctx.terminationPolicy = { subscribers: true, dependents: false, months: 1 };
+      Object.assign(fixture.ctx.storage, {
+        pluginConfigs: { getByKindAndPlugin: async (_kind: string, pluginId: string) => [{ id: pluginId, enabled: true }] },
+      });
+      const result = await readCoverageEvidence(fixture.ctx, kaiser);
+      fixture.assertReadsConsumed();
+      return result;
+    }
+    const stable = await check("fixture");
+    expect(stable.maintenanceChanged).toBe(false);
+    expect(await check("another")).toMatchObject({ fingerprint: stable.fingerprint, maintenanceChanged: true, staleMaintenance: { total: 0 } });
   });
 });

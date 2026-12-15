@@ -47,6 +47,10 @@ vi.mock("../../../../server/storage", () => ({ storage: {
       state.wizard.data = { ...state.wizard.data, ...patch };
       return state.wizard;
     },
+    withOwnedRun: async (_id: string, _type: string, step: string, runId: string, work: () => Promise<unknown>) => {
+      if (state.wizard.data.progress?.[step]?.runId !== runId) throw new Error("Lost ownership");
+      return work();
+    },
     deleteReportData: async () => { state.rows = []; },
     saveReportData: async (_id: string, pk: string, data: unknown) => {
       const row = { id: `fixture-${pk}`, pk, data };
@@ -265,15 +269,63 @@ describe("authorized, read-only Deliver exports", () => {
       process.mockRestore();
     }
   });
-  it("checks source evidence again before publishing completed metadata", async () => {
+  it("replaces the first rows once and exports the final start despite ongoing maintenance", async () => {
+    const plugin = registeredEdiPlugins().find(p => p.id === "sitespecific-smf-delta")!;
+    const keys = vi.spyOn(plugin, "getPrimaryKeys").mockResolvedValueOnce(["old", "member"]).mockResolvedValue(["member"]);
+    const process = vi.spyOn(plugin, "processBatch").mockImplementation(async (batch, ctx) => batch.map(pk => ({
+      pk, coverageStart: ctx.coverageEvidence!.starts.get("member")!.coverageStartYmd!.replaceAll("-", ""),
+    })));
+    for (const date of ["2026-01-01", "2026-03-01"]) {
+      vi.mocked(readCoverageEvidence).mockResolvedValueOnce(evidence({ fingerprint: date, maintenanceChanged: true,
+        starts: new Map([["member", { coverageStartYmd: date }]]), maintenanceRevision: date }) as any);
+    }
+    try {
+      const result = await runGenerate();
+      expect(result?.data?.reportMeta).toMatchObject({ recordCount: 1, coverage: {
+        maintenanceChanged: true, evidenceRefreshed: true, fingerprint: "2026-03-01", acknowledgement: null } });
+      state.wizard.data = { ...state.wizard.data, ...result!.data, progress: { run: { status: "completed" } } };
+      expect((await (await get("/results/data")).json()).records).toEqual([{ pk: "member", coverageStart: "20260301" }]);
+      for (const format of ["provider", "carrier-csv"]) {
+        const text = await (await get(`/deliver/export?format=${format}`)).text();
+        expect(text).toContain("20260301");
+        expect(text).not.toContain("20260101");
+      }
+      expect(await (await get("/deliver/data")).json()).toMatchObject({ rowCount: 1, coverage: { evidenceRefreshed: true } });
+      expect(readCoverageEvidence).toHaveBeenCalledTimes(2);
+      expect(process).toHaveBeenCalledTimes(2);
+      expect(state.upload).not.toHaveBeenCalled();
+    } finally { keys.mockRestore(); process.mockRestore(); }
+  });
+  it("keeps separate zero-stale notices and skips rebuilding for population-only revisions", async () => {
     const plugin = registeredEdiPlugins().find(p => p.id === "sitespecific-smf-delta")!;
     const keys = vi.spyOn(plugin, "getPrimaryKeys").mockResolvedValue([]);
-    vi.mocked(readCoverageEvidence).mockResolvedValueOnce(evidence({ fingerprint: "before" }) as any)
-      .mockResolvedValueOnce(evidence({ fingerprint: "after" }) as any);
+    vi.mocked(readCoverageEvidence).mockResolvedValueOnce(evidence({ maintenanceChanged: true }) as any)
+      .mockResolvedValueOnce(evidence({ maintenanceRevision: "a" }) as any)
+      .mockResolvedValueOnce(evidence({ maintenanceRevision: "b" }) as any);
     try {
-      await expect(runGenerate()).rejects.toThrow(/changed during generation/);
+      await postCoverage({});
+      await finished();
+      expect(coverageState()).toBe("completed");
+      const result = await runGenerate();
+      state.wizard.data = { ...state.wizard.data, ...result!.data };
+      const review = await (await get("/coverage/data")).json();
+      expect(review).toMatchObject({ maintenanceChanged: true, generated: { maintenanceChanged: true } });
+      expect(review.generated.evidenceRefreshed).toBeUndefined();
+      expect(keys).toHaveBeenCalledTimes(1);
+    } finally { keys.mockRestore(); }
+  });
+  it.each([
+    [{ invalidatedChoices: [{}] }, /no longer valid/],
+    [{ exclusions: [entry], exclusionDigest: "new" }, /no administrator has acknowledged/],
+  ] as const)("blocks unsafe final evidence: %j", async (change, message) => {
+    const plugin = registeredEdiPlugins().find(p => p.id === "sitespecific-smf-delta")!;
+    const keys = vi.spyOn(plugin, "getPrimaryKeys").mockResolvedValue([]);
+    vi.mocked(readCoverageEvidence).mockResolvedValueOnce(evidence() as any)
+      .mockResolvedValueOnce(evidence({ fingerprint: "after", ...change }) as any);
+    try {
+      await expect(runGenerate()).rejects.toThrow(message);
       expect(state.wizard.data.reportMeta).toBeNull();
-      expect((await get("/deliver/export")).status).toBe(500);
+      expect((await get("/deliver/export?format=provider")).status).toBe(500);
     } finally { keys.mockRestore(); }
   });
   it("admits slow checks promptly, keeps reads cheap and excludes competing operations", async () => {

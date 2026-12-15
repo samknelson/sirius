@@ -59,7 +59,7 @@ export function useCoverageReview(wizardId: string, autoStart = true) {
       (!!value.runId && !value.status));
   const statusUnavailable = wizard.isError || !wizard.data || unknown(progress) || unknown(wizard.data?.data?.progress?.run);
   const review = useQuery<EdiCoverageReview>({
-    queryKey: [dataUrl, progress?.runId, progress?.status],
+    queryKey: [dataUrl, progress?.runId, progress?.status, wizard.data?.data?.progress?.run?.runId, wizard.data?.data?.progress?.run?.status],
     queryFn: () => request(dataUrl),
     enabled: !statusUnavailable && !running,
     retry: false,

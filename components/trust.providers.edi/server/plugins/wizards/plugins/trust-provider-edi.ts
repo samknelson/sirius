@@ -18,6 +18,7 @@ import {
   readTerminationPolicy,
 } from "../../trust/provider-edi/termination-policy";
 import { validateAgainstSchema } from "../../../../../../server/utils/json-schema-validator";
+import { peakStale } from "../../trust/provider-edi/coverage-readiness";
 import { readCoverageEvidence } from "../../trust/provider-edi/coverage-evidence";
 import {
   evidenceHash, type CoverageEvidence, type CoverageSourceChoiceInput,
@@ -76,6 +77,7 @@ function coverageSnapshot(evidence: CoverageEvidence, data: any) {
     rule: evidence.rule, fingerprint: evidence.fingerprint, revision: coverageRevision(data),
     exclusionDigest: evidence.exclusionDigest, checkedAt: new Date().toISOString(),
     population: evidence.population, timings: evidence.timings,
+    ...(evidence.maintenanceChanged ? { maintenanceChanged: true } : {}),
     ...(staleMaintenance ? { staleMaintenance } : {}),
     ...coverageSummaryCounts(evidence),
     invalidatedChoices: evidence.invalidatedChoices ?? [],
@@ -345,6 +347,7 @@ const coverageStep: WizardStepHandler = {
       ready: !!snapshot && data.progress?.coverage?.status === "completed",
       ...(snapshot ? {
         fingerprint: snapshot.fingerprint, checkedAt: snapshot.checkedAt, population: snapshot.population,
+        maintenanceChanged: snapshot.maintenanceChanged,
         staleMaintenance: snapshot.staleMaintenance ?? null,
         timings: snapshot.timings, exclusionDigest: snapshot.exclusionDigest,
         exclusionCount: snapshot.exclusionCount, warningCount: snapshot.warningCount,
@@ -619,7 +622,124 @@ const coverageStep: WizardStepHandler = {
   },
 };
 
-/** Generate from one bounded evidence read shared by every membership reader. */
+function ownedWrite<T>(ctx: WizardStepContext, work: () => Promise<T>) {
+  return ctx.runId ? ctx.storage.wizards.withOwnedRun(ctx.wizardId, WIZARD_ID, "run", ctx.runId, work) : work();
+}
+
+/** Each pass owns its keys, order, counts and family scratch. Nothing large escapes. */
+async function replaceFileRows(ctx: WizardStepContext, plugin: TrustProviderEdiPlugin, ediCtx: TrustProviderEdiContext) {
+  const budget = ediCtx.coverageEvidence?.budget;
+  // The registry guarantees getPrimaryKeys (default filled at registration).
+  const keys = await plugin.getPrimaryKeys!(ediCtx);
+  budget?.check(keys.length);
+  await ctx.reportProgress(null, { phase: "Generating file rows" });
+  const columns = plugin.getColumns();
+
+  await ownedWrite(ctx, () => ctx.storage.wizards.deleteReportData(ctx.wizardId));
+  const BATCH = 100;
+  let processed = 0;
+  let saved = 0;
+  const terminationCounts = { subscribers: 0, dependents: 0, inferred: 0 };
+  // Family identity only (small), to find dependents with no subscriber row.
+  const families: Array<Record<string, unknown>> = [];
+  const savedIds = new Map<string, { id: string; terminationRole: unknown; inferred: boolean }>();
+  const started = performance.now();
+  for (let i = 0; i < keys.length; i += BATCH) {
+    const batch = keys.slice(i, i + BATCH);
+    const rows = await plugin.processBatch(batch, ediCtx);
+    for (const row of rows) budget?.retain(row, false);
+    await ownedWrite(ctx, async () => {
+      for (const row of rows) {
+        const pk = String(row.pk ?? "");
+        if (!pk) continue;
+        // Save order is not read order; the sequence number is.
+        const record = await ctx.storage.wizards.saveReportData(ctx.wizardId, pk, { ...row, [EDI_SEQ_FIELD]: saved });
+        saved++;
+        if (row[EDI_FAMILY_FIELD]) {
+          families.push({ pk, [EDI_FAMILY_FIELD]: row[EDI_FAMILY_FIELD] });
+          savedIds.set(pk, {
+            id: record.id, terminationRole: row.terminationRole,
+            inferred: row.terminationEvidence === "coverage inferred",
+          });
+        }
+        if (row.terminationRole === "subscriber") terminationCounts.subscribers++;
+        if (row.terminationRole === "dependent") terminationCounts.dependents++;
+        if (row.terminationEvidence === "coverage inferred") terminationCounts.inferred++;
+      }
+    });
+    for (const row of rows) budget?.release(row);
+    // Confirms (or refuses) a high heap reading between batches.
+    await budget?.yield();
+    processed += batch.length;
+    if (keys.length > 0) {
+      await ctx.reportProgress(
+        Math.min(99, Math.round((processed / keys.length) * 100)),
+      );
+    }
+  }
+  budget?.log("phase-end", "Generating file rows", { milliseconds: Math.round(performance.now() - started), rowsSaved: saved });
+
+  // A dependent is never sent without its subscriber (operator rule, every
+  // carrier): its rows are held back from the file and listed on Deliver.
+  // QMSCO-only feeds omit subscribers on purpose and are not held back.
+  const orphans = familiesWithoutSubscriber(families);
+  await ownedWrite(ctx, async () => {
+    for (const pk of dependentRowsWithoutSubscriber(families)) {
+      const held = savedIds.get(pk)!;
+      if (!await ctx.storage.wizards.deleteReportDataById(held.id))
+        throw new Error("A held-back dependent row could not be removed from the file. Regenerate before delivery.");
+      saved--;
+      if (held.terminationRole === "subscriber") terminationCounts.subscribers--;
+      if (held.terminationRole === "dependent") terminationCounts.dependents--;
+      if (held.inferred) terminationCounts.inferred--;
+    }
+  });
+  if (orphans.length) logger.warn("EDI generation held back dependents without a subscriber row", {
+    service: "trust-provider-edi", wizardId: ctx.wizardId, count: orphans.length,
+  });
+  const familyWarnings = {
+    count: orphans.length,
+    heldBack: true,
+    dependents: orphans.slice(0, FAMILY_WARNING_LIMIT),
+  };
+
+  return { saved, columns, terminationCounts, familyWarnings };
+}
+
+function validateGeneration(ctx: WizardStepContext, evidence: CoverageEvidence, choiceCount: number) {
+  if (choiceCount && evidence.rule === "refuse-conflicting")
+    throw new Error("Saved coverage source choices cannot be applied while the strict conflict rule is in force. Check Coverage sources again.");
+  if (evidence.invalidatedChoices?.length) {
+    throw new Error(`${evidence.invalidatedChoices.length} saved coverage source choice(s) are no longer valid because underlying coverage changed. Open Coverage sources, check coverage again, and review your choices before generating.`);
+  }
+  const acknowledgement = acknowledgementFor(ctx.wizard.data, evidence.exclusionDigest, evidence.rule);
+  // Leaving a member out of a replacement membership file can make the
+  // carrier end their coverage, so an administrator accepts the exact list.
+  if (evidence.exclusions.length && !acknowledgement)
+    throw new Error(`This file would leave out ${evidence.exclusions.length} coverage record group(s) that no administrator has acknowledged, or the list changed since it was acknowledged. Check Coverage sources, review the exclusion list and acknowledge it, then generate again.`);
+  return acknowledgement;
+}
+
+/** Save only the final audit, in bounded writes alongside the winning rows. */
+async function saveCoverageAudit(ctx: WizardStepContext, evidence: CoverageEvidence) {
+  const choices = evidence.chosenSources ?? [];
+  const entries = evidence.exclusions.length + evidence.warnings.length;
+  for (let offset = 0; offset < entries + choices.length; offset += 100) {
+    await ownedWrite(ctx, async () => {
+      for (let i = offset; i < Math.min(offset + 100, entries + choices.length); i++) {
+        const index = i < entries ? i : i - entries;
+        const pk = (i < entries ? COVERAGE_ENTRY_PK : COVERAGE_CHOICE_PK) + String(index).padStart(7, "0");
+        const data = i < entries
+          ? { coverageEntry: evidence.exclusions[i] ?? evidence.warnings[i - evidence.exclusions.length] }
+          : { coverageChoice: choices[index] };
+        await ctx.storage.wizards.saveReportData(ctx.wizardId, pk, data);
+      }
+    });
+    await evidence.budget.yield();
+  }
+}
+
+/** Generate, validate, and publish a single completed output. */
 const runStep: WizardStepHandler = {
   id: "run",
   name: "Generate",
@@ -653,126 +773,33 @@ const runStep: WizardStepHandler = {
     );
     if (!invalidated) throw new Error("EDI generation no longer owns this run");
 
-    let evidence: CoverageEvidence | undefined;
-    let acknowledgement: EdiCoverageAcknowledgement | null = null;
-    if (plugin.benefitSiriusIds?.length) {
-      if (conflictRuleInForce() === "refuse-conflicting" && savedChoices.length) {
-        throw new Error("Saved coverage source choices cannot be applied while the strict conflict rule is in force. Check Coverage sources again.");
-      }
-      evidence = await readCoverageEvidence(ediCtx, plugin, ctx.reportProgress, "first-read");
-      if (evidence.invalidatedChoices?.length) {
-        throw new Error(`${evidence.invalidatedChoices.length} saved coverage source choice(s) are no longer valid because underlying coverage changed. Open Coverage sources, check coverage again, and review your choices before generating.`);
-      }
-      acknowledgement = acknowledgementFor(ctx.wizard.data, evidence.exclusionDigest, evidence.rule);
-      // Leaving a member out of a replacement membership file can make the
-      // carrier end their coverage, so an administrator accepts the exact list.
-      if (evidence.exclusions.length && !acknowledgement)
-        throw new Error(`This file would leave out ${evidence.exclusions.length} coverage record group(s) that no administrator has acknowledged, or the list changed since it was acknowledged. Check Coverage sources, review the exclusion list and acknowledge it, then generate again.`);
-      ediCtx.coverageEvidence = evidence;
-    }
-    const budget = evidence?.budget;
-    // The registry guarantees getPrimaryKeys (default filled at registration).
-    let keys = await plugin.getPrimaryKeys!(ediCtx);
-    budget?.check(keys.length);
-    await ctx.reportProgress(null, { phase: "Generating file rows" });
-    const columns = plugin.getColumns();
+    const usesCoverage = !!plugin.benefitSiriusIds?.length;
+    if (usesCoverage && conflictRuleInForce() === "refuse-conflicting" && savedChoices.length)
+      throw new Error("Saved coverage source choices cannot be applied while the strict conflict rule is in force. Check Coverage sources again.");
 
-    await ctx.storage.wizards.deleteReportData(ctx.wizardId);
-    const BATCH = 100;
-    let processed = 0;
-    let saved = 0;
-    const terminationCounts = { subscribers: 0, dependents: 0, inferred: 0 };
-    // Family identity only (small), to find dependents with no subscriber row.
-    const families: Array<Record<string, unknown>> = [];
-    const savedIds = new Map<string, { id: string; terminationRole: unknown; inferred: boolean }>();
-    const started = performance.now();
-    for (let i = 0; i < keys.length; i += BATCH) {
-      const batch = keys.slice(i, i + BATCH);
-      const rows = await plugin.processBatch(batch, ediCtx);
-      for (const row of rows) budget?.retain(row, false);
-      for (const row of rows) {
-        const pk = String(row.pk ?? "");
-        if (!pk) continue;
-        // Save order is not read order; the sequence number is.
-        const record = await ctx.storage.wizards.saveReportData(ctx.wizardId, pk, { ...row, [EDI_SEQ_FIELD]: saved });
-        saved++;
-        if (row[EDI_FAMILY_FIELD]) {
-          families.push({ pk, [EDI_FAMILY_FIELD]: row[EDI_FAMILY_FIELD] });
-          savedIds.set(pk, {
-            id: record.id, terminationRole: row.terminationRole,
-            inferred: row.terminationEvidence === "coverage inferred",
-          });
-        }
-        if (row.terminationRole === "subscriber") terminationCounts.subscribers++;
-        if (row.terminationRole === "dependent") terminationCounts.dependents++;
-        if (row.terminationEvidence === "coverage inferred") terminationCounts.inferred++;
-      }
-      for (const row of rows) budget?.release(row);
-      // Confirms (or refuses) a high heap reading between batches.
-      await budget?.yield();
-      processed += batch.length;
-      if (keys.length > 0) {
-        await ctx.reportProgress(
-          Math.min(99, Math.round((processed / keys.length) * 100)),
-        );
-      }
-    }
-    budget?.log("phase-end", "Generating file rows", { milliseconds: Math.round(performance.now() - started), rowsSaved: saved });
-
-    // A dependent is never sent without its subscriber (operator rule, every
-    // carrier): its rows are held back from the file and listed on Deliver.
-    // QMSCO-only feeds omit subscribers on purpose and are not held back.
-    const orphans = familiesWithoutSubscriber(families);
-    for (const pk of dependentRowsWithoutSubscriber(families)) {
-      const held = savedIds.get(pk)!;
-      if (!await ctx.storage.wizards.deleteReportDataById(held.id))
-        throw new Error("A held-back dependent row could not be removed from the file. Regenerate before delivery.");
-      saved--;
-      if (held.terminationRole === "subscriber") terminationCounts.subscribers--;
-      if (held.terminationRole === "dependent") terminationCounts.dependents--;
-      if (held.inferred) terminationCounts.inferred--;
-    }
-    if (orphans.length) logger.warn("EDI generation held back dependents without a subscriber row", {
-      service: "trust-provider-edi", wizardId: ctx.wizardId, count: orphans.length,
-    });
-    const familyWarnings = {
-      count: orphans.length,
-      heldBack: true,
-      dependents: orphans.slice(0, FAMILY_WARNING_LIMIT),
-    };
-
-    // Generation scratch is finished with. Release it, and the first read's
-    // working evidence (start dates, excluded ids, candidates), before the
-    // final validation reads everything again: only what the comparison and
-    // the run summary need is kept, so the two reads never share the heap.
-    keys = [];
-    families.length = 0;
-    savedIds.clear();
-    ediCtx.coverageEvidence = undefined;
-    const firstRead = evidence && {
-      rule: evidence.rule, exclusions: evidence.exclusions, warnings: evidence.warnings,
-      chosenSources: evidence.chosenSources ?? [],
-      fingerprint: evidence.fingerprint, exclusionDigest: evidence.exclusionDigest,
-      staleMaintenance: evidence.staleMaintenance,
-    };
-    evidence = undefined;
-
+    let evidence = usesCoverage ? await readCoverageEvidence(ediCtx, plugin, ctx.reportProgress, "first-read") : undefined;
+    if (evidence) validateGeneration(ctx, evidence, savedChoices.length);
+    let output = await replaceFileRows(ctx, plugin, { ...ediCtx, coverageEvidence: evidence });
     let coverage: EdiCoverageRunSummary | null = null;
-    if (firstRead) {
-      // The complete list travels with the run, however long it is.
-      const entries: EdiCoverageEntry[] = [...firstRead.exclusions, ...firstRead.warnings];
-      for (let i = 0; i < entries.length; i++)
-        await ctx.storage.wizards.saveReportData(ctx.wizardId, `${COVERAGE_ENTRY_PK}${String(i).padStart(7, "0")}`, { coverageEntry: entries[i] });
-      for (let i = 0; i < firstRead.chosenSources.length; i++)
-        await ctx.storage.wizards.saveReportData(ctx.wizardId, `${COVERAGE_CHOICE_PK}${String(i).padStart(7, "0")}`, { coverageChoice: firstRead.chosenSources[i] });
-      // Only the fingerprint of the final read is kept.
-      const freshRead = await readCoverageEvidence(ediCtx, plugin,
+    if (evidence) {
+      // Drop all first-pass maps and lists before reading the population again.
+      const { fingerprint, maintenanceRevision, maintenanceChanged, staleMaintenance } = evidence;
+      evidence = undefined;
+      const fresh = await readCoverageEvidence(ediCtx, plugin,
         (percent, details) => ctx.reportProgress(percent, { ...details, phase: `Final evidence validation: ${details?.phase ?? ""}` }),
         "final-validation");
-      if (freshRead.fingerprint !== firstRead.fingerprint || freshRead.invalidatedChoices?.length)
-        throw new Error("Coverage evidence changed during generation. Check Coverage sources and regenerate; these rows are not available for delivery.");
-      coverage = coverageSummary(firstRead, acknowledgement);
+      const acknowledgement = validateGeneration(ctx, fresh, savedChoices.length);
+      // A population revision alone never changes the file. Refresh at most once,
+      // using the complete validation pass rather than waiting for a quiet interval.
+      const refreshed = fresh.fingerprint !== fingerprint;
+      if (refreshed) output = await replaceFileRows(ctx, plugin, { ...ediCtx, coverageEvidence: fresh });
+      await saveCoverageAudit(ctx, fresh);
+      fresh.maintenanceChanged ||= !!maintenanceChanged || maintenanceRevision !== fresh.maintenanceRevision;
+      fresh.staleMaintenance = peakStale(staleMaintenance, fresh.staleMaintenance);
+      coverage = coverageSummary(fresh, acknowledgement);
+      if (refreshed) coverage.evidenceRefreshed = true;
     }
+    const { saved, columns, terminationCounts, familyWarnings } = output;
     return {
       status: "completed",
       data: {

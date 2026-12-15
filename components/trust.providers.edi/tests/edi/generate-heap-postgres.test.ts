@@ -1,3 +1,4 @@
+import "./fixtures/coverage-classification";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
@@ -7,13 +8,13 @@ import { appendFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 // Opt-in (EDI_GENERATE_HEAP_PG=1), on the isolated cluster only:
-//   EDI_GENERATE_HEAP_PG=1 NODE_OPTIONS=--max-old-space-size=384 \
-//     npx vitest run -c vitest.wizard-isolated.config.ts tests/edi/generate-heap-postgres.test.ts
+//   EDI_GENERATE_HEAP_PG=1 NODE_OPTIONS="--max-old-space-size=384 --max-semi-space-size=8" \
+//     npx vitest run -c vitest.wizard-isolated.config.ts components/trust.providers.edi/tests/edi/generate-heap-postgres.test.ts
 // EDI_GENERATE_HEAP_PEOPLE sets the subscriber count (default 3,000). The whole
 // Generate step runs for real — first read, file rows, final validation — on
 // fictional people. It measures peak heap/RSS and proves refusals stay whole.
 const fixture = vi.hoisted(() => ({ logs: [] as Array<{ message: string; meta: any }> }));
-vi.mock("../../server/logger", () => {
+vi.mock("../../../../server/logger", () => {
   const record = (message: string, meta: any) => { if (meta?.service === "edi-coverage") fixture.logs.push({ message, meta }); };
   return {
     storageLogger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
@@ -136,18 +137,21 @@ describe.skipIf(process.env.EDI_GENERATE_HEAP_PG !== "1" || (databaseSourceInfo 
     expect(passes).toEqual(new Set(["first-read", "final-validation"]));
   }, 600_000);
 
-  it("still rejects evidence that changed between the first read and final validation", async () => {
+  it("replaces the file once with the newer maintained start found during validation", async () => {
     let changed = false;
     const run = await generate(async phase => {
       if (changed || !phase.startsWith("Final evidence validation")) return;
       changed = true;
-      await db.execute(sql`UPDATE trust_wmb SET employer_id = 'other-employer' WHERE id = 'wmb-c-s0000001'`);
+      await db.execute(sql`UPDATE denorm_span SET data = data || '{"continuityStartMonth":"2026-02-01"}'::jsonb WHERE denorm_id = 'denorm-s0000001'`);
     });
-    await db.execute(sql`UPDATE trust_wmb SET employer_id = 'employer' WHERE id = 'wmb-c-s0000001'`);
+    await db.execute(sql`UPDATE denorm_span SET data = data || '{"continuityStartMonth":"2026-01-01"}'::jsonb WHERE denorm_id = 'denorm-s0000001'`);
     report("changed evidence", run);
     expect(changed).toBe(true);
-    expect(String(run.error)).toMatch(/Coverage evidence changed during generation/);
-    expect(await storage.wizards.getById(run.wizardId)).toMatchObject({ data: expect.objectContaining({ reportMeta: null }) });
+    if (run.error) throw run.error;
+    expect(run.result).toMatchObject({ status: "completed", data: { reportMeta: { coverage: { evidenceRefreshed: true } } } });
+    const rows = await storage.wizards.getReportData(run.wizardId);
+    expect(rows).toHaveLength(PEOPLE + Math.floor(PEOPLE / 3));
+    expect(rows.find(row => row.pk === "wmb-c-s0000001")?.data).toMatchObject({ coverageStart: "20260201" });
   }, 600_000);
 
   it.each(["first-read", "final-validation"] as const)("refuses live memory that is really too large during the %s, with no output", async pass => {

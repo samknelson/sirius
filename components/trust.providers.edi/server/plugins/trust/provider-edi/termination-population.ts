@@ -16,7 +16,7 @@ import {
 } from "./termination-policy";
 import { readAsOfYmd } from "./base";
 import { maintainedTerminations } from "./maintained-coverage";
-import { assertCoverageEventsReady } from "./coverage-readiness";
+import { assertCoverageEventsReady, type CoverageReadinessResult } from "./coverage-readiness";
 
 export type Coverage = Pick<typeof trustWmb.$inferSelect,
   "id" | "workerId" | "benefitId" | "year" | "month" | "sourceRelationId" | "employerId"> & { employerSiriusId?: string | null };
@@ -246,6 +246,7 @@ export async function readTerminationEvidence(
   _onBatch?: (done: number, total: number, milliseconds: number) => Promise<void> | void,
   budget = new CoverageBudget(ctx.coverageCorrelation),
   choices?: ReadonlyMap<string, CoverageSourceChoiceInput>,
+  observe?: (sample: CoverageReadinessResult) => void,
 ): Promise<TerminationEvidence> {
   const policy = ctx.terminationPolicy ?? readTerminationPolicy(ctx.configData);
   const window = terminationWindow(readAsOfYmd(ctx), policy.months);
@@ -253,8 +254,8 @@ export async function readTerminationEvidence(
   const before = await assertCoverageEventsReady(ctx, benefitIds, window.firstEnd, window.report, includesEndings);
   const evidence = await maintainedTerminations(ctx, benefitIds, budget, choices);
   const after = await assertCoverageEventsReady(ctx, benefitIds, window.firstEnd, window.report, includesEndings);
-  if (before.revision !== after.revision)
-    throw new Error("Coverage changed while reading endings. Check Coverage sources again.");
+  observe?.(before);
+  observe?.(after);
   return evidence;
 }
 

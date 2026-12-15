@@ -17,7 +17,7 @@ import {
 } from "./coverage-conflicts";
 import { isEdiCobra } from "./coverage-segments";
 import { conflictRuleInForce } from "./coverage-settings";
-import { assertCoverageEventsReady, CoverageEventsNotReadyError, staleStartsError } from "./coverage-readiness";
+import { assertCoverageEventsReady, CoverageEventsNotReadyError, peakStale, staleStartsError, type CoverageReadinessResult } from "./coverage-readiness";
 import { readSegmentConflicts, resolveSegmentStarts } from "./coverage-starts";
 import { readTerminationEvidence, type TerminationCandidate } from "./termination-population";
 import { monthIndex, monthParts, monthStart, readTerminationPolicy, terminationWindow } from "./termination-policy";
@@ -94,8 +94,16 @@ export async function readCoverageEvidence(
     return { benefitIds, supplementalIds: supplemental.map(b => b.id).filter(id => !benefitIds.includes(id)) };
   });
 
-  const { population, revision, staleMaintenance } = await phase("Checking maintained coverage",
+  const initial = await phase("Checking maintained coverage",
     () => assertCoverageEventsReady(ctx, benefitIds, terminations ? window.firstEnd : window.report, window.report, terminations));
+  const { population, revision } = initial;
+  let staleMaintenance = initial.staleMaintenance;
+  let maintenanceChanged = false;
+  const observe = (sample: CoverageReadinessResult) => {
+    budget.check(sample.population);
+    maintenanceChanged ||= sample.revision !== revision;
+    staleMaintenance = peakStale(staleMaintenance, sample.staleMaintenance);
+  };
   budget.check(population);
 
   const relations = new Map<string, EvidenceRelation>();
@@ -122,7 +130,7 @@ export async function readCoverageEvidence(
 
   const termination = await phase("Reading termination evidence", async () => {
     const evidence = await readTerminationEvidence(ctx, benefitIds,
-      (processed, total) => report(null, { phase: "Reading termination evidence", processed, total }), budget, choiceMap);
+      (processed, total) => report(null, { phase: "Reading termination evidence", processed, total }), budget, choiceMap, observe);
     for (const relation of evidence.relations) relations.set(relation.id, relation);
     counts.terminationEvents = evidence.events.length;
     return evidence;
@@ -330,7 +338,7 @@ export async function readCoverageEvidence(
             `WMB ${id} has no computed coverage span yet while ${staleMaintenance.coverageSpans} coverage span record(s) are stale. ` +
             "Wait for Worker benefit coverage spans maintenance to finish computing stale records, then check Coverage sources again.");
         }
-        throw new Error(`WMB ${id}: coverage changed while it was being checked. Check Coverage sources again.`);
+        throw new CoverageEventsNotReadyError(`WMB ${id} has no usable computed coverage span. Check its coverage and rebuild the span.`);
       }
       counts.coverageMonthsRead += start.monthsRead;
       counts.monthsBeforeRunStart += start.monthsBeforeRunStart;
@@ -418,7 +426,7 @@ export async function readCoverageEvidence(
   const map = function* <T, U>(rows: readonly T[], to: (row: T) => U) { for (const row of rows) yield to(row); };
   const kept = (row: EvidenceRow) => !excludedIds.has(row.id);
   const fingerprint = await phase("Fingerprinting evidence", () => evidenceHashRecords({
-    context: [{ configId: ctx.configId, data: ctx.configData, input: ctx.input, policy, rule, revision }],
+    context: [{ configId: ctx.configId, data: ctx.configData, input: ctx.input, policy, rule }],
     coverage: retained.sort(byId),
     relations: [...relations.values()].sort(byId),
     terminationEvents: map(termination.events.sort(byId), e => ({ id: e.id, workerId: e.workerId,
@@ -435,13 +443,13 @@ export async function readCoverageEvidence(
   }));
   const finalReadiness = await assertCoverageEventsReady(ctx, benefitIds,
     terminations ? window.firstEnd : window.report, window.report, terminations);
-  if (revision !== finalReadiness.revision)
-    throw new Error("Coverage changed during this check. Check Coverage sources again before generating or delivering.");
+  observe(finalReadiness);
   budget.log("complete", "Evidence complete", {
     population, exclusions: exclusions.length, warnings: warnings.length,
     chosenSources: chosenSources.length, staleMaintenance: staleMaintenance.total,
   });
   return { rule, excludedIds, resolvedAnchorIds, starts, terminationCandidates, exclusions, warnings,
+    maintenanceRevision: finalReadiness.revision, maintenanceChanged,
     chosenSources, invalidatedChoices, exclusionDigest: digest, fingerprint, population, staleMaintenance, timings, budget };
 }
 

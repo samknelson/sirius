@@ -1,0 +1,27 @@
+# Merge tool: handle two workers holding the same ID type
+
+For: Replit (S2, bao-stg 8988d95e1). Bug found by Mitchell testing merges from Possible duplicates.
+
+## Problem
+
+Merging blocks with: "Worker IDs (worker_ids): both workers have a record with the same key (worker_ids_worker_id_type_id_unique). Resolve the duplicate record by hand first."
+
+`worker_ids` has two unique keys: (type_id, value) and **(worker_id, type_id)** (migration 1126, `shared/schema.ts`). The catalog rule `"worker_ids.worker_id": { action: "repoint" }` in `components/worker.merge/server/storage/catalog.ts` has no collision rule. Its comment says "both workers' values are kept", which only accounts for the first key. Whenever both workers hold an ID of the same type, the repoint violates (worker_id, type_id) and the preview blocks.
+
+That's common for real duplicates. Employee IDs are one type per employer ("<Employer> Employee ID", from load-employee-ids.ts), so two records of the same person reported by the same employer usually both have one. The four system SSN types (Reported SSN unconfirmed, Incorrectly reported SSN, Previous SSN, Alternate tax ID) collide the same way. Staff shouldn't have to delete IDs by hand before merging.
+
+## Fix: collision rule `worker-id-type` for worker_ids
+
+For each type both workers hold:
+- **Same value:** drop the duplicate's row (it can't happen under (type, value), but handle it anyway).
+- **Different values, ordinary type** (employee IDs and other non-system types): keep the kept worker's row and drop the duplicate's. Save the dropped row in the audit snapshot. List it in the preview under "What else will happen" and on the results page under "Duplicate records removed", for example: "Hilton Employee ID: kept 10442; the duplicate's 99817 was removed." It's a notice, not a block. Staff who want the other value can edit the kept worker's ID afterward.
+- **Different values, system SSN type:** both numbers matter to the fund, so don't silently drop one. Keep the kept worker's row, save the duplicate's in the audit snapshot, and open a Worker Identity Review item on the kept worker: "Merged duplicate had a different <type>: ending NNNN". Show it as a notice in the preview.
+- **Types only one worker holds:** repoint as today.
+
+Also fix the catalog comment. Check the other `repoint` rules with no collision setting for a second unique key the catalog missed. A test that reads every unique index on each FK table and fails when a rule has no collision handling for it would catch the next one.
+
+## Tests
+
+- Both workers have the same employer's Employee ID with different values: the merge runs, the kept worker's ID stays, and the duplicate's is in the audit snapshot and on the results page.
+- Both have Reported SSN (unconfirmed) with different values: the merge runs and a review item is opened.
+- Employee IDs from different employers: both move to the kept worker.

@@ -96,7 +96,7 @@ function Acknowledgement({ review, locked, pending, onAcknowledge }: {
     <span className="break-words">
       Exclusion list acknowledged by {review.acknowledgement.acknowledgedBy} · <time dateTime={review.acknowledgement.acknowledgedAt}>
         {formatWhen(review.acknowledgement.acknowledgedAt)}</time>. Select Next to continue to Generate.
-      Generation reads coverage again and stops if this list has changed.
+      Generation requires acknowledgement for any new or changed exclusions.
     </span>
   </p>;
   return <div className="space-y-3 rounded-md border border-destructive/50 p-4">
@@ -281,7 +281,7 @@ export function CoverageSources({ wizardId, data }: WizardStepComponentProps) {
           <p className="rounded-md bg-muted/50 p-4 text-sm">Not applicable. This hours-only configuration does not read coverage sources.</p>}
         {current && <div className="space-y-3">
           <p className="rounded-md bg-muted/50 p-3 text-sm" data-testid="text-coverage-rule">{current.rule ? RULE_TEXT[current.rule] : ""}</p>
-          <StaleMaintenanceNotice staleMaintenance={current.staleMaintenance} phase="check" />
+          <StaleMaintenanceNotice staleMaintenance={current.staleMaintenance} maintenanceChanged={current.maintenanceChanged} phase="check" />
           {invalidatedChoices.length > 0 && <Alert variant="destructive" data-testid="alert-invalidated-choices">
             <AlertTriangle className="h-4 w-4" />
             <AlertDescription>
@@ -375,7 +375,10 @@ export function CoverageSources({ wizardId, data }: WizardStepComponentProps) {
           {current.generated.exclusionDigest === current.exclusionDigest
             ? ", the same list shown above." : ". The list above has changed since; regenerate before sending."}{" "}
           {RULE_TEXT[current.generated.rule]}
-        </CardDescription></CardHeader>
+        </CardDescription>
+        <StaleMaintenanceNotice phase="generated" staleMaintenance={current.generated.staleMaintenance}
+          maintenanceChanged={current.generated.maintenanceChanged} evidenceRefreshed={current.generated.evidenceRefreshed} />
+      </CardHeader>
     </Card>}
     {!!review.data?.legacyDecisions?.length && <Card>
       <CardHeader><CardTitle className="text-base">Earlier manual source decisions</CardTitle>

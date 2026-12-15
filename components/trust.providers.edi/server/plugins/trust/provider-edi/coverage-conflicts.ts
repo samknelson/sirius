@@ -328,7 +328,9 @@ export interface CoverageEvidence {
   fingerprint: string;
   /** People with coverage in the months this run reads. */
   population: number;
-  /** Stale (recompute-pending) maintenance counts observed during the check. */
+  /** Population-wide revision, deliberately excluded from the file fingerprint. */
+  maintenanceRevision?: string;
+  maintenanceChanged?: boolean;
   staleMaintenance?: EdiStaleMaintenanceSummary;
   /** Per-phase wall time, in the order the phases ran. */
   timings: { phase: string; milliseconds: number }[];
