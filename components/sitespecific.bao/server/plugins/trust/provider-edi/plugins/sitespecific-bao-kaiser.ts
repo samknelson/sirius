@@ -1,3 +1,5 @@
+import type { BaoPremiumCoverageTier } from "@shared/schema";
+import { logger } from "../../../../../../../server/logger";
 import {
   registerTrustProviderEdiPlugin,
   type TrustProviderEdiContext,
@@ -10,6 +12,7 @@ import {
   padSsn,
   phoneDigits,
   readAsOfYmd,
+  effectiveBenefitSiriusIds,
   buildMemberUnits,
   displayName,
   postalFields,
@@ -114,6 +117,21 @@ export function kaiserEncodeNumber(amount: number, width = 7): string {
   const negatives = ["}", "J", "K", "L", "M", "N", "O", "P", "Q", "R"];
   const overpunch = amount < 0 ? negatives[lastDigit] : positives[lastDigit];
   return digits.slice(0, -1) + overpunch;
+}
+
+/** Legacy Kaiser ssn(): digits only, zero-filled to 9; missing → "000000000". */
+export function kaiserSsn(ssn: unknown): string {
+  return padSsn(ssn) || "000000000";
+}
+
+/** Subscriber coverage tier for Kaiser monthly premium lookup (same rule as sitespecific-bao-premium). */
+export function kaiserPremiumTier(dependentCount: number): BaoPremiumCoverageTier {
+  const coveredCount = 1 + dependentCount;
+  return coveredCount >= 3 ? "3+" : coveredCount === 2 ? "2" : "1";
+}
+
+function formatDuesDollars(amount: number): string {
+  return `$${amount.toFixed(2)}`;
 }
 
 /**
@@ -237,6 +255,7 @@ registerTrustProviderEdiPlugin({
       { id: "gender", header: "Gender", type: "string", width: 80 },
       { id: "coverageStart", header: "Coverage Start", type: "string", width: 110 },
       { id: "coverageEnd", header: "Coverage End", type: "string", width: 110 },
+      { id: "duesAmountDisplay", header: "Dues Amount", type: "string", width: 110 },
       { id: "enrollmentUnit", header: "Enrollment Unit", type: "string", width: 110 },
       { id: "city", header: "City", type: "string", width: 130 },
       { id: "state", header: "State", type: "string", width: 60 },
@@ -249,13 +268,70 @@ registerTrustProviderEdiPlugin({
     const units = await buildMemberUnits(keys, ctx);
     const out: Array<Record<string, unknown>> = [];
 
+    const asOfMonth = readAsOfYmd(ctx).slice(0, 7);
+    const asOfMonthStart = `${asOfMonth}-01`;
+    const benefitSiriusId = effectiveBenefitSiriusIds(ctx, ["K"])[0] ?? "K";
+
+    const trustBenefitsStorage = ctx.storage?.trustBenefits;
+    const premiumRatesStorage = ctx.storage?.baoPremiumRates;
+
+    let kaiserBenefitId: string | null = null;
+    if (units.length > 0 && premiumRatesStorage) {
+      if (trustBenefitsStorage) {
+        const allBenefits = await trustBenefitsStorage.getAllTrustBenefits();
+        kaiserBenefitId = allBenefits.find((b) => b.siriusId === benefitSiriusId)?.id ?? null;
+      } else {
+        kaiserBenefitId = units[0]?.wmb.benefitId ?? null;
+      }
+      if (!kaiserBenefitId) {
+        logger.warn("Kaiser benefit not found for EDI dues lookup; emitting zero dues amount", {
+          service: "sitespecific-bao-kaiser",
+          benefitSiriusId,
+          asOfMonth,
+        });
+      }
+    }
+
+    const tierRateCache = new Map<BaoPremiumCoverageTier, number | null>();
+    const missingRateWarned = new Set<BaoPremiumCoverageTier>();
+    const getSubscriberDues = async (tier: BaoPremiumCoverageTier): Promise<number> => {
+      if (!kaiserBenefitId || !premiumRatesStorage) return 0;
+      if (!tierRateCache.has(tier)) {
+        const rate = await premiumRatesStorage.getEffectiveRate(
+          kaiserBenefitId,
+          tier,
+          asOfMonthStart,
+        );
+        tierRateCache.set(tier, rate ? Number(rate.rate) : null);
+      }
+      const cached = tierRateCache.get(tier);
+      if (cached == null) {
+        if (!missingRateWarned.has(tier)) {
+          missingRateWarned.add(tier);
+          logger.warn("Missing Kaiser premium rate for EDI batch; emitting zero dues amount", {
+            service: "sitespecific-bao-kaiser",
+            benefitSiriusId,
+            benefitId: kaiserBenefitId,
+            coverageTier: tier,
+            asOfMonth,
+          });
+        }
+        return 0;
+      }
+      return cached;
+    };
+
+    const zeroDuesEncoded = kaiserEncodeNumber(0);
+
     for (const unit of units) {
       const { wmb, subscriber } = unit;
-      const subscriberSsn = padSsn(subscriber.ssn);
+      const subscriberSsn = kaiserSsn(subscriber.ssn);
       const coverageStartYmd =
         unit.coverageStartYmd < COVERAGE_START_FLOOR
           ? COVERAGE_START_FLOOR
           : unit.coverageStartYmd;
+      const subscriberTier = kaiserPremiumTier(unit.dependents.length);
+      const subscriberDues = await getSubscriberDues(subscriberTier);
 
       const shared = {
         regionCode: cfg.regionCode,
@@ -269,15 +345,14 @@ registerTrustProviderEdiPlugin({
         // Monthly benefit records have no end date; coverage is open,
         // matching how an election with null endYmd encoded (blank).
         coverageEnd: "",
-        // Premiums are not modeled here yet; the legacy generator encodes
-        // the (zero) amount, producing "000000{".
-        duesAmount: kaiserEncodeNumber(0),
       };
 
       // Subscriber record ("A").
       out.push({
         pk: wmb.id,
         ...shared,
+        duesAmount: kaiserEncodeNumber(subscriberDues),
+        duesAmountDisplay: formatDuesDollars(subscriberDues),
         recordCode: "A",
         memberSsn: subscriberSsn,
         memberName: displayName(subscriber),
@@ -294,14 +369,17 @@ registerTrustProviderEdiPlugin({
 
       // Dependent records ("D") — dependents carry their own address and
       // phone (legacy generator reads them from the member's record).
+      // Dependents have no premium tier, so duesAmount is always "000000{".
       for (const dep of unit.dependents) {
         out.push({
           pk: `${wmb.id}:${dep.relationId}`,
           ...shared,
+          duesAmount: zeroDuesEncoded,
+          duesAmountDisplay: "",
           coverageStart: ymdCompact(dep.coverageStartYmd < COVERAGE_START_FLOOR ? COVERAGE_START_FLOOR : dep.coverageStartYmd),
           enrollmentUnit: dep.isCobra ? "7000" : "0000",
           recordCode: "D",
-          memberSsn: padSsn(dep.ssn),
+          memberSsn: kaiserSsn(dep.ssn),
           memberName: displayName(dep),
           accountRole: accountRole(dep.relationSiriusId),
           lastName: dep.familyName ?? "",

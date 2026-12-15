@@ -1,0 +1,80 @@
+# Replit spec: Kaiser eligibility file, populate "Current Dues Amount"
+
+Branch: bao-replit-main (checked at 7aeac8583, Dec 15 2026)
+File: `components/sitespecific.bao/server/plugins/trust/provider-edi/plugins/sitespecific-bao-kaiser.ts`
+
+## Problem
+`processBatch` hardcodes `duesAmount: kaiserEncodeNumber(0)` (comment: "Premiums are not modeled here yet").
+Every record therefore carries `000000{` (zero) in Current Dues Amount, where S1 sent the subscriber's monthly premium.
+
+## How S1 does it (grievance repo)
+- `sirius_smf/reports/edi_kaiser.inc` → `$row['Current Dues Amount'] = kaiser_encode_number(edi_premium_amt($context))`.
+- `edi_premium_amt` (sirius_trust.provider_edi.inc) = the rate for the record's tier, from per-run report parameters `premium_rates[single|single+1|family|no_coverage]` typed in by staff.
+- Tier (`edi_premium_tier` in edi_kaiser.inc), subscriber records only:
+  - subscriber has a coverage end date → `no_coverage`
+  - 0 covered dependents → `single`; 1 → `single+1`; 2+ → `family`
+  - dependents counted = dependent records in this same file run (terminated dependents already removed).
+- Dependent records have no tier, so their amount is empty and encodes as `000000{`.
+- Encoding: cents, last digit replaced by signed overpunch, zero-padded to 7. S2's `kaiserEncodeNumber` already matches.
+
+## Change
+S2 already stores effective-dated premiums in `sitespecific_bao_premium_rates` (benefit_id, coverage_tier "1" / "2" / "3+", rate, effective_ymd), used by the `sitespecific-bao-premium` charge plugin. Use the same table instead of per-run inputs.
+
+1. Subscriber ("A") record:
+   - `coveredCount = 1 + unit.dependents.length`
+   - `tier = coveredCount >= 3 ? "3+" : coveredCount === 2 ? "2" : "1"` (same rule as sitespecific-bao-premium.ts; S1 single / single+1 / family)
+   - `rate = await storage.baoPremiumRates.getEffectiveRate(kaiserBenefitId, tier, <first day of the as-of month>)`
+   - `duesAmount = kaiserEncodeNumber(rate ? Number(rate.rate) : 0)`
+   - Resolve the Kaiser benefit id once per batch (config `benefitSiriusId`, default "K"), not per row.
+2. Dependent ("D") records: keep `kaiserEncodeNumber(0)` → `000000{` (matches S1).
+3. No rate found for a tier/month: emit `000000{` and log one warning per batch naming the tier and month, so a missing rate is visible instead of silent.
+4. S1's `no_coverage` tier is not needed: S2 Kaiser records always have a blank coverage end.
+5. Add `duesAmount` ("Dues Amount") to `getColumns()` so staff can see it in the preview grid, shown decoded as dollars if easy, otherwise the encoded value.
+
+## Tests
+- kaiserEncodeNumber(512.34) === "005123D"; (0) === "000000{" (existing).
+- Subscriber with 0 / 1 / 3 dependents picks tier "1" / "2" / "3+" and the rate effective on the as-of month (pick the latest effective_ymd <= month start).
+- Dependent rows always "000000{".
+- Missing rate → "000000{" plus warning.
+
+## Check after deploy (S2 DB, read-only)
+```sql
+-- Kaiser premium rates loaded in S2
+select r.coverage_tier, r.rate, r.effective_ymd
+from sitespecific_bao_premium_rates r
+join trust_benefits b on b.id = r.benefit_id
+where b.sirius_id = 'K'
+order by r.effective_ymd desc, r.coverage_tier;
+```
+Then regenerate the Kaiser file for a month and compare a few subscriber rows (by worker id) with the S1 file for the same month.
+
+---
+
+# Part 2: zero-fill a missing SSN (Mitchell, Dec 15)
+
+## Problem
+When a member has no SSN, S1 writes `000000000` in the Kaiser .txt file. S2 writes 9 spaces.
+Example, Member SSN position (after Subscriber SSN 123456789):
+- S1: `123456789000000000`
+- S2: `123456789` followed by blanks
+
+## Cause
+- S1 `edi_kaiser.inc` overrides `ssn()`: it strips non-digits, then left-pads with zeros to 9 characters (`while (strlen($str) < 9) $str = "0$str"`). An empty SSN becomes `000000000`. This applies to both Subscriber SSN and Member SSN.
+- S2 Kaiser uses the shared `padSsn()` in `components/trust.providers.edi/server/plugins/trust/provider-edi/base.ts`, which returns `""` when there are no digits. `encodeFixedWidthRow` then pads it with spaces.
+
+## Change (Kaiser only)
+In `sitespecific-bao-kaiser.ts`, add a local helper and use it for `subscriberSsn` (shared) and every `memberSsn` (subscriber and dependent records):
+
+```ts
+/** Legacy Kaiser ssn(): digits only, zero-filled to 9; missing → "000000000". */
+function kaiserSsn(ssn: unknown): string {
+  return padSsn(ssn) || "000000000";
+}
+```
+
+Do NOT change the shared `padSsn()`: S1's base `ssn()` does not zero-fill, so other carrier files keep their current blank behaviour.
+
+## Tests
+- kaiserSsn(null) === "000000000"; kaiserSsn("") === "000000000"
+- kaiserSsn("123-45-678") === "012345678"; kaiserSsn("123456789") === "123456789"
+- An encoded Kaiser row for a dependent with no SSN has `000000000` in the Member SSN position.

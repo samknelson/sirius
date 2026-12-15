@@ -1,0 +1,73 @@
+# Spec: Payment ledger rows use posting time as `ledger.date`
+
+Status: draft, for review
+Scope: the payment charge plugin (`paymentSimpleAllocation`), the payment type correction path, and the ledger upsert they share.
+Out of scope: I&P calculation (specified separately once this lands; it will read `ledger_payments.date_received`).
+
+## 1. Summary
+
+For ledger rows created by a payment, `ledger.date` is the time the row is written to the ledger (posting time). It is no longer copied from the payment's received date. The payment record keeps `date_received` as the business receipt date. Nothing about the payment's accrual statement month changes.
+
+## 2. Current behavior
+
+- `paymentSimpleAllocation.ts` line 77: `transactionDate = dateReceived || dateCleared || new Date()`. The ledger row's `date` therefore equals the received date.
+- `payment-type-correction.ts` line 62: `effectiveDate = dateReceived || dateCleared`, written to `date` at line 72.
+- `storage/ledger.ts` `bulkCreate` (around line 1898): on conflict with `(chargePlugin, chargePluginKey)` it overwrites `date` with `excluded.date`. Every re-save of a payment rewrites the row, so under the current rule a re-save just rewrites the same received date.
+- `PaymentForm.tsx` lets users edit `dateReceived`, so received dates can be backdated.
+
+## 3. Requirements
+
+R1. A newly created payment ledger row sets `date` to the time it is written.
+
+R2. A re-save that does not change the row's economic content keeps the existing `date`. Economic content means: `amount`, `eaId`, `statementYmd`, and the sign (charge vs credit). A memo edit, a `dateReceived` edit, or any other save that leaves these unchanged must not move the row.
+
+R3. A re-save that changes economic content sets `date` to the time of that change. The change is a new cash-basis event and belongs to the period in which it was made.
+
+R4. `dateReceived` is never written into `ledger.date`. It stays on `ledger_payments` and feeds I&P.
+
+R5. The payment's `statementYmd` is unchanged by this spec. Accrual behavior stays as it is (see section 5).
+
+R6. Cash-basis queries (invoice cash sections, closing balances) use `ledger.date`.
+
+## 4. Behavior by case
+
+| Case | `ledger.date` after the change |
+|---|---|
+| Payment cleared, allocation row created | Time the row is written |
+| Payment cleared, then re-saved with only a memo change | Unchanged |
+| Payment re-saved with `dateReceived` backdated | Unchanged (R4, R2) |
+| Amount changed on a cleared payment | Time of the change (R3) |
+| Allocation moved to another statement month | Time of the change (R3) |
+| Payment status moves to canceled and the row is deleted | Row removed; no date to keep |
+| Payment moves back to cleared after cancellation | New row, time of re-creation |
+| `dateReceived` null, `dateCleared` set | Time the row is written (dateCleared is not used as posting time) |
+| Payment has no allocation (`allocated` false) | No ledger row yet; the row is created at allocation time |
+
+## 5. statementYmd
+
+The current code sets `statementYmd` from the received date when no allocation month is given (`dateToYmd(transactionDate)`). After this change, that expression must keep using the received date, not posting time. Otherwise a late-entered payment would move from its accrual month to the posting month, which this spec does not intend.
+
+Implementation: compute `statementYmd` from `dateReceived || dateCleared` (falling back to the posting time only when both are null), and compute `date` from posting time. The two are separate variables.
+
+Decision needed: confirm this with the accounting owner before building. Alternative: statementYmd from posting time. That would change accrual results and is not recommended.
+
+## 6. Implementation outline
+
+1. In `paymentSimpleAllocation.ts`, split `transactionDate` into `postingDate` (new `Date()` at write time) and `receiptDate` (`dateReceived || dateCleared`). Use `receiptDate` for `statementYmd` and `postingDate` for `transactionDate`.
+2. In `bulkCreate`'s upsert, replace the unconditional `date: sqlRaw excluded.date` with a conditional: keep the existing `date` unless `amount`, `ea_id`, `statement_ymd`, or the sign changed. This needs to be a SQL `CASE` in the `set` clause comparing old and new values, so the existing row's date survives when nothing economic changed.
+3. In `payment-type-correction.ts`, apply the same rule to `effectiveDate` on line 62 and line 72.
+4. The default `new Date()` fallbacks stay.
+5. Make no change to `ledger.update` (`storage/ledger.ts` around line 1938) except as needed to respect R2 for direct edits to the `date` field. Direct edits are out of scope unless the UI exposes them.
+
+## 7. Historical data
+
+Rows written before this change keep the received date as `date`. This spec does not backfill them, because the true posting time was never recorded. Cash-basis views for past periods will therefore use received dates. Those views must say so (see the I&P spec, to follow).
+
+## 8. Tests
+
+T1. Create a cleared payment with `dateReceived` in the prior month. The ledger row's `date` is today, and `statementYmd` is the prior month.
+T2. Re-save with a memo change only. `date` is unchanged.
+T3. Re-save with `dateReceived` changed to an earlier date. `date` is unchanged.
+T4. Re-save with `amount` changed. `date` moves to the save time.
+T5. Re-save with the allocation moved to a different statement month. `date` moves to the save time, and `statementYmd` follows the allocation.
+T6. Correction path
