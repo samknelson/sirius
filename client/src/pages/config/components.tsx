@@ -786,7 +786,7 @@ export default function ComponentsConfigPage() {
       )}
 
       <Dialog open={!!pendingAction} onOpenChange={(open) => !open && handleCancelAction()}>
-        <DialogContent>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               {pendingAction?.enabled ? (
