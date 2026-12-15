@@ -7,9 +7,10 @@ integrations = ["javascript_object_storage:1.0.0"]
 channel = "stable-25_05"
 
 [deployment]
-deploymentTarget = "autoscale"
+deploymentTarget = "gce"
 run = ["npm", "run", "start"]
 build = ["npm", "run", "build"]
+ignorePorts = false
 
 [workflows]
 runButton = "Project"
