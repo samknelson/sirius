@@ -1,10 +1,11 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "wouter";
-import { ArrowLeft, BookOpen } from "lucide-react";
+import { ArrowLeft, BookOpen, Search, X } from "lucide-react";
 import type { ResolvedCatalog, ResolvedCatalogEntry } from "@shared/catalog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePageTitle } from "@/contexts/PageTitleContext";
 import { AUDIENCE_LABEL, useCatalogQuery } from "@/hooks/useCatalogQuery";
@@ -83,9 +84,14 @@ function EntryCard({ entry }: { entry: ResolvedCatalogEntry }) {
 
 export default function CatalogDetailConfigPage() {
   const { catalogId = "" } = useParams<{ catalogId: string }>();
+  const [filterText, setFilterText] = useState("");
   const { data, isLoading, isError, error } = useCatalogQuery<{ catalog: ResolvedCatalog }>(
     `/api/catalogs/${encodeURIComponent(catalogId)}`,
   );
+
+  useEffect(() => {
+    setFilterText("");
+  }, [catalogId]);
 
   const catalog = data?.catalog;
   usePageTitle(catalog?.label ?? "Catalog");
@@ -99,6 +105,16 @@ export default function CatalogDetailConfigPage() {
       ),
     [catalog?.entries],
   );
+
+  const normalizedFilter = filterText.trim().toLowerCase();
+  const filteredEntries = useMemo(() => {
+    if (!normalizedFilter) return entries;
+    return entries.filter((entry) =>
+      [entry.name, entry.id, entry.description, entry.component].some((value) =>
+        value?.toLowerCase().includes(normalizedFilter),
+      ),
+    );
+  }, [entries, normalizedFilter]);
 
   return (
     <div className="space-y-6">
@@ -160,11 +176,51 @@ export default function CatalogDetailConfigPage() {
               component that is switched off.
             </p>
           ) : (
-            <div className="space-y-4">
-              {entries.map((entry) => (
-                <EntryCard key={entry.id} entry={entry} />
-              ))}
-            </div>
+            <>
+              <div className="space-y-2">
+                <div className="relative max-w-md">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    type="text"
+                    placeholder="Filter by name, ID, description, or component..."
+                    aria-label="Filter catalog entries"
+                    value={filterText}
+                    onChange={(e) => setFilterText(e.target.value)}
+                    className="pl-9 pr-9"
+                    data-testid="input-filter-catalog-entries"
+                  />
+                  {filterText && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7 text-muted-foreground hover:text-foreground"
+                      onClick={() => setFilterText("")}
+                      aria-label="Clear filter"
+                      data-testid="button-clear-catalog-entries-filter"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground" data-testid="text-catalog-entries-count">
+                  Showing {filteredEntries.length} of {entries.length}{" "}
+                  {entries.length === 1 ? "entry" : "entries"}
+                </p>
+              </div>
+
+              {filteredEntries.length === 0 ? (
+                <p className="text-muted-foreground" data-testid="text-no-matching-entries">
+                  No entries match "{filterText.trim()}".
+                </p>
+              ) : (
+                <div className="space-y-4">
+                  {filteredEntries.map((entry) => (
+                    <EntryCard key={entry.id} entry={entry} />
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </>
       )}
