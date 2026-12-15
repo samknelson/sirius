@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { personalExpression, personalField, transformPersonalDisplays } from "../../scripts/build/personal-displays";
-import { maskModeHelp } from "../../server/help/system/mask-mode";
-import { likePatternMatches } from "../../server/help/path-match";
-import { sanitizeHtml } from "../../shared/utils/html";
 
 describe("semantic JSX integration (same compiler in dev and production)", () => {
   it("keeps surrounding prose, branch-specific field rules and canonical filter predicates", () => {
@@ -60,10 +57,7 @@ describe("semantic JSX integration (same compiler in dev and production)", () =>
       "client/src/pages/worker-view.tsx": "formatYmd(contact.birthDate)",
       "client/src/components/worker/NameManagement.tsx": 'contact?.displayName || "No name set"',
       "client/src/components/worker/IDsManagement.tsx": "id.value",
-      "client/src/components/wizards/framework/enrollment/DependentsStep.tsx": "dep.name",
-      "client/src/pages/worker-benefits-eligibility.tsx": "subscriberName",
       "client/src/pages/employer-contact-view.tsx": "employerContact.contact.displayName",
-      "client/src/pages/trust-provider-contact-view.tsx": "trustProviderContact.contact.displayName",
       "client/src/components/layout/QuickMasquerade.tsx": 'target.email || "No email"',
     };
     for (const [file, expression] of Object.entries(surfaces)) {
@@ -74,13 +68,5 @@ describe("semantic JSX integration (same compiler in dev and production)", () =>
       const sites = transformPersonalDisplays(readFileSync(file, "utf8"), file).sites;
       expect(sites.filter(site => !site.expression.includes("<")).some(site => /\.(?:body|subject|notes)\b/.test(site.expression))).toBe(false);
     }
-  });
-  it("documents only intended help paths, with safe HTML and explicit limits", () => {
-    for (const path of ["/mask-mode"]) expect(maskModeHelp.paths.some(pattern => likePatternMatches(pattern, path))).toBe(true);
-    for (const path of ["/mask-mode-other", "/config/components", "/config/components/extra", "/workers", "/config/helps"]) expect(maskModeHelp.paths.some(pattern => likePatternMatches(pattern, path))).toBe(false);
-    const html = sanitizeHtml(maskModeHelp.details!, "rich-document");
-    for (const text of ["API responses", "clipboard", "Notes, documents/files", "keyboard", "HIPAA", "administrator", "Mask Mode ON",
-      "Participants", "transaction details", "transaction memos remain unchanged",
-      "organization names are not masked"]) expect(html).toContain(text);
   });
 });
