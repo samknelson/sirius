@@ -1,19 +1,4 @@
 import { Suspense, useCallback, type ComponentType, type ReactNode } from "react";
-
-/** Named slot contributions used as providers; missing contributions preserve the host children. */
-export function ComponentWrappers({ name, props, children, loadingFallback }: {
-  name: string; props: Record<string, unknown>; children: ReactNode;
-  /** Mutation-flow overrides must not briefly expose the host's alternate form. */
-  loadingFallback?: ReactNode;
-}) {
-  const { hasComponent } = useAuth();
-  return componentBrowserContributions.flatMap(c => c.slots ?? [])
-    .filter(slot => slot.slot === name && hasComponent(slot.component))
-    .reduceRight<ReactNode>((content, slot) => {
-      const Provider = slot.section;
-      return <Suspense key={slot.component} fallback={loadingFallback === undefined ? content : loadingFallback}><Provider {...props}>{content}</Provider></Suspense>;
-    }, children);
-}
 import type { NavItem, NavSection } from "../config/navigation-registry";
 import { componentBrowserContributions } from "../generated/component-contributions";
 import { useAuth } from "../contexts/AuthContext";
@@ -21,6 +6,31 @@ import type { DispatchUiContribution } from "./dispatch-contributions";
 import type { DashboardPluginProps } from "../plugins/dashboard/registry";
 import type { WizardHeaderProps, WizardStepComponentProps } from "../components/wizards/framework/types";
 import type { WizardLaunchComponentProps } from "../plugins/wizards/registry";
+
+export interface ComponentSlotContribution {
+  slot: string;
+  component: string;
+  section: ComponentType<any>;
+  /**
+   * Optional placement weight within the named slot. Lower numbers render first
+   * (and wrap outermost in `ComponentWrappers`). Omitted or non-finite values
+   * sort after explicitly ordered contributions, preserving discovery order on ties.
+   */
+  order?: number;
+}
+
+/** Named slot contributions used as providers; missing contributions preserve the host children. */
+export function ComponentWrappers({ name, props, children, loadingFallback }: {
+  name: string; props: Record<string, unknown>; children: ReactNode;
+  /** Mutation-flow overrides must not briefly expose the host's alternate form. */
+  loadingFallback?: ReactNode;
+}) {
+  const sections = useComponentSlots(name);
+  return sections.reduceRight<ReactNode>((content, slot, i) => {
+    const Provider = slot.section;
+    return <Suspense key={`${slot.component}:${i}`} fallback={loadingFallback === undefined ? content : loadingFallback}><Provider {...props}>{content}</Provider></Suspense>;
+  }, children);
+}
 
 export interface WizardRecordViewContext {
   id: string;
@@ -67,9 +77,10 @@ export interface ComponentBrowserContributions {
   /**
    * Sections a component places in a named slot of another component's page,
    * so a parent page never imports its dependents. Rendered only while
-   * `component` is enabled; lazy-load the section.
+   * `component` is enabled; lazy-load the section. Set `order` to control
+   * placement independently of component discovery order.
    */
-  slots?: { slot: string; component: string; section: ComponentType<any> }[];
+  slots?: ComponentSlotContribution[];
   /** Snapshot renderers keyed by the persisted entity type. */
   snapshotRenderers?: { entityType: string; renderer: ComponentType<any> }[];
 }
@@ -101,11 +112,32 @@ export function useWizardRecordView(wizard: WizardRecordViewContext | undefined)
   return views[0];
 }
 
+function slotWeight(order: number | undefined): number {
+  return typeof order === "number" && Number.isFinite(order) ? order : Number.POSITIVE_INFINITY;
+}
+
+/** Filters enabled contributions for a named slot and sorts them deterministically by ascending `order`. */
+export function resolveSlotContributions(
+  contributions: readonly ComponentBrowserContributions[],
+  name: string,
+  hasComponent: (component: string) => boolean,
+): ComponentSlotContribution[] {
+  return contributions
+    .flatMap(p => p.slots ?? [])
+    .filter(s => s.slot === name && hasComponent(s.component))
+    .map((slot, index) => ({ slot, index }))
+    .sort((a, b) => {
+      const aWeight = slotWeight(a.slot.order);
+      const bWeight = slotWeight(b.slot.order);
+      if (aWeight !== bWeight) return aWeight < bWeight ? -1 : 1;
+      return a.index - b.index;
+    })
+    .map(({ slot }) => slot);
+}
+
 function useComponentSlots(name: string) {
   const { hasComponent } = useAuth();
-  return componentBrowserContributions
-    .flatMap(p => p.slots ?? [])
-    .filter(s => s.slot === name && hasComponent(s.component));
+  return resolveSlotContributions(componentBrowserContributions, name, hasComponent);
 }
 
 /** Availability follows installed contributions, never just a retained switch. */
@@ -113,8 +145,8 @@ export function useComponentSlotAvailable(name: string): boolean {
   return useComponentSlots(name).length > 0;
 }
 
-/** Renders every enabled component's section for a named page slot, in contribution order. */
+/** Renders every enabled component's section for a named page slot, sorted by ascending `order`. */
 export function ComponentSlot<Props extends object>({ name, props }: { name: string; props: Props }) {
   const sections = useComponentSlots(name);
-  return <Suspense fallback={null}>{sections.map(({ section: Section }, i) => <Section key={i} {...props} />)}</Suspense>;
+  return <Suspense fallback={null}>{sections.map(({ component, section: Section }, i) => <Section key={`${component}:${i}`} {...props} />)}</Suspense>;
 }

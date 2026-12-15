@@ -25,7 +25,7 @@ export const contributions: ComponentBrowserContributions = {
     item: { path: "/admin/debug/event-bus", label: "Event Bus", icon: Radio, testId: "nav-admin-debug-event-bus", permission: "admin", requiresComponent: "debug" },
   }],
   slots: [
-    { slot: "header.actions", component: "debug", section: lazy(() => import("./components/QuickMasquerade").then(m => ({ default: m.QuickMasquerade }))) },
+    { slot: "header.actions", component: "debug", order: 20, section: lazy(() => import("./components/QuickMasquerade").then(m => ({ default: m.QuickMasquerade }))) },
     { slot: RECORD_ACTIONS_SLOT, component: "debug", section: lazy(() => import("./components/DebugRecordViewer").then(m => ({ default: m.DebugRecordViewer }))) },
     { slot: ELIGIBLE_WORKER_ACTIONS_SLOT, component: "debug", section: lazy(() => import("./components/EligibleWorkersSql")) },
     { slot: REQUEST_EFFECTIVE_DATE_INPUTS_SLOT, component: "debug", section: lazy(() => import("./components/RequestEffectiveDateInputs")) },

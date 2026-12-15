@@ -431,6 +431,7 @@ export default function Header() {
 
         {/* User menu - right side of row 1 */}
         <div className="flex shrink-0 items-center gap-1 md:gap-2">
+          {/* Optional toolbar actions render in ascending slot order (e.g. 10 = privacy controls, 20 = debug utilities). */}
           {user && <ComponentSlot name="header.actions" props={{}} />}
           {user && <TimeZoneClock />}
           {user && <QuickSearch />}

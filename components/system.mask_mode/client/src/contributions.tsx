@@ -12,6 +12,7 @@ export const contributions: ComponentBrowserContributions = {
     {
       slot: "header.actions",
       component: MASK_MODE_COMPONENT_ID,
+      order: 10,
       section: lazy(() => import("./MaskMode").then(m => ({ default: m.MaskModeControl }))),
     },
   ],
