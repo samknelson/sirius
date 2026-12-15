@@ -4,7 +4,6 @@ import { storageLogger } from "../../logger";
 import { getClient, runInTransaction, onAfterCommit, runOutsideTransaction } from '../transaction-context';
 import { allowInMaintenanceMode } from '../maintenance';
 import { sessions } from "@shared/schema";
-import { alterHooks } from "@shared/alter";
 import { eq, sql } from "drizzle-orm";
 import type { StorageLoggingConfig } from "../middleware/logging";
 import { getRequestContext } from "../../middleware/request-context";
@@ -29,28 +28,6 @@ export interface SessionWithUser {
   userEmail: string | null;
   userFirstName: string | null;
   userLastName: string | null;
-}
-
-export interface SessionSaveAlterContext {
-  created: boolean;
-  previousSession: Record<string, unknown>;
-  newUserId: string | undefined;
-}
-
-export const sessionSavePayloadHook = alterHooks.declareSync<Record<string, unknown>, SessionSaveAlterContext>({
-  id: "sessions.save-payload",
-  description: "Preserve or initialize component-owned session fields during ordinary session saves",
-  semantics: "Runs synchronously before writing a session row. Disabled or absent components do not run.",
-});
-
-function prepareSessionSavePayload(
-  incoming: unknown,
-  context: SessionSaveAlterContext,
-): Record<string, unknown> {
-  const payload = (incoming ?? {}) as Record<string, unknown>;
-  return alterHooks.isClosed()
-    ? alterHooks.runSync(sessionSavePayloadHook, payload, context)
-    : payload;
 }
 
 export interface SessionStorage {
@@ -208,14 +185,9 @@ export function createSessionStorageImpl(): SessionStorage {
             const ip = normalizeSessionIp(getRequestContext()?.ipAddress) ?? previousIp;
             const previousUserAgent = suppliedSessionUserAgent(previous.old_user_agent);
             const userAgent = suppliedSessionUserAgent(getRequestContext()?.userAgent) ?? previousUserAgent;
-            const prepared = prepareSessionSavePayload(sess, {
-              created: false,
-              previousSession: (previous.old_sess ?? {}) as Record<string, unknown>,
-              newUserId,
-            });
             await client
               .update(sessions)
-              .set({ sess: { ...(withSessionClientDetails(prepared, ip, userAgent) as object), _socketAuthorityVersion: generation }, expire })
+              .set({ sess: { ...(withSessionClientDetails(sess, ip, userAgent) as object), _socketAuthorityVersion: generation }, expire })
               .where(eq(sessions.sid, sid));
             if (changed) onAfterCommit(() => endSessionSocketAuthority(sid));
             announceSessionMutation(EventType.SESSION_SAVE_AFTER, {
@@ -235,17 +207,12 @@ export function createSessionStorageImpl(): SessionStorage {
           if (existingOnly) throw new Error("Session ended before it could be saved");
           const ip = normalizeSessionIp(getRequestContext()?.ipAddress);
           const userAgent = suppliedSessionUserAgent(getRequestContext()?.userAgent);
-          const prepared = prepareSessionSavePayload(sess, {
-            created: true,
-            previousSession: {},
-            newUserId,
-          });
           const inserted = await client
             .insert(sessions)
             .values({
               sid,
               sess: {
-                ...(withSessionClientDetails(prepared, ip, userAgent) as object),
+                ...(withSessionClientDetails(sess, ip, userAgent) as object),
                 _socketAuthorityVersion: randomUUID(),
               },
               expire,

@@ -1,10 +1,7 @@
 import express from "express";
 import type { AddressInfo } from "node:net";
 import { WebSocketServer } from "ws";
-import { registerMaskModeRoutes } from "../../server/routes";
-import { guardedPresentationDelivery } from "../../server/privacy/socket";
 import { MASK_MODE_COMPONENT_ID, MASK_MODE_PERMISSION } from "../../shared/component";
-import { readMaskState } from "../../shared/mask-mode";
 
 export const CANARY = "FictionalSurname";
 export const RAW = {
@@ -12,13 +9,12 @@ export const RAW = {
   siriusId: 987654321, value: "ABC-12345", email: "morgan@example.invalid",
 };
 
-/** Fictional data only; no database, providers, vendor calls or shared accounts. */
+/** Fictional data only; no database, providers, vendor calls, or Mask Mode server routes. */
 export async function startPrivacyFixture() {
   const rows = new Map<string, any>([
-    ["presenter", { passport: { user: { dbUser: { id: "fixture-admin" } } }, maskMode: { version: 1, mode: "off", revision: 1 } }],
-    ["other", { passport: { user: { dbUser: { id: "fixture-other" } } }, maskMode: { version: 1, mode: "off", revision: 1 } }],
-    ["legacy", { passport: { user: { dbUser: { id: "fixture-admin" } } }, maskModeRevoked: true }],
-    ["nonadmin", { passport: { user: { dbUser: { id: "fixture-staff" } } }, maskMode: { version: 1, mode: "on", revision: 1 } }],
+    ["presenter", { passport: { user: { dbUser: { id: "fixture-admin" } } } }],
+    ["other", { passport: { user: { dbUser: { id: "fixture-other" } } } }],
+    ["nonadmin", { passport: { user: { dbUser: { id: "fixture-staff" } } } }],
   ]);
   const permissionsByUser = new Map<string, string[]>([
     ["fixture-admin", ["staff", "admin", MASK_MODE_PERMISSION]],
@@ -27,9 +23,6 @@ export async function startPrivacyFixture() {
   ]);
   const controls = {
     enabled: true,
-    failComponent: false,
-    failTransition: false,
-    transitionDelayMs: 0,
     effects: 0,
     maskModeRequests: 0,
   };
@@ -40,7 +33,7 @@ export async function startPrivacyFixture() {
     (req as any).sessionID = sid;
     (req as any).session = structuredClone(rows.get(sid) ?? {});
     (req as any).user = rows.get(sid)?.passport?.user;
-    if (req.path.startsWith("/api/mask-mode/")) controls.maskModeRequests++;
+    if (req.path.startsWith("/api/mask-mode")) controls.maskModeRequests++;
     next();
   });
 
@@ -58,48 +51,6 @@ export async function startPrivacyFixture() {
     });
   });
 
-  registerMaskModeRoutes(app, {
-    requireComponent(_req, res, next) {
-      if (controls.failComponent) {
-        return res.status(503).json({ message: "Failed to check component status" });
-      }
-      if (!controls.enabled) {
-        return res.status(403).json({
-          message: 'Access denied: The "Mask Mode" feature is not enabled',
-          error: "component_disabled",
-          componentId: MASK_MODE_COMPONENT_ID,
-          componentName: "Mask Mode",
-        });
-      }
-      return next();
-    },
-    requireAuth(req, res, next) {
-      if (!(req.user as any)?.dbUser?.id) {
-        return res.status(401).json({ message: "Unauthorized" });
-      }
-      return next();
-    },
-    requirePermission(req, res, next) {
-      const userId = (req.user as any)?.dbUser?.id as string | undefined;
-      const perms = userId ? (permissionsByUser.get(userId) ?? []) : [];
-      if (!perms.includes(MASK_MODE_PERMISSION)) {
-        return res.status(403).json({ message: "Insufficient permissions" });
-      }
-      return next();
-    },
-    async transition(sid, revision, mode) {
-      if (controls.transitionDelayMs > 0) {
-        await new Promise(resolve => setTimeout(resolve, controls.transitionDelayMs));
-      }
-      if (controls.failTransition) throw new Error(CANARY);
-      const row = rows.get(sid);
-      if (!row || readMaskState(row.maskMode).revision !== revision) return null;
-      row.maskMode = { version: 1, mode, revision: revision + 1 };
-      delete row.maskModeRevoked;
-      return { ...row.maskMode };
-    },
-  });
-
   app.all("/api/domain", (_req, res) => { controls.effects++; res.json(RAW); });
   app.get("/files/canary.pdf", (_req, res) => res.type("application/pdf").send(CANARY));
   app.get("/", (_req, res) => res.send("<html><title>Normal application</title><body>Normal application</body></html>"));
@@ -107,11 +58,8 @@ export async function startPrivacyFixture() {
   await new Promise<void>(resolve => server.once("listening", resolve));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const ws = new WebSocketServer({ server, path: "/ws" });
-  ws.on("connection", (socket, req) => {
-    const sid = /fixture=([^;]+)/.exec(req.headers.cookie ?? "")?.[1] ?? "";
-    const actor = rows.get(sid)?.passport?.user?.dbUser?.id;
-    void guardedPresentationDelivery(sid, actor, async () => { socket.send(JSON.stringify(RAW)); },
-      { read: async sid => rows.get(sid) }).then(sent => { if (!sent) socket.close(4001); });
+  ws.on("connection", (socket) => {
+    socket.send(JSON.stringify(RAW));
   });
   return {
     origin, rows, controls, app,

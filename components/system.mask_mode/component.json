@@ -1,6 +1,4 @@
 {
   "definition": "shared/component.ts",
-  "startup": "server/startup.ts",
-  "storage": "server/storage.ts",
   "client": "client/src/contributions.tsx"
 }
