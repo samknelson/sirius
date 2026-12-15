@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import { maskPersonal, type PersonalField } from "@shared/privacy/mask-mode";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -28,37 +28,61 @@ export function MaskModeProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const generation = useRef(0);
   const channel = useRef<BroadcastChannel | null>(null);
+  const inFlight = useRef<AbortController | null>(null);
+  const unloading = useRef(false);
   const refresh = useCallback(async () => {
+    if (unloading.current) return;
     const token = ++generation.current;
+    const controller = new AbortController();
+    inFlight.current?.abort();
+    inFlight.current = controller;
+    const signal = typeof AbortSignal.any === "function"
+      ? AbortSignal.any([controller.signal, AbortSignal.timeout(4000)])
+      : controller.signal;
     try {
-      const response = await fetch("/api/mask-mode/state", { credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(4000) });
+      const response = await fetch("/api/mask-mode/state", { credentials: "same-origin", cache: "no-store", signal });
       if (!response.ok) throw new Error();
       const next = await response.json();
       if (!["on", "off"].includes(next.mode) || typeof next.enabled !== "boolean") throw new Error();
-      if (token !== generation.current) return;
+      if (token !== generation.current || unloading.current) return;
       setState(next);
       setError("");
     } catch {
-      if (token === generation.current) setError("Mask Mode state unavailable. Screen masking is not confirmed. Retry before recording.");
+      if (unloading.current || controller.signal.aborted) return;
+      if (token === generation.current) setError("Mask Mode state unavailable. Screen masking is not confirmed.");
     } finally {
-      if (token === generation.current) setLoaded(true);
+      if (inFlight.current === controller) inFlight.current = null;
+      if (token === generation.current && !unloading.current) setLoaded(true);
     }
   }, []);
   useEffect(() => {
+    unloading.current = false;
     void refresh();
     channel.current = typeof BroadcastChannel === "function" ? new BroadcastChannel("sirius-screen-mask") : null;
     // Broadcast only an invalidation, never preferences/person data. Each tab
     // rereads its own cookie-bound login, so other logins cannot inherit state.
-    const sync = () => void refresh();
+    const sync = () => {
+      unloading.current = false;
+      void refresh();
+    };
+    const onUnload = () => {
+      unloading.current = true;
+      inFlight.current?.abort();
+    };
     channel.current?.addEventListener("message", sync);
     window.addEventListener("focus", sync);
     window.addEventListener("pageshow", sync);
-    const timer = window.setInterval(sync, 5000);
+    window.addEventListener("beforeunload", onUnload);
+    window.addEventListener("pagehide", onUnload);
+    const timer = window.setInterval(() => void refresh(), 5000);
     return () => {
       generation.current++;
+      inFlight.current?.abort();
       channel.current?.close();
       window.removeEventListener("focus", sync);
       window.removeEventListener("pageshow", sync);
+      window.removeEventListener("beforeunload", onUnload);
+      window.removeEventListener("pagehide", onUnload);
       window.clearInterval(timer);
     };
   }, [refresh]);
@@ -79,15 +103,17 @@ export function MaskModeProvider({ children }: { children: ReactNode }) {
       await refresh();
       channel.current?.postMessage("changed");
     } catch {
+      if (unloading.current) return;
       await refresh();
-      setError("Mask Mode change was not confirmed. Check the indicator and retry before recording.");
-    } finally { setBusy(false); }
+      if (!unloading.current) {
+        setError("Mask Mode change was not confirmed. Check the indicator and retry before recording.");
+      }
+    } finally {
+      if (!unloading.current) setBusy(false);
+    }
   };
   return <MaskContext.Provider value={{ ...state, error, busy, refresh, toggle }}>
     {loaded ? children : <div role="status" className="p-4">Checking screen masking preference…</div>}
-    {error && <div role="alert" className="fixed right-2 top-2 z-[1001] max-w-md rounded border bg-background p-3 text-sm text-destructive shadow">
-      {error} <button type="button" className="underline" onClick={() => void refresh()}>Retry</button>
-    </div>}
     {state.mode === "on" && <div role="status" data-testid="mask-mode-on-indicator"
       className="pointer-events-none fixed bottom-2 left-2 z-[1000] rounded border bg-background px-3 py-1 text-xs font-bold shadow">
       Mask Mode ON — screen only
@@ -125,11 +151,12 @@ export function PersonalValue({ render }: { render: (mask: PersonalFormatter) =>
 }
 
 export function MaskModeControl() {
-  const { enabled, mode, canToggle, busy, toggle } = useMaskMode();
+  const { enabled, mode, canToggle, error, busy, toggle } = useMaskMode();
   if (!enabled || (!canToggle && mode !== "on")) return null;
 
   const isOn = mode === "on";
-  const label = isOn ? "Mask Mode ON — screen only" : "Mask Mode OFF";
+  const baseLabel = isOn ? "Mask Mode ON — screen only" : "Mask Mode OFF";
+  const label = error ? `${baseLabel} — ${error}` : baseLabel;
   const disabled = busy || !canToggle;
   const Icon = isOn ? EyeOff : Eye;
   const button = (
@@ -137,7 +164,7 @@ export function MaskModeControl() {
       type="button"
       variant="ghost"
       size="icon"
-      className={`${isOn ? "text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300" : "text-muted-foreground"} ${disabled ? "pointer-events-none" : ""}`}
+      className={`relative ${isOn ? "text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300" : "text-muted-foreground"} ${disabled ? "pointer-events-none" : ""}`}
       data-testid="button-mask-mode"
       aria-label={label}
       aria-pressed={isOn}
@@ -146,6 +173,15 @@ export function MaskModeControl() {
       onClick={() => void toggle()}
     >
       <Icon className="h-5 w-5" aria-hidden="true" />
+      {error && (
+        <span
+          data-testid="mask-mode-error-indicator"
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0.5 right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-background text-amber-600 dark:text-amber-400"
+        >
+          <AlertCircle className="h-3.5 w-3.5" />
+        </span>
+      )}
     </Button>
   );
 
@@ -156,7 +192,10 @@ export function MaskModeControl() {
           ? <span role="group" tabIndex={0} aria-label={label} title={label} className="inline-flex">{button}</span>
           : button}
       </TooltipTrigger>
-      <TooltipContent side="bottom">{label}{busy ? " — updating" : ""}</TooltipContent>
+      <TooltipContent side="bottom" className={error ? "max-w-xs" : undefined}>
+        <span className="block">{baseLabel}{busy ? " — updating" : ""}</span>
+        {error && <>{" "}<span className="mt-1 block text-destructive">{error}</span></>}
+      </TooltipContent>
     </Tooltip>
   );
 }

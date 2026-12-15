@@ -44,8 +44,9 @@ export const maskModeHelp: SystemHelpEntry = {
     <p><strong>Real data remains in API responses, developer tools, browser memory, caches and storage.</strong>
     Copied underlying values, downloaded originals, public links and external sites are outside the claim.
     Do not show them in a recording that relies on screen masking.</p>
-    <p>If a state or transition error appears, masking is not confirmed. Do not record; select <strong>Retry</strong>
-    and check the indicator. The application remains usable and does not redirect to the old training view.
+    <p>If an error indicator appears on the header Mask Mode icon, masking is not confirmed. Hover over or focus the icon
+    to read the error details, do not record until the indicator clears on the next successful check (or retry the toggle),
+    and confirm the ON/OFF status before recording. The application remains usable and does not redirect to the old training view.
     A sleeping tab may not update until it resumes. Review every screen and the complete recording before sharing.</p>
   `,
 };

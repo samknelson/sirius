@@ -173,11 +173,17 @@ try {
   fixture.controls.failTransition = true;
   page.once("dialog", dialog => dialog.accept());
   await page.click('[data-testid="button-mask-mode"]');
-  await page.waitForFunction(() => document.body.innerText.includes("Mask Mode change was not confirmed"));
-  assert.equal(await page.$eval('[data-testid="button-mask-mode"]', el => el.getAttribute("aria-label")), "Mask Mode ON — screen only",
-    "A failed transition leaves the confirmed ON state visible");
+  await page.waitForSelector('[data-testid="mask-mode-error-indicator"]');
+  assert.equal(await page.$('[role="alert"]'), null, "No floating alert banner appears on failed transition");
+  await assertMaskControl(page, {
+    label: "Mask Mode ON — screen only — Mask Mode change was not confirmed. Check the indicator and retry before recording.",
+    icon: "eye-off",
+    color: "text-red-600",
+    tooltip: "Mask Mode ON — screen only Mask Mode change was not confirmed. Check the indicator and retry before recording.",
+  });
   fixture.controls.failTransition = false;
   await toggle(page); // OFF without losing unsaved state
+  assert.equal(await page.$('[data-testid="mask-mode-error-indicator"]'), null, "Error indicator clears after successful toggle");
   assert.equal(await page.$eval('[data-testid="uncontrolled-name"]', el => el.value), "Moira");
   await page.waitForFunction(() => document.querySelector("#given")?.value === "Mavis" && !document.querySelector("#given")?.hasAttribute("data-screen-masked"));
   await toggle(page);
@@ -191,12 +197,16 @@ try {
   assert.ok(!JSON.stringify(saved).includes("*"), "Never save a masked value");
   await page.reload({ waitUntil: "networkidle0" });
   await until(page, '[data-testid="worker-name"]', "M***** L********");
+  assert.match(builtIn.details, /API responses/);
+  assert.match(builtIn.details, /muted gray eye means/);
+  assert.match(builtIn.details, /red eye with a slash means/);
+  assert.match(builtIn.details, /error indicator appears on the header Mask Mode icon/);
+  assert.doesNotMatch(builtIn.details, /select <strong>Retry<\/strong>/i);
   await page.goto(`${fixture.origin}/config/components`, { waitUntil: "networkidle0" });
-  await page.click('[data-testid="button-help-more-system:mask-mode"]');
+  assert.equal(await page.$('[data-testid="help-summary-system:mask-mode"]'), null);
+  await page.click('[data-testid="button-help-more-local-fixture"]');
   await page.waitForSelector('[data-testid="text-help-details"]');
-  assert.match(await text(page, '[data-testid="text-help-details"]'), /API responses/);
-  assert.match(await text(page, '[data-testid="text-help-details"]'), /muted gray eye means/);
-  assert.match(await text(page, '[data-testid="text-help-details"]'), /red eye with a slash means/);
+  assert.match(await text(page, '[data-testid="text-help-details"]'), /Local content unchanged/);
   await page.keyboard.press("Escape");
   await page.goto(`${fixture.origin}/config/helps`, { waitUntil: "networkidle0" });
   assert.match(await page.$eval("body", el => el.innerText), /System/);
@@ -231,7 +241,18 @@ try {
   fixture.controls.failComponent = true;
   await page.bringToFront();
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await page.waitForFunction(() => document.body.innerText.includes("Mask Mode state unavailable"));
+  await page.waitForSelector('[data-testid="mask-mode-error-indicator"]');
+  assert.equal(await page.$('[role="alert"]'), null, "No floating alert banner appears on poll failure");
+  await assertMaskControl(page, {
+    label: "Mask Mode OFF — Mask Mode state unavailable. Screen masking is not confirmed.",
+    icon: "eye",
+    color: "text-muted-foreground",
+    tooltip: "Mask Mode OFF Mask Mode state unavailable. Screen masking is not confirmed.",
+  });
+  fixture.controls.failComponent = false;
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.waitForSelector('[data-testid="mask-mode-error-indicator"]', { hidden: true });
+  await assertMaskControl(page, { label: "Mask Mode OFF", icon: "eye", color: "text-muted-foreground", tooltip: "Mask Mode OFF" });
   assert.ok(page.url().endsWith("/config/components/near-miss"));
   assert.deepEqual(errors, []);
   console.log("PASS screen masking, raw HTTP/WebSocket/downloads, actual name edit integrity, exclusions, header icon/tooltip/accessibility states, ON/OFF, reload/tab sync, component transitions, error recovery, built-in/local help listing and dialog.");
