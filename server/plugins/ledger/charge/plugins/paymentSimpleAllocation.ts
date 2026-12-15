@@ -74,7 +74,9 @@ class PaymentSimpleAllocationPlugin extends ChargePlugin {
 
     const paymentAmount = parseFloat(paymentContext.amount);
     const allocatedAmount = direction === "charge" ? paymentAmount : -paymentAmount;
-    const transactionDate = paymentContext.dateReceived || paymentContext.dateCleared || new Date();
+    const postingDate = new Date();
+    const fallbackStatementDate =
+      paymentContext.dateReceived || paymentContext.dateCleared || postingDate;
     
     const description = `${currencyLabel} ${direction === "charge" ? "Charge" : "Payment"}: ${paymentTypeName}`;
 
@@ -88,8 +90,8 @@ class PaymentSimpleAllocationPlugin extends ChargePlugin {
       amount: allocatedAmount.toFixed(2),
       description,
       memo: paymentContext.memo || null,
-      transactionDate,
-      statementYmd: statementYmd || dateToYmd(transactionDate),
+      transactionDate: postingDate,
+      statementYmd: statementYmd || dateToYmd(fallbackStatementDate),
       eaId: paymentContext.ledgerEaId,
       referenceType: "payment",
       referenceId: paymentContext.paymentId,

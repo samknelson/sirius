@@ -59,8 +59,11 @@ export function buildCorrectionPreview(data: CorrectionInventory): PaymentTypeCo
     if (!validation.valid) reasons.push(validation.error || "Invalid allocation.");
     const proposed = validation.allocations;
     const allocations = proposed?.length ? proposed : [{ eaId: payment.ledgerEaId, amount: payment.amount, statementYmd: "" }];
-    const effectiveDate = payment.dateReceived || payment.dateCleared;
-    if (!effectiveDate || !Number.isFinite(new Date(effectiveDate).getTime())) reasons.push("Payment has no valid posting date.");
+    const receiptDate = payment.dateReceived || payment.dateCleared;
+    const hasValidReceiptDate = Boolean(receiptDate && Number.isFinite(new Date(receiptDate).getTime()));
+    if (!hasValidReceiptDate && allocations.some(a => !a.statementYmd)) {
+      reasons.push("Payment has no valid receipt date for its statement period.");
+    }
     const expected = allocations.map(a => {
       const ea = data.eas.find(e => e.id === a.eaId);
       if (!ea || ea.accountId !== primary?.accountId) reasons.push("Allocation account is missing or differs from the payment account.");
@@ -68,8 +71,7 @@ export function buildCorrectionPreview(data: CorrectionInventory): PaymentTypeCo
       return {
         key: `${configs[0]?.config.id}:${payment.id}${proposed?.length ? `:${a.eaId}` : ""}${suffix}`,
         eaId: a.eaId, amount: Number(a.amount),
-        statementYmd: a.statementYmd || (effectiveDate ? dateToYmd(effectiveDate) : ""),
-        date: effectiveDate,
+        statementYmd: a.statementYmd || (hasValidReceiptDate ? dateToYmd(receiptDate!) : ""),
         // These are exactly the persisted fields produced by simple allocation
         // and createLedgerEntries. The direction-derived description is NOT the
         // ledger memo: that executor uses transaction.memo whenever defined,
@@ -94,11 +96,10 @@ export function buildCorrectionPreview(data: CorrectionInventory): PaymentTypeCo
         reasons.push(`Entry ${entry.id} is not an exact, owned Credit allocation; manual review is required.`);
       }
       if (match && (
-        correctionSnapshot(entry.date) !== correctionSnapshot(match.date) ||
         entry.memo !== match.memo ||
         correctionSnapshot(entry.data) !== correctionSnapshot(match.data)
       )) {
-        reasons.push(`Entry ${entry.id} has a historical date, memo, or metadata that differs from its owning allocation. Correcting it would overwrite provenance; manual review is required.`);
+        reasons.push(`Entry ${entry.id} has a historical memo or metadata that differs from its owning allocation. Correcting it would overwrite provenance; manual review is required.`);
       }
     }
     return { id: payment.id, amount: payment.amount, blockers: [...new Set(reasons)],
@@ -164,19 +165,36 @@ export async function confirmPaymentTypeCorrection(id: string, body: unknown): P
     await getClient().update(optionsLedgerPaymentType).set({ direction: "charge" }).where(eq(optionsLedgerPaymentType.id, id));
     // Do not trust a request-local config cache populated before the locks.
     getRequestContext()?.chargeConfigCache?.clear();
+    const correctionStartedAt = new Date();
     for (const payment of before.payments) {
       await triggerPaymentChargePlugins(payment, { onlyPluginIds: [owner], suppressSavedEvent: true });
     }
+    const correctionFinishedAt = new Date();
     const after = await readInventory(id);
     if (after.type.direction !== "charge" ||
         correctionSnapshot(after.payments) !== correctionSnapshot(before.payments) ||
         after.entries.length !== before.entries.length || before.entries.some(old => {
       const entry = after.entries.find(e => e.id === old.id);
+      if (!entry) return true;
+      const entryDateMs = entry.date instanceof Date
+        ? entry.date.getTime()
+        : entry.date ? new Date(entry.date).getTime() : NaN;
+      const oldDateMs = old.date instanceof Date
+        ? old.date.getTime()
+        : old.date ? new Date(old.date).getTime() : NaN;
       // Compare the ENTIRE persisted row, not just its identity. The only
-      // reviewed mutation is amount; date, memo, metadata and every provenance
-      // field must survive the owning plugin's upsert byte-for-byte in JSON.
-      return !entry || correctionSnapshot(entry) !== correctionSnapshot({
-        ...old, amount: (-Number(old.amount)).toFixed(2),
+      // reviewed mutations are amount (sign flip) and date (posting time
+      // advancing to the correction time); memo, metadata, statementYmd and
+      // every other provenance field must survive the owning plugin's upsert
+      // byte-for-byte in JSON.
+      const dateAdvancedToCorrection = Number.isFinite(entryDateMs)
+        && entryDateMs >= correctionStartedAt.getTime()
+        && entryDateMs <= correctionFinishedAt.getTime()
+        && (!Number.isFinite(oldDateMs) || entryDateMs >= oldDateMs);
+      return !dateAdvancedToCorrection || correctionSnapshot(entry) !== correctionSnapshot({
+        ...old,
+        amount: (-Number(old.amount)).toFixed(2),
+        date: entry.date,
       });
     })) throw new CorrectionConflict("Reconciliation did not preserve the reviewed allocation identities, provenance and amounts. All changes rolled back.");
     const context = getRequestContext();

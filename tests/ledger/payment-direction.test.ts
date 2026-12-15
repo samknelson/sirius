@@ -26,8 +26,12 @@ vi.mock("../../server/logger", () => ({
   logger: { info: vi.fn(), debug: vi.fn(), error: vi.fn() },
 }));
 
+const { alterHooks } = await import("@shared/alter");
 const { TriggerType } = await import("../../server/plugins/ledger/charge/types");
 await import("../../server/plugins/ledger/charge/plugins/paymentSimpleAllocation");
+if (!alterHooks.isClosed()) {
+  alterHooks.close({ isKnown: () => true, isEnabled: () => false, isEnabledSync: () => false });
+}
 
 const context = (overrides: Record<string, unknown> = {}) => ({
   trigger: TriggerType.PAYMENT_SAVED,
@@ -83,16 +87,43 @@ describe("payment type ledger direction", () => {
     expect(deleteEntry).toHaveBeenCalledWith("entry-1");
   });
 
-  it("does not credit a pending payment and dates a later clearing to receipt, not settlement", async () => {
+  it("does not credit a pending payment and posts cleared entries at write time while deriving statementYmd from receipt", async () => {
     getType.mockResolvedValue({ name: "Bank payment", direction: "credit", currencyCode: "USD" });
     const config = { id: "config-1", account: "account-1", settings: {} };
     const received = new Date("2026-01-10T10:00:00.000Z");
     const cleared = new Date("2026-01-15T11:00:00.000Z");
     const pending = await plugin.execute(context({ status: "pending", dateReceived: received }), config);
     expect(pending.transactions).toEqual([]);
+
+    const before = Date.now();
     const settled = await plugin.execute(context({ dateReceived: received, dateCleared: cleared }), config);
-    expect(settled.transactions[0].transactionDate).toEqual(received);
+    const after = Date.now();
+    expect(settled.transactions[0].transactionDate.getTime()).toBeGreaterThanOrEqual(before);
+    expect(settled.transactions[0].transactionDate.getTime()).toBeLessThanOrEqual(after);
+    expect(settled.transactions[0].transactionDate).not.toEqual(received);
+    expect(settled.transactions[0].transactionDate).not.toEqual(cleared);
     expect(settled.transactions[0].statementYmd).toBe("2026-01-01");
+
+    const fromReceived = await plugin.execute(
+      context({ dateReceived: received, dateCleared: cleared, allocationId: undefined, allocationStatementYmd: undefined }),
+      config,
+    );
+    expect(fromReceived.transactions[0].transactionDate).not.toEqual(received);
+    expect(fromReceived.transactions[0].statementYmd).toBe("2026-01-10");
+
+    const fromCleared = await plugin.execute(
+      context({ dateReceived: null, dateCleared: cleared, allocationId: undefined, allocationStatementYmd: undefined }),
+      config,
+    );
+    expect(fromCleared.transactions[0].transactionDate).not.toEqual(cleared);
+    expect(fromCleared.transactions[0].statementYmd).toBe("2026-01-15");
+
+    const fromPosting = await plugin.execute(
+      context({ dateReceived: null, dateCleared: null, allocationId: undefined, allocationStatementYmd: undefined }),
+      config,
+    );
+    expect(fromPosting.transactions[0].transactionDate).toBeInstanceOf(Date);
+    expect(fromPosting.transactions[0].statementYmd).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
   it.each([null, "Original payment memo"])("keeps persisted provenance identical across directions for memo %s", async memo => {
@@ -105,9 +136,21 @@ describe("payment type ledger direction", () => {
     expect(credit.memo).toBe(memo);
     expect(charge.memo).toBe(memo);
     expect(credit.description).not.toBe(charge.description);
-    const { amount: creditAmount, description: creditDescription, ...creditProvenance } = credit;
-    const { amount: chargeAmount, description: chargeDescription, ...chargeProvenance } = charge;
+    const {
+      amount: creditAmount,
+      description: creditDescription,
+      transactionDate: creditDate,
+      ...creditProvenance
+    } = credit;
+    const {
+      amount: chargeAmount,
+      description: chargeDescription,
+      transactionDate: chargeDate,
+      ...chargeProvenance
+    } = charge;
     expect(chargeProvenance).toEqual(creditProvenance);
+    expect(creditDate).toBeInstanceOf(Date);
+    expect(chargeDate).toBeInstanceOf(Date);
     expect(charge.metadata).toEqual({
       pluginId: "payment-simple-allocation", pluginConfigId: "config-1", paymentId: "payment-1",
       originalAmount: "50.00", ledgerEaId: "ea-1", allocationId: "ea-1:2026-01-01",
