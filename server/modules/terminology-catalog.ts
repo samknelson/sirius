@@ -42,7 +42,7 @@ export function registerTerminologyCatalog(): void {
         id: definition.key,
         name: definition.label,
         description: definition.description,
-        component: CATALOG_CORE_COMPONENT,
+        component: definition.component || CATALOG_CORE_COMPONENT,
         detail: termDefaultsDetail(definition.defaults),
       })),
   });

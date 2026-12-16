@@ -33,7 +33,7 @@ export function registerRecordHistoryAreasCatalog(): void {
     audience: "gated",
     viewPermission: "admin",
     entries: () =>
-      listMetadataRecordContexts().map(({ contextId, label, hrefTemplate, component }) => ({
+      listMetadataRecordContexts({ includeDisabled: true }).map(({ contextId, label, hrefTemplate, component }) => ({
         id: contextId,
         name: label,
         component: component || CATALOG_CORE_COMPONENT,

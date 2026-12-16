@@ -35,50 +35,56 @@ const context = (
   table: PgTable<TableConfig>,
   label: string,
   hrefTemplate: string | null,
-  entityTypes?: readonly string[],
-): MetadataRecordContext => ({ table, label, hrefTemplate, entityTypes });
+  options?: { component?: string; entityTypes?: readonly string[] },
+): MetadataRecordContext => ({
+  table,
+  label,
+  hrefTemplate,
+  ...(options?.component ? { component: options.component } : {}),
+  ...(options?.entityTypes ? { entityTypes: options.entityTypes } : {}),
+});
 
 const coreMetadataContexts: Record<string, MetadataRecordContext> = {
-  bargaining_units: context(coreSchema.bargainingUnits, "Bargaining Units", "/bargaining-units/{id}"),
-  companies: context(coreSchema.companies, "Companies", "/companies/{id}"),
+  bargaining_units: context(coreSchema.bargainingUnits, "Bargaining Units", "/bargaining-units/{id}", { component: "bargainingunits" }),
+  companies: context(coreSchema.companies, "Companies", "/companies/{id}", { component: "employer.company" }),
   contact_phone: context(coreSchema.phoneNumbers, "Phone Numbers", null),
   contact_postal: context(coreSchema.contactPostal, "Addresses", null),
   contacts: context(coreSchema.contacts, "Contacts", null),
-  dispatch_job_employer_contacts: context(coreSchema.dispatchJobEmployerContacts, "Dispatch Job Employer Contacts", null),
-  dispatch_job_facility: context(coreSchema.dispatchJobFacility, "Dispatch Job Facilities", null),
-  dispatch_job_group: context(coreSchema.dispatchJobGroups, "Dispatch Job Groups", "/dispatch/job_group/{id}"),
-  dispatch_jobs: context(coreSchema.dispatchJobs, "Dispatch Jobs", "/dispatch/job/{id}"),
-  dispatches: context(coreSchema.dispatches, "Dispatches", "/dispatch/{id}"),
-  employer_companies: context(coreSchema.employerCompanies, "Employer Companies", null),
+  dispatch_job_employer_contacts: context(coreSchema.dispatchJobEmployerContacts, "Dispatch Job Employer Contacts", null, { component: "dispatch" }),
+  dispatch_job_facility: context(coreSchema.dispatchJobFacility, "Dispatch Job Facilities", null, { component: "dispatch.facility" }),
+  dispatch_job_group: context(coreSchema.dispatchJobGroups, "Dispatch Job Groups", "/dispatch/job_group/{id}", { component: "dispatch.job_group" }),
+  dispatch_jobs: context(coreSchema.dispatchJobs, "Dispatch Jobs", "/dispatch/job/{id}", { component: "dispatch" }),
+  dispatches: context(coreSchema.dispatches, "Dispatches", "/dispatch/{id}", { component: "dispatch" }),
+  employer_companies: context(coreSchema.employerCompanies, "Employer Companies", null, { component: "employer.company" }),
   employer_contacts: context(coreSchema.employerContacts, "Employer Contacts", "/employer-contacts/{id}"),
   employer_policy_history: context(coreSchema.employerPolicyHistory, "Employer Policy History", null),
-  employers: context(coreSchema.employers, "Employers", "/employers/{id}", ["employer"]),
+  employers: context(coreSchema.employers, "Employers", "/employers/{id}", { entityTypes: ["employer"] }),
   entity_files: context(coreSchema.entityFiles, "Record Attachments", null),
-  entity_notes: context(coreSchema.entityNotes, "Record Notes", null, ["entity_note"]),
-  events: context(coreSchema.events, "Events", "/events/{id}"),
-  facilities: context(coreSchema.facilities, "Facilities", "/facility/{id}"),
+  entity_notes: context(coreSchema.entityNotes, "Record Notes", null, { entityTypes: ["entity_note"] }),
+  events: context(coreSchema.events, "Events", "/events/{id}", { component: "event" }),
+  facilities: context(coreSchema.facilities, "Facilities", "/facility/{id}", { component: "facility" }),
   files: context(coreSchema.files, "Files", null),
-  ledger_accounts: context(coreSchema.ledgerAccounts, "Ledger Accounts", "/ledger/accounts/{id}"),
-  ledger_paymentmethods: context(coreSchema.ledgerPaymentMethods, "Ledger Payment Methods", null),
-  ledger_payments: context(coreSchema.ledgerPayments, "Ledger Payments", "/ledger/payment/{id}"),
+  ledger_accounts: context(coreSchema.ledgerAccounts, "Ledger Accounts", "/ledger/accounts/{id}", { component: "ledger" }),
+  ledger_paymentmethods: context(coreSchema.ledgerPaymentMethods, "Ledger Payment Methods", null, { component: "ledger" }),
+  ledger_payments: context(coreSchema.ledgerPayments, "Ledger Payments", "/ledger/payment/{id}", { component: "ledger" }),
   letter_templates: context(coreSchema.letterTemplates, "Letter Templates", "/admin/letter-templates/{id}"),
   plugin_configs: context(coreSchema.pluginConfigs, "Plugin Configurations", null),
   policies: context(coreSchema.policies, "Access Policies", "/policies/{id}"),
   role_permissions: context(coreSchema.rolePermissions, "Role Permissions", null),
   roles: context(coreSchema.roles, "Roles", null),
-  sitespecific_btu_csg: context(coreSchema.sitespecificBtuCsg, "BTU Class Size Grievances", "/sitespecific/btu/csg/{id}"),
-  sitespecific_btu_employer_map: context(coreSchema.sitespecificBtuEmployerMap, "BTU Employer Map", null),
-  sitespecific_btu_political_officials: context(coreSchema.sitespecificBtuPoliticalOfficials, "BTU Political Officials", null),
+  sitespecific_btu_csg: context(coreSchema.sitespecificBtuCsg, "BTU Class Size Grievances", "/sitespecific/btu/csg/{id}", { component: "sitespecific.btu" }),
+  sitespecific_btu_employer_map: context(coreSchema.sitespecificBtuEmployerMap, "BTU Employer Map", null, { component: "sitespecific.btu" }),
+  sitespecific_btu_political_officials: context(coreSchema.sitespecificBtuPoliticalOfficials, "BTU Political Officials", null, { component: "sitespecific.btu.political" }),
   user_roles: context(coreSchema.userRoles, "User Roles", null),
   users: context(coreSchema.users, "Users", "/users/{id}"),
   variables: context(coreSchema.variables, "Configuration Variables", null),
   wizard_employment_status_mappings: context(coreSchema.wizardEmploymentStatusMappings, "Wizard Employment Status Mappings", null),
   wizard_feed_mappings: context(coreSchema.wizardFeedMappings, "Wizard Feed Mappings", null),
   wizards: context(coreSchema.wizards, "Wizards", "/wizards/{id}"),
-  worker_bans: context(coreSchema.workerBans, "Worker Bans", null),
+  worker_bans: context(coreSchema.workerBans, "Worker Bans", null, { component: "dispatch" }),
   worker_hours: context(coreSchema.workerHours, "Worker Hours", "/hours/{id}"),
   worker_ids: context(coreSchema.workerIds, "Worker Identifiers", null),
-  workers: context(coreSchema.workers, "Workers", "/workers/{id}", ["worker"]),
+  workers: context(coreSchema.workers, "Workers", "/workers/{id}", { entityTypes: ["worker"] }),
   ws_client_credentials: context(coreSchema.wsClientCredentials, "Web Service Credentials", null),
   ws_client_grants: context(coreSchema.wsClientGrants, "Web Service Access Grants", null),
   ws_client_ip_rules: context(coreSchema.wsClientIpRules, "Web Service IP Rules", null),
@@ -130,10 +136,15 @@ export function metadataRecordHref(contextId: string, entityId: string): string 
   return template ? template.replace("{id}", encodeURIComponent(entityId)) : null;
 }
 
-export function listMetadataRecordContexts(): MetadataRecordContextInfo[] {
-  return Object.keys(entityMetadataContexts)
-    .map((contextId) => getMetadataRecordContext(contextId))
-    .filter((entry): entry is MetadataRecordContextInfo => entry !== undefined)
+export function listMetadataRecordContexts(
+  options: { includeDisabled?: boolean } = {},
+): MetadataRecordContextInfo[] {
+  return Object.entries(entityMetadataContexts)
+    .filter(([, declaration]) =>
+      (options.includeDisabled || !declaration.component || metadataComponentEnabled(declaration.component)) &&
+      isMetadataTableEligible(getTableName(declaration.table)),
+    )
+    .map(([contextId, declaration]) => contextInfo(contextId, declaration))
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 

@@ -16,6 +16,8 @@ export interface TermDefinition {
   label: string;
   description: string;
   defaults: TermForm;
+  /** Owning optional component ID when this term belongs to a component rather than core. */
+  component?: string;
 }
 
 export const terminologySchema = z.record(z.string(), termFormSchema);
@@ -27,6 +29,7 @@ export const TERM_REGISTRY: Record<string, TermDefinition> = {
     key: "steward",
     label: "Steward",
     description: "Union representative assigned to workers (e.g., Shop Steward, Building Rep)",
+    component: "worker.steward",
     defaults: {
       singular: "Shop Steward",
       plural: "Shop Stewards",
@@ -54,6 +57,7 @@ export const TERM_REGISTRY: Record<string, TermDefinition> = {
     key: "seniorityDate",
     label: "Seniority Date",
     description: "The date used to rank workers for dispatch ordering (formerly shown as \"Last Offer Date\")",
+    component: "dispatch",
     defaults: {
       singular: "Seniority Date",
       plural: "Seniority Dates",

@@ -3,6 +3,7 @@ import { ledgerPaymentBatches } from "../shared/schema/ledger/payment-batch/sche
 
 export const metadataContexts: Record<string, MetadataRecordContext> = {
   ledger_payment_batches: {
+    component: "ledger.payment.batch",
     table: ledgerPaymentBatches,
     label: "Ledger Payment Batches",
     hrefTemplate: "/ledger/payment-batch/{id}",
