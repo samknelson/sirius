@@ -44,8 +44,8 @@ interface ReportTypeStats {
  */
 registerDataRetentionPlugin({
   metadata: {
-    id: "delete-expired-reports",
-    name: "Delete Expired Reports",
+    id: "reports",
+    name: "Reports",
     description: "Deletes wizard report data that has exceeded its retention period",
     needsReadOnlyDb: true,
     singleton: true,

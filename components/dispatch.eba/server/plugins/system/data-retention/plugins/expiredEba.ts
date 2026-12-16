@@ -13,8 +13,8 @@ const EXPIRY_DAYS = 30;
  */
 registerDataRetentionPlugin({
   metadata: {
-    id: "dispatch-eba-cleanup",
-    name: "Dispatch EBA Cleanup",
+    id: "dispatch-eba",
+    name: "Dispatch EBA",
     description: "Deletes expired EBA (Employed but Available) dispatch entries older than 30 days",
     requiredComponent: "dispatch.eba",
     needsReadOnlyDb: true,

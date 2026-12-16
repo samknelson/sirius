@@ -17,7 +17,7 @@ const RETENTION_MONTHS = 6;
 registerDataRetentionPlugin({
   metadata: {
     id: "edls-sheet-snapshots",
-    name: "Delete Old EDLS Sheet Snapshots",
+    name: "EDLS Sheet Snapshots",
     description:
       `Deletes edls_sheet snapshots whose sheet date is more than ${RETENTION_MONTHS} months old, and orphaned edls_sheet snapshots whose sheet no longer exists`,
     requiredComponent: "edls",

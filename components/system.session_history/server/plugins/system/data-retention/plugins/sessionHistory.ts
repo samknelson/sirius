@@ -12,8 +12,8 @@ const settingsSchema = z.object({
 
 export const sessionHistoryRetentionPlugin: DataRetentionPlugin = {
   metadata: {
-    id: "delete-old-session-history",
-    name: "Session History Retention",
+    id: "session-history",
+    name: "Session History",
     description:
       "Permanently deletes session history older than the configured retention period. Default: 1 year (365 days). Enable to activate cleanup; live sessions are not deleted.",
     requiredComponent: "system.session_history",

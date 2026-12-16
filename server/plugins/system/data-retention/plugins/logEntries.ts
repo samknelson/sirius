@@ -6,8 +6,8 @@ import {
 
 registerDataRetentionPlugin({
   metadata: {
-    id: "log-entries",
-    name: "Log entries",
+    id: "system-logs",
+    name: "System Logs",
     description: "Deletes expired System Logs using the exact-match policy in System Logs → Retention. Unconfigured combinations are kept always.",
     singleton: true,
   },

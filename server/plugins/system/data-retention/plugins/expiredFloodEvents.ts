@@ -9,8 +9,8 @@ import { registerDataRetentionPlugin } from "../registry";
  */
 registerDataRetentionPlugin({
   metadata: {
-    id: "delete-expired-flood-events",
-    name: "Delete Expired Flood Events",
+    id: "flood-events",
+    name: "Flood Events",
     description: "Deletes flood control events that have expired",
     needsReadOnlyDb: true,
     singleton: true,

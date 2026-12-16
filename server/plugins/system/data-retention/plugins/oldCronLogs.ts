@@ -12,8 +12,8 @@ const RETENTION_DAYS = 30;
  */
 registerDataRetentionPlugin({
   metadata: {
-    id: "delete-old-cron-logs",
-    name: "Delete Old Cron Logs",
+    id: "cron-logs",
+    name: "Cron Logs",
     description: `Deletes cron job run logs that are older than ${RETENTION_DAYS} days`,
     needsReadOnlyDb: true,
     singleton: true,

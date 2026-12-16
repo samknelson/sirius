@@ -10,8 +10,8 @@ import { registerDataRetentionPlugin } from "../../../../../../../server/plugins
  */
 registerDataRetentionPlugin({
   metadata: {
-    id: "delete-expired-hfe",
-    name: "Delete Expired HFE Entries",
+    id: "dispatch-hfe",
+    name: "Dispatch HFE",
     description: "Deletes Hold for Employer entries where the hold date has passed",
     requiredComponent: "dispatch.hfe",
     needsReadOnlyDb: true,

@@ -6,7 +6,7 @@ import type { DataRetentionPlugin } from "../types";
 const settingsSchema = z.object({ retentionDays: z.number().int().min(1).max(36500).default(10) });
 export const processesRetentionPlugin: DataRetentionPlugin = {
   metadata: {
-    id: "delete-old-processes", name: "Process Registry Retention",
+    id: "process-registry", name: "Process Registry",
     description: "Deletes ended processes by end time and unended processes by last heartbeat; healthy long-lived processes are retained.",
     singleton: true,
   },
