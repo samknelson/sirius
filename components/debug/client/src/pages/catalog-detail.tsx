@@ -82,6 +82,15 @@ function EntryCard({ entry }: { entry: ResolvedCatalogEntry }) {
   );
 }
 
+function matchesEntryFilter(entry: ResolvedCatalogEntry, needle: string): boolean {
+  return (
+    entry.name.toLowerCase().includes(needle) ||
+    entry.id.toLowerCase().includes(needle) ||
+    (entry.description?.toLowerCase().includes(needle) ?? false) ||
+    (entry.component?.toLowerCase().includes(needle) ?? false)
+  );
+}
+
 export default function CatalogDetailConfigPage() {
   const { catalogId = "" } = useParams<{ catalogId: string }>();
   const [filterText, setFilterText] = useState("");
@@ -107,14 +116,13 @@ export default function CatalogDetailConfigPage() {
   );
 
   const normalizedFilter = filterText.trim().toLowerCase();
-  const filteredEntries = useMemo(() => {
-    if (!normalizedFilter) return entries;
-    return entries.filter((entry) =>
-      [entry.name, entry.id, entry.description, entry.component].some((value) =>
-        value?.toLowerCase().includes(normalizedFilter),
-      ),
-    );
-  }, [entries, normalizedFilter]);
+  const filteredEntries = useMemo(
+    () =>
+      normalizedFilter
+        ? entries.filter((entry) => matchesEntryFilter(entry, normalizedFilter))
+        : entries,
+    [entries, normalizedFilter],
+  );
 
   return (
     <div className="space-y-6">
@@ -210,9 +218,20 @@ export default function CatalogDetailConfigPage() {
               </div>
 
               {filteredEntries.length === 0 ? (
-                <p className="text-muted-foreground" data-testid="text-no-matching-entries">
-                  No entries match "{filterText.trim()}".
-                </p>
+                <div className="space-y-2" data-testid="text-no-matching-entries">
+                  <p className="text-muted-foreground">
+                    No entries match "{filterText.trim()}".
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setFilterText("")}
+                    data-testid="button-clear-filter"
+                  >
+                    Clear filter
+                  </Button>
+                </div>
               ) : (
                 <div className="space-y-4">
                   {filteredEntries.map((entry) => (
