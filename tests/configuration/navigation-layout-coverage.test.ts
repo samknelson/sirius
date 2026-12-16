@@ -161,11 +161,12 @@ describe("configuration layout boundary", () => {
   it("applies the boundary without weakening per-route ProtectedRoute gates", () => {
     expect(readFileSync("client/src/components/layouts/AuthenticatedLayout.tsx", "utf8"))
       .toContain("const content = isConfigurationRoute(location)");
-    expect(appSource).toMatch(
-      /path="\/admin\/users\/roles">[\s\S]*?<ProtectedRoute permission="admin">/,
+    expect(registeredRouteEntries.find(route => route.pattern === "/admin/users/roles")?.body).toContain(
+      '<ProtectedRoute permission="admin">',
     );
-    expect(appSource).toMatch(
-      /path="\/trust-benefits\/:id\/edit">[\s\S]*?<ProtectedRoute tabId="edit" entityType="trust_benefit">/,
+    // Keep the core boundary check on a core-owned configuration route.
+    expect(registeredRouteEntries.find(route => route.pattern === "/config/dispatch-job-type/:id/edit")?.body).toContain(
+      '<ProtectedRoute tabId="edit" entityType="dispatch_job_type">',
     );
   });
 });
