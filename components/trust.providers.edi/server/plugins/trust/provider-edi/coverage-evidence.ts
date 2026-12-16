@@ -32,6 +32,11 @@ export const coverageColumns = {
   month: trustWmb.month, employerId: trustWmb.employerId, sourceRelationId: trustWmb.sourceRelationId,
   employerSiriusId: employers.siriusId,
 };
+export const migrationShellColumn = sql<boolean>`coalesce(${workers.data}->>'migrationShell' = 'true', false)`;
+const evidenceColumns = {
+  ...coverageColumns,
+  migrationShell: migrationShellColumn,
+};
 const byId = <T extends { id: string }>(a: T, b: T) => a.id.localeCompare(b.id);
 function* pages<T>(values: readonly T[]): Generator<T[]> {
   for (let offset = 0; offset < values.length; offset += COVERAGE_LIMITS.page)
@@ -110,10 +115,11 @@ export async function readCoverageEvidence(
   const counts = { reportMonthRecords: 0, terminationEvents: 0, anchors: 0, coverageMonthsRead: 0, monthsBeforeRunStart: 0 };
   const reportRows = await phase("Reading report-month coverage", async () => {
     const rows = await read(db => db.select({
-      ...coverageColumns,
+      ...evidenceColumns,
       relationId: workerRelations.id, worker1: workerRelations.worker1, worker2: workerRelations.worker2,
       startYmd: workerRelations.startYmd, endYmd: workerRelations.endYmd, relationType: workerRelations.relationType,
     }).from(trustWmb)
+      .leftJoin(workers, eq(trustWmb.workerId, workers.id))
       .leftJoin(employers, eq(trustWmb.employerId, employers.id))
       .leftJoin(workerRelations, eq(trustWmb.sourceRelationId, workerRelations.id))
       .where(and(inArray(trustWmb.benefitId, benefitIds), eq(trustWmb.year, reportMonth.year), eq(trustWmb.month, reportMonth.month)))
@@ -189,11 +195,12 @@ export async function readCoverageEvidence(
       const members = new Set<string>();
       for (const page of pages([...subscribers])) {
         const attached = await read(db => db.select({
-          ...coverageColumns,
+          ...evidenceColumns,
           relationId: workerRelations.id, worker1: workerRelations.worker1, worker2: workerRelations.worker2,
           startYmd: workerRelations.startYmd, endYmd: workerRelations.endYmd, relationType: workerRelations.relationType,
         }).from(trustWmb)
           .innerJoin(workerRelations, eq(trustWmb.sourceRelationId, workerRelations.id))
+          .leftJoin(workers, eq(trustWmb.workerId, workers.id))
           .leftJoin(employers, eq(trustWmb.employerId, employers.id))
           .where(and(inArray(workerRelations.worker1, page), inArray(trustWmb.benefitId, benefitIds),
             eq(trustWmb.year, year), eq(trustWmb.month, calendarMonth)))
@@ -213,7 +220,8 @@ export async function readCoverageEvidence(
       // with the record attached to this family and is invisible to the read
       // above, which only follows this family's relationships.
       for (const page of pages([...members])) {
-        const held = await read(db => db.select(coverageColumns).from(trustWmb)
+        const held = await read(db => db.select(evidenceColumns).from(trustWmb)
+          .leftJoin(workers, eq(trustWmb.workerId, workers.id))
           .leftJoin(employers, eq(trustWmb.employerId, employers.id))
           .where(and(inArray(trustWmb.workerId, page), inArray(trustWmb.benefitId, benefitIds),
             eq(trustWmb.year, year), eq(trustWmb.month, calendarMonth)))
@@ -225,6 +233,13 @@ export async function readCoverageEvidence(
     return [...complete.values()];
   });
   for (const group of monthGroups(familyRead).values()) {
+    if (group.some(r => r.migrationShell === true)) {
+      if (!group.some(row => excludedIds.has(row.id))) {
+        groups.push({ reason: "no-s1-worker", rows: [...group].sort(byId), alwaysExclude: true });
+      }
+      for (const row of group) excludedIds.add(row.id);
+      continue;
+    }
     if (!competingSources(group)) continue;
     const key = coverageKey(group[0]);
     if (appliedByKey.has(key)) {
@@ -277,7 +292,8 @@ export async function readCoverageEvidence(
     const rows: EvidenceRow[] = [];
     for (const [month, people] of wanted) for (const page of pages([...people])) {
       const { year, month: calendarMonth } = monthParts(month);
-      rows.push(...await readBudgetedPages(budget, (after, pageSize) => read(db => db.select(coverageColumns).from(trustWmb)
+      rows.push(...await readBudgetedPages(budget, (after, pageSize) => read(db => db.select(evidenceColumns).from(trustWmb)
+        .leftJoin(workers, eq(trustWmb.workerId, workers.id))
         .leftJoin(employers, eq(trustWmb.employerId, employers.id))
         .where(and(inArray(trustWmb.workerId, page), inArray(trustWmb.benefitId, supplementalIds),
           eq(trustWmb.year, year), eq(trustWmb.month, calendarMonth), after ? gt(trustWmb.id, after) : undefined))
@@ -286,7 +302,13 @@ export async function readCoverageEvidence(
     }
     return rows;
   });
-  for (const group of monthGroups(supplementalRows).values()) if (competingSources(group)) {
+  for (const group of monthGroups(supplementalRows).values()) {
+    if (group.some(r => r.migrationShell === true)) {
+      groups.push({ reason: "no-s1-worker", rows: [...group].sort(byId), alwaysExclude: true });
+      for (const row of group) excludedIds.add(row.id);
+      continue;
+    }
+    if (!competingSources(group)) continue;
     const key = coverageKey(group[0]);
     const matched = matchValidChoice(group, choiceMap);
     if (matched && "chosen" in matched) {
@@ -302,7 +324,8 @@ export async function readCoverageEvidence(
     groups.push({ reason: "supplemental-conflict", rows: [...group].sort(byId) });
     for (const row of group) excludedIds.add(row.id);
   }
-  if (rule === "refuse-conflicting" && groups.length) throw correctionRequired(groups);
+  const conflictGroups = groups.filter(g => !g.alwaysExclude && g.reason !== "no-s1-worker");
+  if (rule === "refuse-conflicting" && conflictGroups.length) throw correctionRequired(conflictGroups);
   // Any saved choice whose conflict no longer exists in this run is stale.
   for (const choice of rawChoices) {
     if (!appliedByKey.has(choice.key)) {
@@ -463,7 +486,7 @@ function monthGroups(rows: readonly EvidenceRow[]): Map<string, EvidenceRow[]> {
   return groups;
 }
 
-const REASON_ORDER: EdiCoverageEntryReason[] = ["conflicting-coverage", "subscriber-excluded", "termination-conflict",
+const REASON_ORDER: EdiCoverageEntryReason[] = ["no-s1-worker", "conflicting-coverage", "subscriber-excluded", "termination-conflict",
   "termination-subscriber-excluded", "family-member-conflict", "supplemental-conflict", "in-run-conflict"];
 /** Earlier-conflict records one statement may return. */
 const WARNING_STATEMENT_RECORDS = 5000;

@@ -1,5 +1,5 @@
 import { and, eq, gt, inArray, lte, gte, or, sql } from "drizzle-orm";
-import { denorm, denormSpan, denormIssue, trustWmb, employers, workerRelations } from "@shared/schema";
+import { denorm, denormSpan, denormIssue, trustWmb, employers, workerRelations, workers } from "@shared/schema";
 import { COVERAGE_SPAN_PLUGIN, type CoverageSpanFact, type CoverageIssueFact } from "../../../../../trust.benefits/shared/coverage-span";
 import type { TrustProviderEdiContext } from "./registry";
 import type { SegmentStart, SegmentConflictRecord } from "./coverage-starts";
@@ -15,6 +15,7 @@ const columns = {
   id: trustWmb.id, workerId: trustWmb.workerId, benefitId: trustWmb.benefitId,
   year: trustWmb.year, month: trustWmb.month, employerId: trustWmb.employerId,
   sourceRelationId: trustWmb.sourceRelationId, employerSiriusId: employers.siriusId,
+  migrationShell: sql<boolean>`coalesce(${workers.data}->>'migrationShell' = 'true', false)`,
 };
 
 export async function maintainedStarts(
@@ -145,7 +146,9 @@ export async function maintainedTerminations(
   for (let i = 0; i < coords.length; i += 100) {
     const batch = coords.slice(i, i + 100);
     const rows = await readBudgetedPages(budget, (after, pageSize) => ctx.storage.readOnly.query(db =>
-      db.select(columns).from(trustWmb).leftJoin(employers, eq(trustWmb.employerId, employers.id))
+      db.select(columns).from(trustWmb)
+        .leftJoin(workers, eq(trustWmb.workerId, workers.id))
+        .leftJoin(employers, eq(trustWmb.employerId, employers.id))
         .where(and(or(...batch.map(c => and(eq(trustWmb.workerId, c.workerId),
           eq(trustWmb.benefitId, c.benefitId), eq(trustWmb.year, c.year), eq(trustWmb.month, c.month)))),
         after ? gt(trustWmb.id, after) : undefined)).orderBy(trustWmb.id).limit(pageSize), limit));
