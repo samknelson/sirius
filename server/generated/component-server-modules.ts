@@ -32,13 +32,13 @@ import "./../../components/dispatch.dnc/server/plugins/dispatch/eligibility/plug
 import "./../../components/dispatch.dnc/server/plugins/system/denorm/plugins/dispatch/dnc";
 import "./../../components/dispatch.eba/server/plugins/dispatch/eligibility/plugins/eba";
 import "./../../components/dispatch.eba/server/plugins/system/denorm/plugins/dispatch/eba";
-import "./../../components/dispatch.eba/server/plugins/system/data-retention/plugins/expiredEba";
+import "./../../components/dispatch.eba/server/plugins/system/data-retention/plugins/dispatchEba";
 import "./../../components/dispatch.eba/server/plugins/worker-bans/plugins/eba";
 import "./../../components/dispatch.fore/server/tokens";
 import "./../../components/dispatch.fore/server/plugins/event-notifier/plugins/dispatch-fore-notifier";
 import "./../../components/dispatch.hfe/server/plugins/dispatch/eligibility/plugins/hfe";
 import "./../../components/dispatch.hfe/server/plugins/system/denorm/plugins/dispatch/hfe";
-import "./../../components/dispatch.hfe/server/plugins/system/data-retention/plugins/expiredHfe";
+import "./../../components/dispatch.hfe/server/plugins/system/data-retention/plugins/dispatchHfe";
 import "./../../components/dispatch.singleshift/server/plugins/dispatch/eligibility/plugins/singleshift";
 import "./../../components/dispatch.singleshift/server/plugins/system/denorm/plugins/dispatch/singleshift";
 import "./../../components/edls/server/events";

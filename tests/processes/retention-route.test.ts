@@ -6,7 +6,7 @@ const fake = vi.hoisted(() => ({
 }));
 vi.mock("../../server/storage", () => ({ storage: { processes: fake } }));
 vi.mock("../../server/plugins/system/data-retention/registry", () => ({ registerDataRetentionPlugin: vi.fn() }));
-import { processesRetentionPlugin as plugin } from "../../server/plugins/system/data-retention/plugins/processes";
+import { processRegistryRetentionPlugin as plugin } from "../../server/plugins/system/data-retention/plugins/processRegistry";
 import { registerProcessRoutes } from "../../server/modules/system/processes";
 beforeEach(() => vi.resetAllMocks());
 it("uses a ten-day cutoff, caps dry-run work and rechecks each live deletion", async () => {
