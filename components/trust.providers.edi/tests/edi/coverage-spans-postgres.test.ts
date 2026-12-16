@@ -127,8 +127,8 @@ describe("maintained coverage on isolated PostgreSQL", () => {
       CREATE TABLE plugin_configs (id varchar PRIMARY KEY, plugin_kind varchar, plugin_id varchar, enabled boolean);
       INSERT INTO plugin_configs VALUES ('config', 'denorm', '${COVERAGE_SPAN_PLUGIN}', true);
       INSERT INTO plugin_configs VALUES ('terminate-config', 'denorm', 'trust-wmb-terminate', true);
-      CREATE TABLE workers (id varchar PRIMARY KEY);
-      INSERT INTO workers VALUES ('worker');
+      CREATE TABLE workers (id varchar PRIMARY KEY, data jsonb);
+      INSERT INTO workers (id) VALUES ('worker');
       CREATE TYPE denorm_status AS ENUM ('ok', 'stale', 'error');
       CREATE TABLE denorm (id varchar PRIMARY KEY DEFAULT gen_random_uuid(), entity_id varchar NOT NULL,
         entity_type varchar NOT NULL, config_id varchar REFERENCES plugin_configs(id) ON DELETE CASCADE,
@@ -471,7 +471,7 @@ describe("maintained coverage on isolated PostgreSQL", () => {
     await payload.replace(d.id, [], []);
   });
   it("resumes bounded backfill and drains representative synthetic worker spans", async () => {
-    await pool.query(`INSERT INTO workers SELECT 'population-' || n FROM generate_series(1,1000) n`);
+    await pool.query(`INSERT INTO workers (id) SELECT 'population-' || n FROM generate_series(1,1000) n`);
     const workers = createWorkerStorage({} as never);
     const started = performance.now(), before = process.memoryUsage();
     let enqueued = 0, batches = 0, applied = 0;

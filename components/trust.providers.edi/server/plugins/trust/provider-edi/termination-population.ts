@@ -1,5 +1,5 @@
 import { and, desc, eq, gt, inArray, isNotNull, or, sql } from "drizzle-orm";
-import { trustWmb, trustWmbEvents, workerRelations, employers } from "@shared/schema";
+import { trustWmb, trustWmbEvents, workerRelations, employers, workers } from "@shared/schema";
 import { alterHooks } from "@shared/alter";
 import { coverageDecisionEvidenceHook } from "../../../../../trust.benefits/server/services/coverage-spans/decision-evidence";
 import { assertUnambiguousMonth } from "./coverage-segments";
@@ -19,7 +19,10 @@ import { maintainedTerminations } from "./maintained-coverage";
 import { assertCoverageEventsReady, type CoverageReadinessResult } from "./coverage-readiness";
 
 export type Coverage = Pick<typeof trustWmb.$inferSelect,
-  "id" | "workerId" | "benefitId" | "year" | "month" | "sourceRelationId" | "employerId"> & { employerSiriusId?: string | null };
+  "id" | "workerId" | "benefitId" | "year" | "month" | "sourceRelationId" | "employerId"> & {
+  employerSiriusId?: string | null;
+  migrationShell?: boolean;
+};
 export type TermEvent = Pick<typeof trustWmbEvents.$inferSelect,
   "id" | "workerId" | "benefitId" | "year" | "month" | "data">;
 export type Relation = Pick<typeof workerRelations.$inferSelect,
@@ -114,7 +117,11 @@ export function selectTerminationCandidates(
   const resolvedAnchorIds = new Set<string>();
   const invalidatedByKey = new Map<string, InvalidatedChoiceRecord>();
   const evidenceRows = (rows: Coverage[]): EvidenceRow[] => [...rows].sort((a, b) => a.id.localeCompare(b.id))
-    .map(r => ({ ...r, employerSiriusId: r.employerSiriusId ?? null }));
+    .map(r => ({
+      ...r,
+      employerSiriusId: r.employerSiriusId ?? null,
+      ...(r.migrationShell !== undefined ? { migrationShell: Boolean(r.migrationShell) } : {}),
+    }));
   for (const event of events) {
     const eventMonth = monthIndex(event.year, event.month);
     const endMonth = eventMonth - 1;
@@ -126,6 +133,12 @@ export function selectTerminationCandidates(
     if (!previous.length) throw new Error(`Termination event ${event.id}: last-covered WMB evidence is missing. Repair history before generating.`);
     const roles = new Set(previous.map(r => r.sourceRelationId ? "dependent" : "subscriber"));
     if (![...roles].some(role => role === "subscriber" ? policy.subscribers : policy.dependents)) continue;
+    if (previous.some(r => r.migrationShell === true)) {
+      const prevEvidence = evidenceRows(previous);
+      for (const row of prevEvidence) excludedIds.add(row.id);
+      excluded.push({ reason: "no-s1-worker", rows: prevEvidence, alwaysExclude: true });
+      continue;
+    }
     let member: Coverage;
     if (competingSources(previous)) {
       const prevEvidence = evidenceRows(previous);
@@ -167,6 +180,12 @@ export function selectTerminationCandidates(
       }
       const parentRows = (byPerson.get(`${relation.worker1}|${member.benefitId}`) ?? [])
         .filter(r => monthIndex(r.year, r.month) === endMonth);
+      if (parentRows.some(r => r.migrationShell === true)) {
+        const prevEvidence = evidenceRows(previous);
+        for (const row of prevEvidence) excludedIds.add(row.id);
+        excluded.push({ reason: "termination-subscriber-excluded", rows: prevEvidence, alwaysExclude: true });
+        continue;
+      }
       if (competingSources(parentRows)) {
         const parentEvidence = evidenceRows(parentRows);
         const matchedParent = matchValidChoice(parentEvidence, choices);
@@ -289,6 +308,7 @@ export async function readSourceTerminationEvidence(
     id: trustWmb.id, workerId: trustWmb.workerId, benefitId: trustWmb.benefitId, year: trustWmb.year,
     month: trustWmb.month, employerId: trustWmb.employerId, sourceRelationId: trustWmb.sourceRelationId,
     employerSiriusId: employers.siriusId,
+    migrationShell: sql<boolean>`coalesce(${workers.data}->>'migrationShell' = 'true', false)`,
   };
   for (let offset = 0; offset < events.length; offset += 100) {
     const started = performance.now();
@@ -300,6 +320,7 @@ export async function readSourceTerminationEvidence(
       sql`${trustWmb.year} * 12 + ${trustWmb.month} - 1 IN (${sql.join(months.map(m => sql`${m}`), sql`, `)})`);
     const ended = new Set(batch.map(e => `${e.workerId}|${e.benefitId}|${monthIndex(e.year, e.month) - 1}`));
     const coverage: EvidenceRow[] = (await readBudgetedPages(budget, (after, pageSize) => ctx.storage.readOnly.query(db => db.select(coverageColumns).from(trustWmb)
+      .leftJoin(workers, eq(trustWmb.workerId, workers.id))
       .leftJoin(employers, eq(trustWmb.employerId, employers.id))
       .where(and(inArray(trustWmb.workerId, workerIds), monthFilter, after ? gt(trustWmb.id, after) : undefined))
       .orderBy(trustWmb.id).limit(pageSize), limit)))
@@ -316,6 +337,7 @@ export async function readSourceTerminationEvidence(
     const parentIds = [...new Set([...parentMonths].map(key => key.split("|")[0]))];
     const known = new Set(coverage.map(r => r.id));
     if (parentIds.length) for (const row of await readBudgetedPages(budget, (after, pageSize) => ctx.storage.readOnly.query(db => db.select(coverageColumns).from(trustWmb)
+      .leftJoin(workers, eq(trustWmb.workerId, workers.id))
       .leftJoin(employers, eq(trustWmb.employerId, employers.id))
       .where(and(inArray(trustWmb.workerId, parentIds), monthFilter, after ? gt(trustWmb.id, after) : undefined))
       .orderBy(trustWmb.id).limit(pageSize), limit))) {
@@ -349,7 +371,8 @@ export async function readSourceTerminationEvidence(
 export async function loadTerminationCandidates(ctx: TrustProviderEdiContext, benefitIds: string[]): Promise<TerminationCandidate[]> {
   if (ctx.coverageEvidence?.terminationCandidates) return ctx.coverageEvidence.terminationCandidates;
   const evidence = await readTerminationEvidence(ctx, benefitIds);
-  if (evidence.excluded.length) throw correctionRequired(evidence.excluded);
+  const conflictExcluded = evidence.excluded.filter(g => !g.alwaysExclude && g.reason !== "no-s1-worker");
+  if (conflictExcluded.length) throw correctionRequired(conflictExcluded);
   const byId = new Map(evidence.coverage.map(r => [r.id, r]));
   for (const candidate of evidence.selected) assertUnambiguousMonth(evidence.coverage.filter(r => {
     const member = byId.get(candidate.memberWmbId)!;

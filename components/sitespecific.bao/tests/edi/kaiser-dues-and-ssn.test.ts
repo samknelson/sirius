@@ -5,17 +5,25 @@ import { trustProviderEdiPluginRegistry } from "../../../trust.providers.edi/ser
 import type { EdiMemberUnit } from "../../../trust.providers.edi/server/plugins/trust/provider-edi/base";
 import { BAO_LEGACY_LAYOUTS } from "./fixtures/legacy-layouts";
 
-const buildMemberUnitsMock = vi.fn();
+const { buildMemberUnitsMock, actualBuildMemberUnitsRef } = vi.hoisted(() => ({
+  buildMemberUnitsMock: vi.fn(),
+  actualBuildMemberUnitsRef: {
+    current: null as null | typeof import("../../../trust.providers.edi/server/plugins/trust/provider-edi/base").buildMemberUnits,
+  },
+}));
 
 vi.mock("../../../trust.providers.edi/server/plugins/trust/provider-edi/base", async () => {
   const actual = await vi.importActual<
     typeof import("../../../trust.providers.edi/server/plugins/trust/provider-edi/base")
   >("../../../trust.providers.edi/server/plugins/trust/provider-edi/base");
+  actualBuildMemberUnitsRef.current = actual.buildMemberUnits;
   return {
     ...actual,
     buildMemberUnits: (...args: unknown[]) => buildMemberUnitsMock(...args),
   };
 });
+
+import { ediReadFixture } from "../../../trust.providers.edi/tests/edi/fixtures/harness";
 
 import {
   kaiserEncodeNumber,
@@ -217,5 +225,73 @@ describe("Kaiser EDI dues amount and SSN zero-fill", () => {
       expect.stringContaining("Missing Kaiser premium rate"),
       expect.objectContaining({ coverageTier: "1", asOfMonth: "2026-05" }),
     );
+  });
+
+  it("picks tier '2' and excludes the shell dependent when 1 of 2 dependents is excluded in coverageEvidence", async () => {
+    const plugin = trustProviderEdiPluginRegistry.get("sitespecific-bao-kaiser")!;
+    buildMemberUnitsMock.mockImplementationOnce((...args: Parameters<NonNullable<typeof actualBuildMemberUnitsRef.current>>) =>
+      actualBuildMemberUnitsRef.current!(...args),
+    );
+
+    const fixture = ediReadFixture([
+      // trustWmb for subscriber key
+      [{ id: "wmb-sub", workerId: "w-sub", benefitId: "ben-kaiser", employerId: "emp-1", year: 2026, month: 4, sourceRelationId: null }],
+      // trustBenefits
+      [{ id: "ben-kaiser", siriusId: "K" }],
+      // depWmbRows: 2 dependents, one of which ("wmb-dep-shell") is in excludedIds
+      [
+        {
+          depWmbId: "wmb-dep-real", employerId: "emp-1", benefitId: "ben-kaiser", year: 2026, month: 4,
+          depWorkerId: "w-dep-real", sourceRelationId: "rel-real", relationId: "rel-real",
+          subscriberWorkerId: "w-sub", relationSiriusId: "C",
+          contactId: "c-dep-real", workerSiriusId: "2002", email: null, ssn: "111223333",
+          givenName: "REAL", familyName: "CHILD", middleName: null, birthDate: "2015-03-01", genderCode: "F",
+        },
+        {
+          depWmbId: "wmb-dep-shell", employerId: "emp-1", benefitId: "ben-kaiser", year: 2026, month: 4,
+          depWorkerId: "w-dep-shell", sourceRelationId: "rel-shell", relationId: "rel-shell",
+          subscriberWorkerId: "w-sub", relationSiriusId: "C",
+          contactId: "c-dep-shell", workerSiriusId: null, email: null, ssn: null,
+          givenName: "SHELL", familyName: "CHILD", middleName: null, birthDate: "2018-06-01", genderCode: "M",
+        },
+      ],
+      // subscriber person, subscriber postal, subscriber phone, real dep postal, real dep phone
+      [{
+        contactId: "c-sub", workerSiriusId: "1001", email: null, ssn: "123456789",
+        givenName: "JANE", familyName: "DOE", middleName: null, birthDate: "1985-04-12", genderCode: "F",
+      }],
+      [],
+      [],
+      [],
+      [],
+    ]);
+
+    const getEffectiveRate = vi.fn(async (_benefitId: string, tier: BaoPremiumCoverageTier) => {
+      if (tier === "2") return { rate: "950.50" };
+      if (tier === "3+") return { rate: "1325.00" };
+      return { rate: "512.34" };
+    });
+
+    fixture.ctx.input = { asOfDate: "2026-04-15" };
+    fixture.ctx.coverageEvidence = {
+      excludedIds: new Set(["wmb-dep-shell"]),
+      starts: new Map([
+        ["wmb-sub", { id: "wmb-sub", workerId: "w-sub", benefitId: "ben-kaiser", coverageStartYmd: "2026-01-01", isCobra: false, problem: null, conflictMonths: 0, conflictRecords: 0, monthsRead: 0, monthsBeforeRunStart: 0 }],
+        ["wmb-dep-real", { id: "wmb-dep-real", workerId: "w-dep-real", benefitId: "ben-kaiser", coverageStartYmd: "2026-01-01", isCobra: false, problem: null, conflictMonths: 0, conflictRecords: 0, monthsRead: 0, monthsBeforeRunStart: 0 }],
+      ]),
+    } as any;
+    Object.assign(fixture.ctx.storage, {
+      trustBenefits: { getAllTrustBenefits: vi.fn(async () => [{ id: "ben-kaiser", siriusId: "K" }]) },
+      baoPremiumRates: { getEffectiveRate },
+    });
+
+    const rows = await plugin.processBatch(["wmb-sub"], fixture.ctx);
+    fixture.assertReadsConsumed();
+
+    expect(rows.map((r) => r.pk)).toEqual(["wmb-sub", "wmb-sub:rel-real"]);
+    expect(getEffectiveRate).toHaveBeenCalledTimes(1);
+    expect(getEffectiveRate).toHaveBeenCalledWith("ben-kaiser", "2", "2026-04-01");
+    expect(rows[0].duesAmount).toBe(kaiserEncodeNumber(950.5));
+    expect(rows[0].duesAmountDisplay).toBe("$950.50");
   });
 });

@@ -16,7 +16,10 @@ import type { CoverageBudget } from "./coverage-budget";
  * month with a different subscriber/dependent source or COBRA classification.
  * Source coverage records are never changed; a feed only decides what it reads.
  */
-export type EvidenceRow = SegmentCoverage & { employerSiriusId: string | null };
+export type EvidenceRow = SegmentCoverage & {
+  employerSiriusId: string | null;
+  migrationShell?: boolean;
+};
 export interface EvidenceRelation {
   id: string; worker1: string; worker2: string;
   startYmd: string | null; endYmd: string | null;
@@ -97,6 +100,8 @@ export function relationCoversMonth(relation: EvidenceRelation | undefined, row:
 export interface ExcludedGroup {
   reason: EdiCoverageEntryReason;
   rows: EvidenceRow[];
+  /** Non-conflict exclusions (migration shells and dependents cascaded from them) stay excluded even under refuse-conflicting. */
+  alwaysExclude?: boolean;
 }
 /**
  * Never excluded, with the temporary rule on or off: a dependent whose
@@ -140,39 +145,51 @@ export function applyConflictRule(
   const resolvedAnchorIds = new Set<string>();
   const invalidatedChoices: InvalidatedChoiceRecord[] = [];
   const sorted = (group: EvidenceRow[]) => [...group].sort((a, b) => a.id.localeCompare(b.id));
-  const exclude = (reason: EdiCoverageExclusionReason, group: EvidenceRow[]) => {
+  const exclude = (reason: EdiCoverageExclusionReason, group: EvidenceRow[], alwaysExclude = false) => {
     for (const row of group) excludedIds.add(row.id);
-    groups.push({ reason, rows: sorted(group) });
+    groups.push(alwaysExclude ? { reason, rows: sorted(group), alwaysExclude: true } : { reason, rows: sorted(group) });
   };
+  const shellKeys = new Set<string>();
+  for (const [key, group] of months) {
+    if (group.some(r => r.migrationShell === true)) {
+      shellKeys.add(key);
+      exclude("no-s1-worker", group, true);
+    }
+  }
   const conflicted = new Set<string>();
   const resolved = new Map<string, EvidenceRow>();
-  for (const [key, group] of months) if (competingSources(group)) {
-    const matched = matchValidChoice(group, choices);
-    if (matched && "chosen" in matched) {
-      resolved.set(key, matched.chosen);
-      resolvedAnchorIds.add(matched.chosen.id);
-      for (const row of group) if (row.id !== matched.chosen.id) excludedIds.add(row.id);
-      appliedChoices.push({ choice: matched.choice, reason: "conflicting-coverage", rows: sorted(group) });
-    } else {
-      if (matched && "stale" in matched) {
-        invalidatedChoices.push({
-          choice: matched.stale,
-          reason: "Underlying coverage records changed since this choice was saved.",
-        });
+  for (const [key, group] of months) {
+    if (shellKeys.has(key)) continue;
+    if (competingSources(group)) {
+      const matched = matchValidChoice(group, choices);
+      if (matched && "chosen" in matched) {
+        resolved.set(key, matched.chosen);
+        resolvedAnchorIds.add(matched.chosen.id);
+        for (const row of group) if (row.id !== matched.chosen.id) excludedIds.add(row.id);
+        appliedChoices.push({ choice: matched.choice, reason: "conflicting-coverage", rows: sorted(group) });
+      } else {
+        if (matched && "stale" in matched) {
+          invalidatedChoices.push({
+            choice: matched.stale,
+            reason: "Underlying coverage records changed since this choice was saved.",
+          });
+        }
+        conflicted.add(key);
+        exclude("conflicting-coverage", group);
       }
-      conflicted.add(key);
-      exclude("conflicting-coverage", group);
     }
   }
   for (const [key, group] of months) {
-    if (conflicted.has(key)) continue;
+    if (shellKeys.has(key) || conflicted.has(key)) continue;
     const activeGroup = resolved.has(key) ? [resolved.get(key)!] : group;
     const row = activeGroup[0];
     if (!row.sourceRelationId) continue;
     const relation = relations.get(row.sourceRelationId);
     if (!relationCoversMonth(relation, row)) { refused.push({ reason: "subscriber-missing", rows: sorted(activeGroup) }); continue; }
     const parent = coverageKey({ ...row, workerId: relation.worker1 });
-    if (conflicted.has(parent)) {
+    if (shellKeys.has(parent)) {
+      exclude("subscriber-excluded", activeGroup, true);
+    } else if (conflicted.has(parent)) {
       exclude("subscriber-excluded", activeGroup);
     } else if (resolved.has(parent)) {
       const parentChosen = resolved.get(parent)!;
@@ -193,6 +210,7 @@ export function applyConflictRule(
 const describeRow = (r: EvidenceRow) =>
   `WMB ${r.id} (employer ${r.employerId}, Sirius ID ${r.employerSiriusId ?? "none"}, ${isEdiCobra(r.employerSiriusId) ? "COBRA" : "non-COBRA"}, ${r.sourceRelationId ? `dependent via relation ${r.sourceRelationId}` : "subscriber"})`;
 const REFUSAL: Record<RefusedGroup["reason"], string> = {
+  "no-s1-worker": "coverage on a migration placeholder worker with no S1 worker record",
   "conflicting-coverage": "conflicting coverage",
   "subscriber-excluded": "dependent of a subscriber with conflicting coverage",
   "subscriber-missing": "dependent whose family relationship or subscriber coverage is missing for the month (standalone subscriber coverage cannot be invented)",

@@ -5,6 +5,7 @@ export type EdiCoverageRule = "exclude-conflicting" | "refuse-conflicting";
 
 /** Code-defined values kept inside run-owned data; never a stored option. */
 export type EdiCoverageExclusionReason =
+  | "no-s1-worker"
   | "conflicting-coverage"
   | "subscriber-excluded"
   | "termination-conflict"
@@ -26,6 +27,10 @@ export function isChoosableCoverageReason(reason: EdiCoverageEntryReason | undef
 
 /** One wording for the screen, the download and the built-in help. */
 export const EDI_COVERAGE_REASONS: Record<EdiCoverageEntryReason, { label: string; meaning: string }> = {
+  "no-s1-worker": {
+    label: "No S1 worker record (migration placeholder): left off the file until the fund rules on cleanup.",
+    meaning: "This coverage record belongs to a migration placeholder worker with no S1 worker record. It cannot be overridden per run and stays off carrier files until the fund rules on data cleanup.",
+  },
   "conflicting-coverage": {
     label: "Conflicting coverage",
     meaning: "The person has more than one coverage record for this benefit and month with a different subscriber or dependent source, or a different COBRA classification. Every record for the month was left out of the file.",

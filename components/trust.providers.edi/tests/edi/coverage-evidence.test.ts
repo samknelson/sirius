@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "./fixtures/coverage-classification";
 import { ediEvidenceFixture as evidenceFixture, ediReadFixture, requireEdiPlugin, segmentStartRow } from "./fixtures/harness";
+import { EDI_COVERAGE_REASONS, isChoosableCoverageReason } from "../../shared/edi-coverage-choices";
 import { readCoverageEvidence } from "../../server/plugins/trust/provider-edi/coverage-evidence";
 import { CoverageEventsNotReadyError } from "../../server/plugins/trust/provider-edi/coverage-readiness";
 import { CoverageBudget, CoverageBudgetError, COVERAGE_LIMITS, heapLimitBytes, heapSizeLimit } from "../../server/plugins/trust/provider-edi/coverage-budget";
@@ -492,5 +493,253 @@ describe("stale coverage maintenance warnings and fail-closed boundaries", () =>
     const stable = await check("fixture");
     expect(stable.maintenanceChanged).toBe(false);
     expect(await check("another")).toMatchObject({ fingerprint: stable.fingerprint, maintenanceChanged: true, staleMaintenance: { total: 0 } });
+  });
+});
+
+describe("migration-shell worker exclusions", () => {
+  const personRow = (id: string, contactId: string, workerSiriusId: string | null, givenName: string, familyName: string) => ({
+    contactId,
+    workerSiriusId,
+    email: null,
+    ssn: "123456789",
+    givenName,
+    familyName,
+    middleName: null,
+    birthDate: "1985-04-12",
+    genderCode: "F",
+    id,
+  });
+
+  it("excludes only the migration-shell dependent, keeps subscriber and real dependent, and marks no-s1-worker non-choosable", async () => {
+    const sub = coverage("sub-11", "sub", 11, { migrationShell: false });
+    const realDep = coverage("dep-real-11", "dep-real", 11, { sourceRelationId: "rel-real", migrationShell: false });
+    const shellDep = coverage("dep-shell-11", "dep-shell", 11, { sourceRelationId: "rel-shell", migrationShell: true });
+    const relReal = { relationId: "rel-real", worker1: "sub", worker2: "dep-real", startYmd: null, endYmd: null, relationType: "child" };
+    const relShell = { relationId: "rel-shell", worker1: "sub", worker2: "dep-shell", startYmd: null, endYmd: null, relationType: "child" };
+
+    expect(isChoosableCoverageReason("no-s1-worker")).toBe(false);
+    expect(EDI_COVERAGE_REASONS["no-s1-worker"].label).toBe(
+      "No S1 worker record (migration placeholder): left off the file until the fund rules on cleanup.",
+    );
+
+    const fixture = evidenceFixture([
+      [{ id: "benefit", siriusId: "M" }],
+      ready("trust-wmb-restart"),
+      [sub, { ...realDep, ...relReal }, { ...shellDep, ...relShell }],
+      [segmentStartRow(sub, { restart: 1 }), segmentStartRow(realDep, { restart: 1 })],
+      [{ id: "sub", name: "Real Subscriber" }, { id: "dep-shell", name: "Shell Dependent" }],
+      [{ id: "benefit", name: "Medical" }],
+      [{ id: "employer", name: "Employer" }],
+    ], false);
+
+    const evidence = await readCoverageEvidence(fixture.ctx, membership);
+    fixture.assertReadsConsumed();
+
+    expect([...evidence.excludedIds]).toEqual(["dep-shell-11"]);
+    expect(evidence.exclusions).toHaveLength(1);
+    expect(evidence.exclusions[0]).toMatchObject({
+      kind: "exclusion",
+      reason: "no-s1-worker",
+      workerId: "dep-shell",
+      personLabel: "Shell Dependent",
+      month: "2026-11",
+      records: [{ id: "dep-shell-11", subscriberWorkerId: "sub", subscriberLabel: "Real Subscriber" }],
+    });
+    expect(evidence.exclusions[0].candidateDigest).toBeUndefined();
+    expect(evidence.starts.has("sub-11")).toBe(true);
+    expect(evidence.starts.has("dep-real-11")).toBe(true);
+    expect(evidence.starts.has("dep-shell-11")).toBe(false);
+  });
+
+  it("excludes a migration-shell subscriber and cascades real dependents into subscriber-excluded even under refuse-conflicting", async () => {
+    vi.stubEnv(variable, "false");
+    const shellSub = coverage("sub-shell-11", "sub-shell", 11, { migrationShell: true });
+    const realDep = coverage("dep-real-11", "dep-real", 11, { sourceRelationId: "rel-1", migrationShell: false });
+    const rel = { relationId: "rel-1", worker1: "sub-shell", worker2: "dep-real", startYmd: null, endYmd: null, relationType: "child" };
+
+    const fixture = evidenceFixture([
+      [{ id: "benefit", siriusId: "M" }],
+      ready("trust-wmb-restart"),
+      [shellSub, { ...realDep, ...rel }],
+      [{ id: "sub-shell", name: "Shell Subscriber" }, { id: "dep-real", name: "Real Dependent" }],
+      [{ id: "benefit", name: "Medical" }],
+      [{ id: "employer", name: "Employer" }],
+    ], false);
+
+    const evidence = await readCoverageEvidence(fixture.ctx, membership);
+    fixture.assertReadsConsumed();
+
+    expect(evidence.rule).toBe("refuse-conflicting");
+    expect([...evidence.excludedIds].sort()).toEqual(["dep-real-11", "sub-shell-11"]);
+    expect(evidence.exclusions).toMatchObject([
+      {
+        kind: "exclusion",
+        reason: "no-s1-worker",
+        workerId: "sub-shell",
+        personLabel: "Shell Subscriber",
+        records: [{ id: "sub-shell-11" }],
+      },
+      {
+        kind: "exclusion",
+        reason: "subscriber-excluded",
+        workerId: "dep-real",
+        personLabel: "Real Dependent",
+        records: [{ id: "dep-real-11", subscriberWorkerId: "sub-shell", subscriberLabel: "Shell Subscriber" }],
+      },
+    ]);
+  });
+
+  it("excludes migration-shell terminations and cascades real dependent terminations even under refuse-conflicting", async () => {
+    vi.stubEnv(variable, "false");
+    const shellSub = coverage("sub-shell-10", "sub-shell", 10, { migrationShell: true });
+    const realDep = coverage("dep-real-10", "dep-real", 10, { sourceRelationId: "relation", migrationShell: false });
+    const subSpan = {
+      id: "span-sub",
+      data: {
+        workerId: "sub-shell", subscriberWorkerId: "sub-shell", benefitId: "benefit", sourceRelationId: null,
+        startMonth: "2026-03-01", continuityStartMonth: "2026-03-01", lastCoveredMonth: "2026-10-01", usable: true, isCobra: false,
+        ending: { month: "2026-11-01", reason: "retained-coverage-inference", eventId: "ev-sub", eventData: { provenance: "coverage_inferred" } },
+      },
+    };
+    const depSpan = {
+      id: "span-dep",
+      data: {
+        workerId: "dep-real", subscriberWorkerId: "sub-shell", benefitId: "benefit", sourceRelationId: "relation",
+        startMonth: "2026-03-01", continuityStartMonth: "2026-03-01", lastCoveredMonth: "2026-10-01", usable: true, isCobra: false,
+        ending: { month: "2026-11-01", reason: "retained-coverage-inference", eventId: "ev-dep", eventData: { provenance: "coverage_inferred" } },
+      },
+    };
+
+    const fixture = evidenceFixture([
+      [{ id: "benefit", siriusId: "M" }],
+      ready("trust-wmb-restart", "trust-wmb-terminate"),
+      [],
+      [],
+      [subSpan, depSpan],
+      [shellSub, realDep],
+      [{ id: "relation", worker1: "sub-shell", worker2: "dep-real", startYmd: null, endYmd: null, relationType: "child" }],
+      [{ id: "sub-shell", name: "Shell Subscriber" }, { id: "dep-real", name: "Real Dependent" }],
+      [{ id: "benefit", name: "Medical" }],
+      [{ id: "employer", name: "Employer" }],
+    ], true);
+
+    const evidence = await readCoverageEvidence(fixture.ctx, membership);
+    fixture.assertReadsConsumed();
+
+    expect(evidence.terminationCandidates).toEqual([]);
+    expect([...evidence.excludedIds].sort()).toEqual(["dep-real-10", "sub-shell-10"]);
+    expect(evidence.exclusions).toMatchObject([
+      { reason: "no-s1-worker", workerId: "sub-shell", records: [{ id: "sub-shell-10" }] },
+      { reason: "termination-subscriber-excluded", workerId: "dep-real", records: [{ id: "dep-real-10" }] },
+    ]);
+  });
+
+  it("generates MLK rows without error when migration-shell workers (with null Sirius ID) hold coverage in the as-of month", async () => {
+    const sub = coverage("sub-11", "sub", 11, { migrationShell: false });
+    const realDep = coverage("dep-real-11", "dep-real", 11, { sourceRelationId: "rel-real", migrationShell: false });
+    const shellDep = coverage("dep-shell-11", "dep-shell", 11, { sourceRelationId: "rel-shell", migrationShell: true });
+    const shellSub = coverage("sub-shell-11", "sub-shell", 11, { migrationShell: true });
+    const relReal = { relationId: "rel-real", worker1: "sub", worker2: "dep-real", startYmd: null, endYmd: null, relationType: "child" };
+    const relShell = { relationId: "rel-shell", worker1: "sub", worker2: "dep-shell", startYmd: null, endYmd: null, relationType: "child" };
+
+    const evFixture = evidenceFixture([
+      [{ id: "benefit", siriusId: "M" }],
+      ready("trust-wmb-restart"),
+      [sub, { ...realDep, ...relReal }, { ...shellDep, ...relShell }, shellSub],
+      [segmentStartRow(sub, { restart: 1 }), segmentStartRow(realDep, { restart: 1 })],
+      [
+        { id: "sub", name: "Real Subscriber" },
+        { id: "dep-shell", name: "Shell Dependent" },
+        { id: "sub-shell", name: "Shell Subscriber" },
+      ],
+      [{ id: "benefit", name: "Medical" }],
+      [{ id: "employer", name: "Employer" }],
+    ], false);
+
+    const evidence = await readCoverageEvidence(evFixture.ctx, membership);
+    evFixture.assertReadsConsumed();
+
+    // Run real MLK getPrimaryKeys + processBatch with the evidence attached.
+    // Both shell workers have workerSiriusId: null; neither reaches requireWorkerSiriusId.
+    const runFixture = ediReadFixture([
+      // wmbPrimaryKeys: resolveBenefitIds + wmb rows (including both shell rows)
+      [{ id: "benefit", siriusId: "M" }],
+      [
+        { ...sub, subscriberWorkerId: null },
+        { ...realDep, subscriberWorkerId: "sub" },
+        { ...shellDep, subscriberWorkerId: "sub" },
+        { ...shellSub, subscriberWorkerId: null },
+      ],
+      // buildMemberUnits: trustWmb by keys, trustBenefits, depWmbRows (including shell dep with null SID)
+      [sub],
+      [{ id: "benefit", siriusId: "M" }],
+      [
+        {
+          depWmbId: "dep-real-11", employerId: "employer", benefitId: "benefit", year: 2026, month: 11,
+          depWorkerId: "dep-real", sourceRelationId: "rel-real", relationId: "rel-real",
+          subscriberWorkerId: "sub", relationSiriusId: "C",
+          ...personRow("dep-real", "c-dep-real", "2002", "Real", "Child"),
+        },
+        {
+          depWmbId: "dep-shell-11", employerId: "employer", benefitId: "benefit", year: 2026, month: 11,
+          depWorkerId: "dep-shell", sourceRelationId: "rel-shell", relationId: "rel-shell",
+          subscriberWorkerId: "sub", relationSiriusId: "C",
+          ...personRow("dep-shell", "c-dep-shell", null, "Shell", "Child"),
+        },
+      ],
+      // subscriber lookup, subscriber postal, subscriber phone, real dependent postal, real dependent phone
+      [personRow("sub", "c-sub", "1001", "Real", "Subscriber")],
+      [],
+      [],
+      [],
+      [],
+    ]);
+    runFixture.ctx.input = { asOfDate: "2026-11-15" };
+    runFixture.ctx.coverageEvidence = evidence;
+
+    const keys = await membership.getPrimaryKeys!(runFixture.ctx);
+    expect(keys).toEqual(["sub-11"]);
+
+    const rows = await membership.processBatch(keys, runFixture.ctx);
+    runFixture.assertReadsConsumed();
+
+    expect(rows.map(r => r.pk)).toEqual(["sub-11", "sub-11:rel-real"]);
+    expect(rows[0]).toMatchObject({ memDep: "M", memAcct: "1001", depAcct: "1001" });
+    expect(rows[1]).toMatchObject({ memDep: "D", memAcct: "1001", depAcct: "2002" });
+  });
+
+  it("changes exclusionDigest and fingerprint when a worker's migrationShell flag changes", async () => {
+    const readWithShellFlag = async (isShell: boolean) => {
+      const sub = coverage("sub-11", "sub", 11, { migrationShell: false });
+      const dep = coverage("dep-11", "dep", 11, { sourceRelationId: "rel-1", migrationShell: isShell });
+      const rel = { relationId: "rel-1", worker1: "sub", worker2: "dep", startYmd: null, endYmd: null, relationType: "child" };
+      const reads: unknown[][] = [
+        [{ id: "benefit", siriusId: "M" }],
+        ready("trust-wmb-restart"),
+        [sub, { ...dep, ...rel }],
+        isShell
+          ? [segmentStartRow(sub, { restart: 1 })]
+          : [segmentStartRow(sub, { restart: 1 }), segmentStartRow(dep, { restart: 1 })],
+      ];
+      if (isShell) {
+        reads.push(
+          [{ id: "sub", name: "Real Subscriber" }, { id: "dep", name: "Dependent" }],
+          [{ id: "benefit", name: "Medical" }],
+          [{ id: "employer", name: "Employer" }],
+        );
+      }
+      const fixture = evidenceFixture(reads, false);
+      const evidence = await readCoverageEvidence(fixture.ctx, membership);
+      fixture.assertReadsConsumed();
+      return evidence;
+    };
+
+    const notShell = await readWithShellFlag(false);
+    const shell = await readWithShellFlag(true);
+
+    expect(notShell.exclusions).toEqual([]);
+    expect(shell.exclusions).toMatchObject([{ reason: "no-s1-worker", workerId: "dep" }]);
+    expect(shell.exclusionDigest).not.toBe(notShell.exclusionDigest);
+    expect(shell.fingerprint).not.toBe(notShell.fingerprint);
   });
 });
