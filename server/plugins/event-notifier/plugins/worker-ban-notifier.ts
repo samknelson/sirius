@@ -24,7 +24,7 @@ export const workerBanNotifier: EventNotifierPlugin = {
   description:
     "Notifies the affected worker whenever an active ban is saved. Create and enable a configuration to start delivery.",
   order: 100,
-  requiredComponent: "worker.ban",
+  requiredComponent: "dispatch",
   // The legacy listener notified the worker regardless of who saved the ban.
   notifySelf: true,
   subscribedEvents: [EventType.WORKER_BAN_SAVED],

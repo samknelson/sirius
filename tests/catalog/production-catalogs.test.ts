@@ -52,6 +52,7 @@ vi.mock("../../server/logger", () => {
 await import("../../server/app-init");
 
 const {
+  CATALOG_CORE_COMPONENT,
   clearCatalogComponentSource,
   closeCatalogRegistration,
   isCatalogRegistrationClosed,
@@ -224,6 +225,12 @@ describe("production catalog registration and validation", () => {
         expect(
           typeof entry.component === "string" && entry.component.trim().length > 0,
           `Catalog '${vocab.id}' entry '${entry.id}' has a blank component`,
+        ).toBe(true);
+
+        expect(
+          entry.component === CATALOG_CORE_COMPONENT ||
+            getComponentById(entry.component) !== undefined,
+          `Catalog '${vocab.id}' entry '${entry.id}' references unknown component '${entry.component}'`,
         ).toBe(true);
       }
     }

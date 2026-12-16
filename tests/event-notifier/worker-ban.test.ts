@@ -57,7 +57,7 @@ describe("worker ban notification recipient safety", () => {
   });
 
   it("declares the component gate and only the existing save event and supported channels", () => {
-    expect(plugin.requiredComponent).toBe("worker.ban");
+    expect(plugin.requiredComponent).toBe("dispatch");
     expect(plugin.subscribedEvents).toEqual([EventType.WORKER_BAN_SAVED]);
     expect(plugin.supportedMedia).toEqual(["email", "sms", "inapp"]);
     expect(plugin.tokenTemplates).toBeUndefined();
