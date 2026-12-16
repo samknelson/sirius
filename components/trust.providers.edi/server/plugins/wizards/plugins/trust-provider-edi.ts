@@ -120,6 +120,8 @@ const fileRows = <T extends { pk: string; data: unknown }>(rows: T[]) => orderEd
 );
 /** Most family warnings saved with a run; the count is always complete. */
 const FAMILY_WARNING_LIMIT = 200;
+/** Most generation run warnings saved with a run; the count is always complete. */
+const RUN_WARNING_LIMIT = 200;
 
 interface SelectedConfig {
   configId: string;
@@ -640,13 +642,22 @@ async function replaceFileRows(ctx: WizardStepContext, plugin: TrustProviderEdiP
   let processed = 0;
   let saved = 0;
   const terminationCounts = { subscribers: 0, dependents: 0, inferred: 0 };
+  const runWarningsList: string[] = [];
+  let runWarningCount = 0;
   // Family identity only (small), to find dependents with no subscriber row.
   const families: Array<Record<string, unknown>> = [];
   const savedIds = new Map<string, { id: string; terminationRole: unknown; inferred: boolean }>();
   const started = performance.now();
   for (let i = 0; i < keys.length; i += BATCH) {
     const batch = keys.slice(i, i + BATCH);
-    const rows = await plugin.processBatch(batch, ediCtx);
+    const batchWarnings: string[] = [];
+    const rows = await plugin.processBatch(batch, { ...ediCtx, runWarnings: batchWarnings });
+    for (const warning of batchWarnings) {
+      runWarningCount++;
+      if (runWarningsList.length < RUN_WARNING_LIMIT) {
+        runWarningsList.push(warning);
+      }
+    }
     for (const row of rows) budget?.retain(row, false);
     await ownedWrite(ctx, async () => {
       for (const row of rows) {
@@ -702,8 +713,15 @@ async function replaceFileRows(ctx: WizardStepContext, plugin: TrustProviderEdiP
     heldBack: true,
     dependents: orphans.slice(0, FAMILY_WARNING_LIMIT),
   };
+  if (runWarningCount) logger.warn("EDI generation recorded run warnings", {
+    service: "trust-provider-edi", wizardId: ctx.wizardId, count: runWarningCount,
+  });
+  const runWarnings = {
+    count: runWarningCount,
+    warnings: runWarningsList,
+  };
 
-  return { saved, columns, terminationCounts, familyWarnings };
+  return { saved, columns, terminationCounts, familyWarnings, runWarnings };
 }
 
 function validateGeneration(ctx: WizardStepContext, evidence: CoverageEvidence, choiceCount: number) {
@@ -799,7 +817,7 @@ const runStep: WizardStepHandler = {
       coverage = coverageSummary(fresh, acknowledgement);
       if (refreshed) coverage.evidenceRefreshed = true;
     }
-    const { saved, columns, terminationCounts, familyWarnings } = output;
+    const { saved, columns, terminationCounts, familyWarnings, runWarnings } = output;
     return {
       status: "completed",
       data: {
@@ -810,6 +828,7 @@ const runStep: WizardStepHandler = {
           primaryKeyField: "pk",
           terminationCounts,
           familyWarnings,
+          runWarnings,
           coverage,
           terminationPolicy: plugin.benefitSiriusIds?.length ? ediCtx.terminationPolicy : null,
           generationContext: {
@@ -939,6 +958,7 @@ const deliverStep: WizardStepHandler = {
       rowCount: data.reportMeta.recordCount,
       terminationCounts: data.reportMeta.terminationCounts ?? null,
       familyWarnings: data.reportMeta.familyWarnings ?? null,
+      runWarnings: data.reportMeta.runWarnings ?? null,
       // What this file leaves out, shown before anyone sends it.
       coverage: (data.reportMeta.coverage as EdiCoverageRunSummary | undefined) ?? null,
       destinationId: selected.sftpClientId,

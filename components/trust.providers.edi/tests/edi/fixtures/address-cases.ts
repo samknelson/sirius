@@ -71,6 +71,7 @@ export async function mappedAddressCase(
   }]] : [
     [wmb], [{ id: "benefit", siriusId: plugin.benefitSiriusIds![0] }], dependents,
     anchors.map(a => segmentStartRow(a, { restart: 10 })),
+    [],
     [subscriber], subscriberPostal ? [subscriberPostal] : [], [],
     ...depPostals.flatMap(p => [p ? [p] : [], []]),
     ...(/-(delta|expressscripts|carelon)$/.test(plugin.id) ? [[]] : []),

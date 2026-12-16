@@ -79,6 +79,7 @@ export function withMembershipLifecycle(plugin: TrustProviderEdiPlugin): TrustPr
         ? stampFamilies(await process(active, {
           ...ctx, memberFamilies: activeFamilies,
           excludedMemberKeys: ctx.excludedMemberKeys ?? omitted,
+          runWarnings: ctx.runWarnings,
         }), activeFamilies, ctx.excludedMemberKeys ?? omitted, false)
         : [];
       const termKeys = keys.filter(k => k.startsWith("termination:"));
@@ -97,7 +98,10 @@ export function withMembershipLifecycle(plugin: TrustProviderEdiPlugin): TrustPr
         const memberFamilies: EdiMemberFamilies = new Map();
         const historical = stampFamilies(await process(
           [...new Set(candidates.map(c => c.familyWmbId))],
-          { ...ctx, input: { ...ctx.input, asOfDate: end }, excludedMemberKeys, memberFamilies },
+          {
+            ...ctx, input: { ...ctx.input, asOfDate: end }, excludedMemberKeys, memberFamilies,
+            runWarnings: ctx.runWarnings,
+          },
         ), memberFamilies, excludedMemberKeys, true);
         const byKey = new Map(historical.map(r => [String(r.pk), r]));
         for (const candidate of candidates) {

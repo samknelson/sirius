@@ -781,7 +781,8 @@ describe("migration-shell worker exclusions", () => {
           ...personRow("dep-shell", "c-dep-shell", null, "Shell", "Child"),
         },
       ],
-      // subscriber lookup, subscriber postal, subscriber phone, real dependent postal, real dependent phone
+      // options_worker_id_type, subscriber lookup, subscriber postal, subscriber phone, real dependent postal, real dependent phone
+      [],
       [personRow("sub", "c-sub", "1001", "Real", "Subscriber")],
       [],
       [],

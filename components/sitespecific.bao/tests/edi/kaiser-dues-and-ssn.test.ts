@@ -255,7 +255,8 @@ describe("Kaiser EDI dues amount and SSN zero-fill", () => {
           givenName: "SHELL", familyName: "CHILD", middleName: null, birthDate: "2018-06-01", genderCode: "M",
         },
       ],
-      // subscriber person, subscriber postal, subscriber phone, real dep postal, real dep phone
+      // options_worker_id_type, subscriber person, subscriber postal, subscriber phone, real dep postal, real dep phone
+      [],
       [{
         contactId: "c-sub", workerSiriusId: "1001", email: null, ssn: "123456789",
         givenName: "JANE", familyName: "DOE", middleName: null, birthDate: "1985-04-12", genderCode: "F",

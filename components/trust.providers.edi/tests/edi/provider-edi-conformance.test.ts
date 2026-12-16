@@ -99,6 +99,7 @@ describe("VSP and Express Scripts member email contract", () => {
       [{ id: "benefit", siriusId: "3" }],
       [spouse, noEmailDep, qmscoDep],
       history,
+      [], // options_worker_id_type
       [subscriber],
       [], [], // subscriber postal, phone
       [], [], // spouse postal, phone
@@ -142,6 +143,7 @@ describe("VSP and Express Scripts member email contract", () => {
       [{ id: "benefit", siriusId: "EXPRESSSCRIPTS" }],
       [spouse, noEmailDep, qmscoDep],
       history,
+      [], // options_worker_id_type
       [subscriber],
       [], [], [], [], [], [], [], [],
       [], // clientGroupIdsByWorker supplemental coverage read
@@ -169,6 +171,7 @@ describe("VSP and Express Scripts member email contract", () => {
       [{ id: "benefit", siriusId: "EXPRESSSCRIPTS" }],
       [spouse, noEmailDep, qmscoDep],
       history,
+      [], // options_worker_id_type
       [subscriber],
       [], [], [], [], [], [], [], [],
       [], // clientGroupIdsByWorker supplemental coverage read

@@ -57,6 +57,11 @@ export interface TrustProviderEdiContext {
    * lifecycle wrapper can stamp each row's family for file ordering.
    */
   memberFamilies?: import("./family-order").EdiMemberFamilies;
+  /**
+   * Run-scoped warning messages recorded during generation (e.g. blank carrier
+   * account numbers). Reset per generation pass by the wizard.
+   */
+  runWarnings?: string[];
   storage: typeof storageType;
 }
 

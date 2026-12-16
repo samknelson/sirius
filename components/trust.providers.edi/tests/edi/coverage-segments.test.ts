@@ -48,6 +48,7 @@ function memberReads(current: SegmentCoverage, run: Run, dependent?: SegmentCove
       relationSiriusId: "SP", benefitId: "benefit", year: 2026, month: current.month,
     }] : [],
     [segmentStartRow(current, run), ...(dependent ? [segmentStartRow(dependent, dependentRun ?? run)] : [])],
+    [],
     [person], [], [],
     ...(dependent ? [[], []] : []),
   ];
@@ -370,7 +371,7 @@ describe("real assembly and carrier date/qualifier fidelity", () => {
       const current = row(10);
       const dep = child(10);
       const excluded = ediReadFixture([
-        ...memberReads(current, { restart: 9 }, dep).filter((_, i) => i < 7).map((read, i) =>
+        ...memberReads(current, { restart: 9 }, dep).filter((_, i) => i < 8).map((read, i) =>
           i === 3 ? [segmentStartRow(current, { restart: 9 })] : read),
         ...supplementalRead(plugin.id),
       ]);

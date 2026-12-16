@@ -120,6 +120,7 @@ describe("Dentwell carrier gender contract", () => {
           segmentStartRow(wmb, { restart: 10 }),
           segmentStartRow({ ...wmb, id: "dep-wmb", workerId: "dep-worker" }, { restart: 10 }),
         ],
+        [],
         [subscriber], [], [], [], [],
       ]);
       const rows = await plugin.processBatch(["wmb"], fixture.ctx);
@@ -185,7 +186,7 @@ describe("EDI-only personal field casing through every registered feed", () => {
         const fixture = ediReadFixture(local11 ? [[hours]] : [
           [wmb],
           [{ id: "benefit", siriusId: plugin.benefitSiriusIds![0] }],
-          [dependent, missing, qmsco], history,
+          [dependent, missing, qmsco], history, [],
           [subscriber], [postal], [{ phoneNumber: "2135550100" }],
           [postal], [], [postal], [], [postal], [],
           ...(needsExtraRead ? [[]] : []),
@@ -195,7 +196,7 @@ describe("EDI-only personal field casing through every registered feed", () => {
         if (!local11) {
           const modelFixture = ediReadFixture([
             [wmb], [{ id: "benefit", siriusId: plugin.benefitSiriusIds![0] }],
-            [dependent, missing, qmsco], history,
+            [dependent, missing, qmsco], history, [],
             [subscriber], [postal], [], [postal], [], [postal], [], [postal], [],
           ]);
           const [unit] = await buildMemberUnits(["wmb"], modelFixture.ctx);

@@ -1,6 +1,8 @@
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import {
   workers,
+  workerIds as workerIdsTable,
+  optionsWorkerIdType,
   contacts,
   contactPostal,
   phoneNumbers,
@@ -347,8 +349,14 @@ export interface EdiPostal {
 export interface EdiPerson {
   ssn: string | null;
   contactId: string;
+  /** Worker row id, when available. */
+  workerId?: string;
   /** Numeric worker Sirius ID (legacy `field_sirius_id`), when assigned. */
   workerSiriusId: string | null;
+  /** Worker Union ID (legacy `field_sirius_id2`), when assigned. */
+  unionId?: string | null;
+  /** Worker External ID (legacy `field_sirius_id3`), when assigned. */
+  externalId?: string | null;
   email: string | null;
   givenName: string | null;
   familyName: string | null;
@@ -541,6 +549,56 @@ export async function buildMemberUnits(
     const unresolved = anchorIds.filter(id => !known?.has(id));
     const batchStarts = new Map((unresolved.length ? await readSegmentStarts(db, unresolved, ctx.coverageEvidence?.resolvedAnchorIds) : []).map(start => [start.id, start]));
     const segmentFor = (id: string) => requireSegmentStart(known?.get(id) ?? batchStarts.get(id), id);
+
+    // Resolve alternate worker ID types ("Union ID" for S1 field_sirius_id2,
+    // "External ID" for S1 field_sirius_id3) once per batch, matching
+    // case-insensitively by name (as the S1 loader does), then fetch all
+    // matching worker_ids rows for the batch's workers in a single query.
+    const allWorkerIds = Array.from(
+      new Set([...workerIds, ...relevantDeps.map((d) => d.depWorkerId)]),
+    );
+    const idTypeRows = allWorkerIds.length
+      ? await db
+          .select({ id: optionsWorkerIdType.id, name: optionsWorkerIdType.name })
+          .from(optionsWorkerIdType)
+      : [];
+    let unionIdTypeId: string | null = null;
+    let externalIdTypeId: string | null = null;
+    for (const row of idTypeRows) {
+      const lower = row.name.trim().toLowerCase();
+      if (lower === "union id" && !unionIdTypeId) unionIdTypeId = row.id;
+      if (lower === "external id" && !externalIdTypeId) externalIdTypeId = row.id;
+    }
+    const altTypeIds = [unionIdTypeId, externalIdTypeId].filter(
+      (id): id is string => !!id,
+    );
+    const altIdRows =
+      altTypeIds.length && allWorkerIds.length
+        ? await db
+            .select({
+              workerId: workerIdsTable.workerId,
+              typeId: workerIdsTable.typeId,
+              value: workerIdsTable.value,
+            })
+            .from(workerIdsTable)
+            .where(
+              and(
+                inArray(workerIdsTable.workerId, allWorkerIds),
+                inArray(workerIdsTable.typeId, altTypeIds),
+              ),
+            )
+        : [];
+    const unionIdByWorker = new Map<string, string>();
+    const externalIdByWorker = new Map<string, string>();
+    for (const row of altIdRows) {
+      if (unionIdTypeId && row.typeId === unionIdTypeId) {
+        unionIdByWorker.set(row.workerId, row.value);
+      }
+      if (externalIdTypeId && row.typeId === externalIdTypeId) {
+        externalIdByWorker.set(row.workerId, row.value);
+      }
+    }
+
     // subscriberWorkerId|benefitId|year-month → dependent rows.
     const depsBySubscriber = new Map<string, typeof depWmbRows>();
     for (const dep of relevantDeps) {
@@ -637,6 +695,8 @@ export async function buildMemberUnits(
           ssn: dep.ssn,
           contactId: dep.contactId,
           workerSiriusId: dep.workerSiriusId,
+          unionId: unionIdByWorker.get(dep.depWorkerId) ?? null,
+          externalId: externalIdByWorker.get(dep.depWorkerId) ?? null,
           email: dep.email,
           givenName: dep.givenName,
           familyName: dep.familyName,
@@ -654,6 +714,9 @@ export async function buildMemberUnits(
         ...segmentFor(wmb.id),
         subscriber: normalizeEdiPerson({
           ...subscriber,
+          workerId: wmb.workerId,
+          unionId: unionIdByWorker.get(wmb.workerId) ?? null,
+          externalId: externalIdByWorker.get(wmb.workerId) ?? null,
           postal: subscriberPostal,
           phoneNumber: subscriberPhone,
         }),

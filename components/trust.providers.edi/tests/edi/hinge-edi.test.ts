@@ -79,6 +79,7 @@ async function runHingeBatch(
     [{ id: "benefit-hinge", siriusId: "HINGEPT" }],
     depRows,
     starts,
+    [], // options_worker_id_type
     [subscriber],
     [],
     [],

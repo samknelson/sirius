@@ -13,7 +13,6 @@ import {
   buildMemberUnits,
   displayName,
   isQmscoRelation,
-  requireWorkerSiriusId,
   type EdiPerson,
 } from "../base";
 
@@ -28,9 +27,13 @@ import {
  * Legacy notes carried over:
  *  - POLICY/PLAN/GROUP/LOB/ERN are constants (config-overridable here).
  *  - MEM ACCT is the subscriber's account number; DEP ACCT the member's own.
- *    The legacy alternate-ID fields (field_sirius_id2/id3, "U…"-prefixed
- *    external account numbers) have no counterpart in the new schema, so
- *    both columns carry the worker Sirius ID (the legacy fallback value).
+ *    Mirrors S1 `mlk_acct()` using alternate worker IDs (`field_sirius_id2` →
+ *    "Union ID", `field_sirius_id3` → "External ID"):
+ *      - Subscriber ("M"): External ID if it starts with "U", else Sirius ID.
+ *      - Dependent ("D"): Union ID if it starts with "U", else External ID if
+ *        it starts with "U", else Sirius ID.
+ *    When neither a "U…"-prefixed alternate ID nor a Sirius ID is present, the
+ *    row still emits with a blank account and records a run warning.
  *  - Address/phone fall back to the subscriber's when the member's own is
  *    blank — except for QMSCO dependents, which never inherit.
  *  - FILE DT is the file creation date (YYYYMMDD).
@@ -92,6 +95,31 @@ export function mlkDepRel(relationSiriusId: string | null): string {
 /** Gender option code → M/F/U (unknown/blank → U, like legacy). */
 export function mlkSex(code: string | null): string {
   return code === "M" || code === "F" ? code : "U";
+}
+
+/**
+ * S1 `mlk_acct()` account-number resolution:
+ *  - Subscriber ("M"): External ID (`field_sirius_id3`) if it starts with "U",
+ *    otherwise worker Sirius ID.
+ *  - Dependent ("D"): Union ID (`field_sirius_id2`) if it starts with "U",
+ *    else External ID (`field_sirius_id3`) if it starts with "U",
+ *    otherwise worker Sirius ID.
+ * Returns empty string when absent.
+ */
+export function mlkAcct(
+  person: Pick<EdiPerson, "workerSiriusId" | "unionId" | "externalId">,
+  isSubscriber: boolean,
+): string {
+  const unionId = person.unionId?.trim() ?? "";
+  const externalId = person.externalId?.trim() ?? "";
+  const siriusId = person.workerSiriusId?.trim() ?? "";
+  if (isSubscriber) {
+    if (/^U/.test(externalId)) return externalId;
+    return siriusId;
+  }
+  if (/^U/.test(unionId)) return unionId;
+  if (/^U/.test(externalId)) return externalId;
+  return siriusId;
 }
 
 /**
@@ -203,7 +231,12 @@ registerTrustProviderEdiPlugin({
     const out: Array<Record<string, unknown>> = [];
     for (const unit of units) {
       const { wmb, subscriber } = unit;
-      const subscriberSiriusId = requireWorkerSiriusId(subscriber, "MLK");
+      const subscriberAcct = mlkAcct(subscriber, true);
+      if (!subscriberAcct) {
+        ctx.runWarnings?.push(
+          `MLK: worker ${subscriber.workerId ?? wmb.workerId} has no Sirius ID or U-account; MEM/DEP ACCT left blank`,
+        );
+      }
       const shared = {
         policy: cfg.policy,
         plan: cfg.plan,
@@ -211,7 +244,7 @@ registerTrustProviderEdiPlugin({
         lob: cfg.lob,
         ern: cfg.ern,
         fileDate,
-        memAcct: subscriberSiriusId,
+        memAcct: subscriberAcct,
         subscriberSsn: padSsn(subscriber.ssn),
         subscriberName: displayName(subscriber),
         coverageStart: ymdCompact(unit.coverageStartYmd),
@@ -222,7 +255,7 @@ registerTrustProviderEdiPlugin({
         pk: wmb.id,
         ...shared,
         memDep: "M",
-        depAcct: subscriberSiriusId,
+        depAcct: subscriberAcct,
         depRel: "01",
         memberName: displayName(subscriber),
         memberSsn: padSsn(subscriber.ssn),
@@ -235,12 +268,18 @@ registerTrustProviderEdiPlugin({
         ...mlkAddressFields(subscriber, subscriber, false),
       });
       for (const dep of unit.dependents) {
+        const depAcct = mlkAcct(dep, false);
+        if (!depAcct) {
+          ctx.runWarnings?.push(
+            `MLK: worker ${dep.workerId ?? dep.contactId} has no Sirius ID or U-account; MEM/DEP ACCT left blank`,
+          );
+        }
         out.push({
           pk: `${wmb.id}:${dep.relationId}`,
           ...shared,
           coverageStart: ymdCompact(dep.coverageStartYmd),
           memDep: "D",
-          depAcct: requireWorkerSiriusId(dep, "MLK"),
+          depAcct,
           depRel: mlkDepRel(dep.relationSiriusId),
           memberName: displayName(dep),
           memberSsn: padSsn(dep.ssn),

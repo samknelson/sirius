@@ -64,6 +64,7 @@ it("keeps HealthNet family counts consistent with the real evidence exclusion", 
     const assembly = ediReadFixture([
       [parent], [{ id: "benefit", siriusId: "H" }], [dependent],
       ...(retained ? [[segmentStartRow(attached, { restart: 3 })]] : []),
+      [],
       [person], [], [], ...(retained ? [[], []] : []), [],
     ]);
     assembly.ctx.input = { asOfDate: "2026-10-01" };

@@ -28,6 +28,10 @@ interface DeliverStepData {
     heldBack?: boolean;
     dependents: Array<{ dependentWorkerId: string | null; dependentName: string | null }>;
   } | null;
+  runWarnings?: {
+    count: number;
+    warnings: string[];
+  } | null;
   destinationId?: string | null;
   destinationName?: string | null;
   delivery?: {
@@ -185,6 +189,20 @@ function DeliverStepContent({ wizardId, step, generation }: Pick<WizardStepCompo
             ))}
             {data.familyWarnings.count > data.familyWarnings.dependents.length && (
               <li>and {data.familyWarnings.count - data.familyWarnings.dependents.length} more</li>
+            )}
+          </ul>
+        </div>}
+        {!!data.runWarnings?.count && <div className="rounded-md border border-amber-200 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-900 p-3 text-sm space-y-1" role="status" data-testid="edi-run-warnings">
+          <p className="flex items-center gap-2 font-medium">
+            <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0" />
+            {data.runWarnings.count} generation warning{data.runWarnings.count === 1 ? "" : "s"} — review affected workers before delivery.
+          </p>
+          <ul className="list-disc pl-6 space-y-0.5">
+            {data.runWarnings.warnings.map((w, i) => (
+              <li key={i} className="font-mono text-xs">{w}</li>
+            ))}
+            {data.runWarnings.count > data.runWarnings.warnings.length && (
+              <li>and {data.runWarnings.count - data.runWarnings.warnings.length} more</li>
             )}
           </ul>
         </div>}
