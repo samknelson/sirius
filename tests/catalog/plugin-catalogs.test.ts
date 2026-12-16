@@ -120,6 +120,8 @@ describe("ordinary plugin catalogs", () => {
     state.admin = true;
     const entries = (await get("/example-plugins")).body.catalog.entries;
     expect(entries.map((e: any) => e.id)).toEqual(["gated", "open"]);
+    expect(entries[0].component).toBe("plugin-component");
+    expect(entries[1].component).toBe("kind-component");
     expect(entries[0].detail.requiredPolicy).toBe("not-admin");
   });
 
@@ -156,6 +158,20 @@ describe("ordinary plugin catalogs", () => {
       { id: "safe", name: "Safe", description: "" },
       { executableObject: new class { toJSON = callback; }() },
     ).detail).not.toHaveProperty("executableObject");
+    expect(pluginDefinitionEntry(
+      { id: "core-plugin", name: "Core Plugin", description: "" },
+      {},
+    ).component).toBe("core");
+    expect(pluginDefinitionEntry(
+      { id: "inherited", name: "Inherited", description: "" },
+      {},
+      "kind-component",
+    ).component).toBe("kind-component");
+    expect(pluginDefinitionEntry(
+      { id: "override", name: "Override", description: "", requiredComponent: "plugin-component" },
+      {},
+      "kind-component",
+    ).component).toBe("plugin-component");
     expect(callback).not.toHaveBeenCalled();
     expect(decorate).not.toHaveBeenCalled();
   });

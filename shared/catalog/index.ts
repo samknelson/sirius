@@ -26,7 +26,11 @@ export type {
   ResolvedCatalogEntry,
 } from "./types";
 
-export { ANONYMOUS_VIEWER } from "./types";
+export {
+  ANONYMOUS_VIEWER,
+  CATALOG_CORE_COMPONENT,
+  isCatalogCoreComponent,
+} from "./types";
 
 export type { CatalogComponentSource } from "./component";
 

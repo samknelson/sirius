@@ -1,4 +1,4 @@
-import { registerCatalog } from "@shared/catalog";
+import { CATALOG_CORE_COMPONENT, registerCatalog } from "@shared/catalog";
 import { PLUGIN_KINDS_CATALOG } from "@shared/catalog-ids";
 import {
   getPluginConfigAdapter,
@@ -49,9 +49,7 @@ export function registerPluginKindsCatalog(): void {
           ...(registration.description !== undefined
             ? { description: registration.description }
             : {}),
-          ...(registration.requiredComponent !== undefined
-            ? { component: registration.requiredComponent }
-            : {}),
+          component: registration.requiredComponent || CATALOG_CORE_COMPONENT,
           detail: {
             configurable: getPluginConfigAdapter(registration.kind) !== undefined,
           },

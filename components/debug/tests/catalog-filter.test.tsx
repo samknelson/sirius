@@ -209,6 +209,7 @@ describe("CatalogDetailConfigPage filtering", () => {
         id: "core.health",
         name: "Core Health",
         description: "Inspect deployment status",
+        component: "core",
       },
     ],
   };

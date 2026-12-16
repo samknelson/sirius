@@ -1,4 +1,4 @@
-import { registerCatalog } from "@shared/catalog";
+import { CATALOG_CORE_COMPONENT, registerCatalog } from "@shared/catalog";
 import { OPTIONS_LISTS_CATALOG } from "@shared/catalog-ids";
 import { optionsMetadata, type OptionsTypeName } from "./unified-options";
 
@@ -40,9 +40,7 @@ export function registerOptionsListsCatalog(): void {
             ...(metadata.description !== undefined
               ? { description: metadata.description }
               : {}),
-            ...(metadata.requiredComponent !== undefined
-              ? { component: metadata.requiredComponent }
-              : {}),
+            component: metadata.requiredComponent || CATALOG_CORE_COMPONENT,
             detail: {
               // The plural is a separate word, not a suffix: "Skills" but also
               // "Worker Ban Types" and "Gender". A screen listing the records

@@ -32,6 +32,7 @@ vi.mock("../../server/storage", () => ({
 }));
 
 const {
+  CATALOG_CORE_COMPONENT,
   clearCatalogComponentSource,
   registerCatalog,
   resetCatalogRegistry,
@@ -97,7 +98,7 @@ beforeEach(() => {
     label: "Greetings",
     description: "Things the sign-in page may say.",
     audience: "signed-out",
-    entries: () => [{ id: "hello", name: "Hello" }],
+    entries: () => [{ id: "hello", name: "Hello", component: CATALOG_CORE_COMPONENT }],
   });
 
   registerCatalog({
@@ -105,7 +106,7 @@ beforeEach(() => {
     label: "Member Areas",
     audience: "signed-in",
     entries: () => [
-      { id: "profile", name: "Profile" },
+      { id: "profile", name: "Profile", component: CATALOG_CORE_COMPONENT },
       { id: "widget", name: "Widget", component: "widgets" },
     ],
   });
@@ -120,6 +121,7 @@ beforeEach(() => {
       {
         id: "edi",
         name: "EDI",
+        component: CATALOG_CORE_COMPONENT,
         detail: { extension: ".edi" },
         restricted: { defaultEndpoint: "sftp://vendor.example" },
       },

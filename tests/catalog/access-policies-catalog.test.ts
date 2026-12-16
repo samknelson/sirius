@@ -190,13 +190,13 @@ describe("access-policies catalog", () => {
       expect(routeEntry).toEqual({
         id: "simple",
         name: "simple",
+        component: "core",
         detail: {
           scope: "route",
           requirements: ["User must be authenticated"],
         },
       });
       expect(routeEntry).not.toHaveProperty("description");
-      expect(routeEntry).not.toHaveProperty("component");
       expect(routeEntry.detail).not.toHaveProperty("entityType");
       expect(routeEntry.detail).not.toHaveProperty("noAdminBypass");
     });

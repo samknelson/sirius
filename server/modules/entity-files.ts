@@ -8,7 +8,7 @@ import {
   type EntityFileContext,
   type EntityFilesVerb,
 } from "../services/entity-files/registry";
-import { readCatalogDeclaration } from "@shared/catalog";
+import { isCatalogCoreComponent, readCatalogDeclaration } from "@shared/catalog";
 import { catalogViewerForCatalog } from "../services/catalog-viewer";
 import { ENTITY_FILE_AREAS_CATALOG } from "../services/entity-files/catalog";
 import {
@@ -130,12 +130,15 @@ export function registerEntityFileRoutes(app: Express, requireAuth: AuthMiddlewa
         const contexts = await Promise.all(
           declared.catalog.entries.map(async (entry) => {
             const context = getEntityFileContext(entry.id);
+            const gatedComponent = isCatalogCoreComponent(entry.component)
+              ? null
+              : entry.component;
             return {
               id: entry.id,
               label: entry.name,
-              component: entry.component ?? null,
-              componentEnabled: entry.component
-                ? await isComponentEnabled(entry.component)
+              component: gatedComponent,
+              componentEnabled: gatedComponent
+                ? await isComponentEnabled(gatedComponent)
                 : true,
               // Extra directory tokens this context expands
               // (may include the framework token when the context redefines it).

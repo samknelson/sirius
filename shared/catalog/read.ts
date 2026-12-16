@@ -8,18 +8,20 @@
 
 import { assertCatalogComponentSource, isCatalogComponentEnabled } from "./component";
 import { getCatalogDefinition, listCatalogDefinitions } from "./registry";
-import type {
-  CatalogAccess,
-  CatalogDefinition,
-  CatalogEntry,
-  CatalogReadResult,
-  CatalogSummary,
-  CatalogTier,
-  CatalogViewer,
-  CatalogVocabulary,
-  CatalogVocabularyEntry,
-  ResolvedCatalog,
-  ResolvedCatalogEntry,
+import {
+  CATALOG_CORE_COMPONENT,
+  isCatalogCoreComponent,
+  type CatalogAccess,
+  type CatalogDefinition,
+  type CatalogEntry,
+  type CatalogReadResult,
+  type CatalogSummary,
+  type CatalogTier,
+  type CatalogViewer,
+  type CatalogVocabulary,
+  type CatalogVocabularyEntry,
+  type ResolvedCatalog,
+  type ResolvedCatalogEntry,
 } from "./types";
 
 /**
@@ -44,6 +46,13 @@ function declaredEntries(definition: CatalogDefinition): readonly CatalogEntry[]
       );
     }
     seen.add(entry.id);
+
+    if (typeof entry.component !== "string" || !entry.component.trim()) {
+      throw new Error(
+        `Catalog '${definition.id}' entry '${entry.id}' has no contributing component. ` +
+          `Use '${CATALOG_CORE_COMPONENT}' for core-supplied entries.`,
+      );
+    }
 
     if (entry.restricted !== undefined && !definition.restrictedPermission) {
       throw new Error(
@@ -78,7 +87,8 @@ export function deriveCatalogEntries(definition: CatalogDefinition): CatalogEntr
   assertCatalogComponentSource();
 
   return declaredEntries(definition).filter(
-    (entry) => !entry.component || isCatalogComponentEnabled(entry.component),
+    (entry) =>
+      isCatalogCoreComponent(entry.component) || isCatalogComponentEnabled(entry.component),
   );
 }
 
@@ -94,7 +104,7 @@ function toVocabulary(definition: CatalogDefinition): CatalogVocabulary {
   const entries: CatalogVocabularyEntry[] = declaredEntries(definition).map((entry) => ({
     id: entry.id,
     name: entry.name,
-    ...(entry.component !== undefined ? { component: entry.component } : {}),
+    component: entry.component,
   }));
 
   return {
@@ -189,7 +199,7 @@ function projectEntry(entry: CatalogEntry, tier: CatalogTier): ResolvedCatalogEn
     id: entry.id,
     name: entry.name,
     ...(entry.description !== undefined ? { description: entry.description } : {}),
-    ...(entry.component !== undefined ? { component: entry.component } : {}),
+    component: entry.component,
     ...(entry.detail !== undefined ? { detail: entry.detail } : {}),
     ...(tier === "restricted" && entry.restricted !== undefined
       ? { restricted: entry.restricted }

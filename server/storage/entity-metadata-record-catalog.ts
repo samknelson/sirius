@@ -1,4 +1,4 @@
-import { registerCatalog } from "@shared/catalog";
+import { CATALOG_CORE_COMPONENT, registerCatalog } from "@shared/catalog";
 import { listMetadataRecordContexts } from "./entity-metadata-record-tables";
 
 /**
@@ -33,9 +33,10 @@ export function registerRecordHistoryAreasCatalog(): void {
     audience: "gated",
     viewPermission: "admin",
     entries: () =>
-      listMetadataRecordContexts().map(({ contextId, label, hrefTemplate }) => ({
+      listMetadataRecordContexts().map(({ contextId, label, hrefTemplate, component }) => ({
         id: contextId,
         name: label,
+        component: component || CATALOG_CORE_COMPONENT,
         // `null` is a real answer: a good many of these areas have no page of
         // their own to link a record to.
         detail: { hrefTemplate },

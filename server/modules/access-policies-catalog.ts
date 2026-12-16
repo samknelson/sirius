@@ -1,4 +1,4 @@
-import { registerCatalog } from "@shared/catalog";
+import { CATALOG_CORE_COMPONENT, registerCatalog } from "@shared/catalog";
 import type { CatalogDetail, CatalogEntry } from "@shared/catalog/types";
 import {
   getAllPolicies,
@@ -112,7 +112,7 @@ export function policyToCatalogEntry(policy: PolicyDefinition): CatalogEntry {
     id: policy.id,
     name: policy.id,
     ...(policy.description ? { description: policy.description } : {}),
-    ...(policy.component ? { component: policy.component } : {}),
+    component: policy.component || CATALOG_CORE_COMPONENT,
     detail,
   };
 }

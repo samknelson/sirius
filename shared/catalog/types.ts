@@ -53,6 +53,17 @@ export type CatalogAudience = "signed-out" | "signed-in" | "gated";
 export type CatalogTier = "public" | "restricted";
 
 /**
+ * Standard `component` identifier for entries supplied unconditionally by core
+ * rather than by an optional component.
+ */
+export const CATALOG_CORE_COMPONENT = "core" as const;
+
+/** True when a catalog entry's contributing component is core (unconditionally enabled). */
+export function isCatalogCoreComponent(component: string): boolean {
+  return component === CATALOG_CORE_COMPONENT;
+}
+
+/**
  * One thing a catalog offers.
  */
 export interface CatalogEntry {
@@ -66,11 +77,11 @@ export interface CatalogEntry {
   description?: string;
 
   /**
-   * The component that supplies this entry, when one does. Entries whose
-   * component is switched off are absent from the catalog. Omit for anything
-   * core supplies unconditionally.
+   * The component that supplies this entry, or {@link CATALOG_CORE_COMPONENT}
+   * (`"core"`) for anything core supplies unconditionally. Entries belonging
+   * to an optional component that is switched off are absent from the catalog.
    */
-  component?: string;
+  component: string;
 
   /** Detail every permitted reader of this catalog may see. */
   detail?: CatalogDetail;
@@ -153,7 +164,7 @@ export interface ResolvedCatalogEntry {
   id: string;
   name: string;
   description?: string;
-  component?: string;
+  component: string;
   detail?: CatalogDetail;
   restricted?: CatalogDetail;
 }
@@ -181,7 +192,7 @@ export interface ResolvedCatalog {
 export interface CatalogVocabularyEntry {
   id: string;
   name: string;
-  component?: string;
+  component: string;
 }
 
 /** One catalog's full declared vocabulary. */

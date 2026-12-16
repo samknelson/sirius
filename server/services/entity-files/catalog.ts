@@ -1,4 +1,4 @@
-import { registerCatalog } from "@shared/catalog";
+import { CATALOG_CORE_COMPONENT, registerCatalog } from "@shared/catalog";
 import { listEntityFileContexts } from "./registry";
 
 /**
@@ -30,7 +30,7 @@ export function registerEntityFileAreasCatalog(): void {
       listEntityFileContexts().map((context) => ({
         id: context.id,
         name: context.label,
-        ...(context.component !== undefined ? { component: context.component } : {}),
+        component: context.component || CATALOG_CORE_COMPONENT,
         // The singular name for one record of this area. Callers that name a
         // single record — the file-type "Applies To" list — need it, and it is
         // code-supplied, so it belongs here rather than being looked up

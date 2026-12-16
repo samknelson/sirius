@@ -9,7 +9,7 @@ import {
   type EntityNoteContext,
   type EntityNotesVerb,
 } from "../services/entity-notes/registry";
-import { readCatalogDeclaration } from "@shared/catalog";
+import { isCatalogCoreComponent, readCatalogDeclaration } from "@shared/catalog";
 import { catalogViewerForCatalog } from "../services/catalog-viewer";
 import { ENTITY_NOTE_AREAS_CATALOG } from "../services/entity-notes/catalog";
 import { getEntityNotesContextConfig } from "../services/entity-notes/config";
@@ -110,19 +110,24 @@ export function registerEntityNotesRoutes(app: Express, requireAuth: AuthMiddlew
         }
 
         const contexts = await Promise.all(
-          declared.catalog.entries.map(async (entry) => ({
-            id: entry.id,
-            label: entry.name,
-            recordLabel:
-              typeof entry.detail?.recordLabel === "string"
-                ? entry.detail.recordLabel
-                : entry.name,
-            component: entry.component ?? null,
-            componentEnabled: entry.component
-              ? await isComponentEnabled(entry.component)
-              : true,
-            enabled: (await getEntityNotesContextConfig(entry.id)) !== undefined,
-          })),
+          declared.catalog.entries.map(async (entry) => {
+            const gatedComponent = isCatalogCoreComponent(entry.component)
+              ? null
+              : entry.component;
+            return {
+              id: entry.id,
+              label: entry.name,
+              recordLabel:
+                typeof entry.detail?.recordLabel === "string"
+                  ? entry.detail.recordLabel
+                  : entry.name,
+              component: gatedComponent,
+              componentEnabled: gatedComponent
+                ? await isComponentEnabled(gatedComponent)
+                : true,
+              enabled: (await getEntityNotesContextConfig(entry.id)) !== undefined,
+            };
+          }),
         );
         res.json({ contexts });
       } catch (error) {

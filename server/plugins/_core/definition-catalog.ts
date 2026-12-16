@@ -1,4 +1,9 @@
-import type { CatalogDetail, CatalogValue, ResolvedCatalogEntry } from "@shared/catalog";
+import {
+  CATALOG_CORE_COMPONENT,
+  type CatalogDetail,
+  type CatalogValue,
+  type ResolvedCatalogEntry,
+} from "@shared/catalog";
 import type { BasePluginMetadata } from "./types";
 
 /**
@@ -49,6 +54,7 @@ function describe(value: unknown, ancestors = new Set<object>()): CatalogValue |
 export function pluginDefinitionEntry(
   metadata: BasePluginMetadata,
   manifest: unknown,
+  kindRequiredComponent?: string,
 ): ResolvedCatalogEntry {
   const projection = describe(manifest);
   if (!projection || typeof projection !== "object" || Array.isArray(projection)) {
@@ -67,7 +73,7 @@ export function pluginDefinitionEntry(
     id: metadata.id,
     name: metadata.name,
     description: metadata.description,
-    ...(metadata.requiredComponent ? { component: metadata.requiredComponent } : {}),
+    component: metadata.requiredComponent || kindRequiredComponent || CATALOG_CORE_COMPONENT,
     detail,
   };
 }

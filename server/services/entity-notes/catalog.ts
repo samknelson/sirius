@@ -1,4 +1,4 @@
-import { registerCatalog } from "@shared/catalog";
+import { CATALOG_CORE_COMPONENT, registerCatalog } from "@shared/catalog";
 import { listEntityNoteContexts } from "./registry";
 
 /**
@@ -30,7 +30,7 @@ export function registerEntityNoteAreasCatalog(): void {
       listEntityNoteContexts().map((context) => ({
         id: context.id,
         name: context.label,
-        ...(context.component !== undefined ? { component: context.component } : {}),
+        component: context.component || CATALOG_CORE_COMPONENT,
         detail: { recordLabel: context.recordLabel },
       })),
   });

@@ -1,4 +1,4 @@
-import { registerCatalog } from "@shared/catalog";
+import { CATALOG_CORE_COMPONENT, registerCatalog } from "@shared/catalog";
 import { TERMINOLOGY_CATALOG } from "@shared/catalog-ids";
 import { TERM_REGISTRY, termDefaultsDetail } from "@shared/terminology";
 
@@ -42,6 +42,7 @@ export function registerTerminologyCatalog(): void {
         id: definition.key,
         name: definition.label,
         description: definition.description,
+        component: CATALOG_CORE_COMPONENT,
         detail: termDefaultsDetail(definition.defaults),
       })),
   });

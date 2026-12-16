@@ -28,6 +28,7 @@ export function registerPluginCatalogs(): void {
           .map((plugin) => pluginDefinitionEntry(
             registration.registry.getMetadata(plugin),
             registration.registry.toManifestEntry(plugin),
+            registration.requiredComponent,
           ))
           .sort((a, b) => a.name.localeCompare(b.name));
       },

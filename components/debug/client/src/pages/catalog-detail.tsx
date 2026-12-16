@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "wouter";
 import { ArrowLeft, BookOpen, Search, X } from "lucide-react";
-import type { ResolvedCatalog, ResolvedCatalogEntry } from "@shared/catalog";
+import {
+  isCatalogCoreComponent,
+  type ResolvedCatalog,
+  type ResolvedCatalogEntry,
+} from "@shared/catalog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,6 +45,7 @@ function DetailTable({ payload, testId }: { payload: Record<string, unknown>; te
 }
 
 function EntryCard({ entry }: { entry: ResolvedCatalogEntry }) {
+  const isCore = isCatalogCoreComponent(entry.component);
   return (
     <Card data-testid={`card-entry-${entry.id}`}>
       <CardHeader>
@@ -54,11 +59,13 @@ function EntryCard({ entry }: { entry: ResolvedCatalogEntry }) {
             </CardTitle>
             {entry.description && <CardDescription>{entry.description}</CardDescription>}
           </div>
-          {entry.component && (
-            <Badge variant="outline" className="shrink-0" data-testid={`component-${entry.id}`}>
-              {entry.component}
-            </Badge>
-          )}
+          <Badge
+            variant={isCore ? "secondary" : "outline"}
+            className={isCore ? "shrink-0 font-mono text-muted-foreground" : "shrink-0 font-mono"}
+            data-testid={`component-${entry.id}`}
+          >
+            {entry.component}
+          </Badge>
         </div>
       </CardHeader>
 
@@ -87,7 +94,7 @@ function matchesEntryFilter(entry: ResolvedCatalogEntry, needle: string): boolea
     entry.name.toLowerCase().includes(needle) ||
     entry.id.toLowerCase().includes(needle) ||
     (entry.description?.toLowerCase().includes(needle) ?? false) ||
-    (entry.component?.toLowerCase().includes(needle) ?? false)
+    entry.component.toLowerCase().includes(needle)
   );
 }
 

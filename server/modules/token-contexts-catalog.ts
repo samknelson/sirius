@@ -1,4 +1,4 @@
-import { registerCatalog } from "@shared/catalog";
+import { CATALOG_CORE_COMPONENT, registerCatalog } from "@shared/catalog";
 import { TOKEN_CONTEXTS_CATALOG } from "@shared/catalog-ids";
 import { tokenContextDetail } from "@shared/token-contexts";
 import { listTokenContexts } from "../plugins/tokens/contexts";
@@ -42,9 +42,7 @@ export function registerTokenContextsCatalog(): void {
         ...(context.description !== undefined
           ? { description: context.description }
           : {}),
-        ...(context.component !== undefined
-          ? { component: context.component }
-          : {}),
+        component: context.component || CATALOG_CORE_COMPONENT,
         detail: tokenContextDetail(context),
       })),
   });

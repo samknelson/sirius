@@ -97,6 +97,7 @@ function fixture(pathname) {
             id: "gender",
             name: "Gender",
             description: "Gender options",
+            component: "core",
             detail: { pluralName: "Genders", bespokePath: null },
           },
           {

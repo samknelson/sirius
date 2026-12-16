@@ -95,6 +95,7 @@ function makeCatalog(overrides: Partial<ResolvedCatalog> = {}): ResolvedCatalog 
         id: "admin.audit",
         name: "Audit Access",
         description: "Inspect compliance history.",
+        component: "core",
         detail: { scope: "global" },
       },
       {
@@ -137,6 +138,9 @@ describe("CatalogDetailConfigPage filtering", () => {
 
     expect(visibleEntryIds()).toEqual(["admin.audit", "worker.edit", "ledger.post"]);
     expect(find("text-catalog-entries-count")?.textContent).toBe("Showing 3 of 3 entries");
+    expect(find("component-admin.audit")?.textContent).toBe("core");
+    expect(find("component-worker.edit")?.textContent).toBe("worker");
+    expect(find("component-ledger.post")?.textContent).toBe("ledger");
 
     // Match by name (case-insensitive, surrounding whitespace)
     await setFilter("  edit workers ");
@@ -151,9 +155,12 @@ describe("CatalogDetailConfigPage filtering", () => {
     await setFilter("financial transactions");
     expect(visibleEntryIds()).toEqual(["ledger.post"]);
 
-    // Match by component badge
+    // Match by component badge (optional component and core)
     await setFilter("LEDGER");
     expect(visibleEntryIds()).toEqual(["ledger.post"]);
+
+    await setFilter("CORE");
+    expect(visibleEntryIds()).toEqual(["admin.audit"]);
 
     // Query data was never mutated
     expect(catalog.entries.map((e) => e.id)).toEqual(originalOrder);
@@ -223,7 +230,7 @@ describe("CatalogDetailConfigPage filtering", () => {
       catalog: makeCatalog({
         id: "plugins",
         label: "Plugins",
-        entries: [{ id: "alpha", name: "Alpha Plugin" }],
+        entries: [{ id: "alpha", name: "Alpha Plugin", component: "core" }],
       }),
     };
     await renderPage();

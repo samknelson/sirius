@@ -5,7 +5,7 @@
  * Every client caller MUST go through these helpers so the URL and
  * query-key shape stay consistent across the codebase.
  */
-import type { ResolvedCatalogEntry } from "@shared/catalog";
+import { isCatalogCoreComponent, type ResolvedCatalogEntry } from "@shared/catalog";
 
 export type PluginKind = string;
 
@@ -37,7 +37,9 @@ export function toPluginKindSummaries(
     kind: entry.id,
     label: entry.name,
     ...(entry.description !== undefined ? { description: entry.description } : {}),
-    ...(entry.component !== undefined ? { requiredComponent: entry.component } : {}),
+    ...(entry.component && !isCatalogCoreComponent(entry.component)
+      ? { requiredComponent: entry.component }
+      : {}),
     configurable: entry.detail?.configurable === true,
   }));
 }

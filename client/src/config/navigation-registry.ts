@@ -4,7 +4,7 @@ import {
   Activity, Wallet, Settings, Key, KeyRound, FileText, Database, CalendarClock, Fingerprint,
   Building2, Clock, Zap, Server, Calendar, GraduationCap, Truck, Network, School, RefreshCw, HelpCircle, FolderOpen, NotebookPen, Terminal, Power, Cloud, History, type LucideIcon
 } from "lucide-react";
-import type { ResolvedCatalogEntry } from "@shared/catalog";
+import { isCatalogCoreComponent, type ResolvedCatalogEntry } from "@shared/catalog";
 import type { PluginKindSummary } from "@/plugins/_core";
 
 export interface NavItem {
@@ -285,7 +285,9 @@ export function toOptionsCatalogEntries(
       // gives a heading that reads oddly rather than one that reads "undefined".
       pluralName: typeof pluralName === "string" ? pluralName : entry.name,
       ...(entry.description !== undefined ? { description: entry.description } : {}),
-      ...(entry.component !== undefined ? { requiredComponent: entry.component } : {}),
+      ...(entry.component && !isCatalogCoreComponent(entry.component)
+        ? { requiredComponent: entry.component }
+        : {}),
       ...(typeof bespokePath === "string" ? { bespokePath } : {}),
     };
   });

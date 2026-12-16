@@ -1,4 +1,4 @@
-import { registerCatalog, type CatalogValue } from '../catalog';
+import { CATALOG_CORE_COMPONENT, registerCatalog, type CatalogValue } from '../catalog';
 import { alterHooks } from './index';
 
 export function registerAlterCatalog(): void {
@@ -11,6 +11,7 @@ export function registerAlterCatalog(): void {
     viewPermission: 'admin',
     entries: () => alterHooks.declarations().map(hook => ({
       id: hook.id, name: hook.id, description: hook.description,
+      component: CATALOG_CORE_COMPONENT,
       detail: {
         semantics: hook.semantics,
         ordering: 'Ascending priority, then callback ID in code-point order',

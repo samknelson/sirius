@@ -1,4 +1,4 @@
-import type { CatalogEntry } from "./catalog";
+import { CATALOG_CORE_COMPONENT, type CatalogEntry } from "./catalog";
 
 /**
  * Code-supplied service capabilities. This is intentionally a catalog
@@ -9,6 +9,7 @@ export const SYSTEM_SERVICE_ROLE_ENTRIES = [
     id: "static",
     name: "Static application",
     description: "Serves the built single-page application and every non-API static asset.",
+    component: CATALOG_CORE_COMPONENT,
     detail: {
       routeScope: "Every request outside /api.",
     },
@@ -17,6 +18,7 @@ export const SYSTEM_SERVICE_ROLE_ENTRIES = [
     id: "api-ws",
     name: "Web services API",
     description: "Serves credential-authenticated web service operations under /api/ws.",
+    component: CATALOG_CORE_COMPONENT,
     detail: {
       routeScope: "/api/ws and its descendants only.",
     },
@@ -25,6 +27,7 @@ export const SYSTEM_SERVICE_ROLE_ENTRIES = [
     id: "api-user",
     name: "User API",
     description: "Serves the application API outside the web service mount, including catalogs.",
+    component: CATALOG_CORE_COMPONENT,
     detail: {
       routeScope: "Every /api request other than /api/ws and its descendants.",
     },
