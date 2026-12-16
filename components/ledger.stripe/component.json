@@ -1,0 +1,23 @@
+{
+  "definition": "shared/component.ts",
+  "shared": [
+    "shared/access-policies/ledger/stripe-employer.ts"
+  ],
+  "server": [
+    "server/plugins/wc-vendors/plugins/stripe.ts"
+  ],
+  "client": "client/src/contributions.tsx",
+  "maintenanceGuards": {
+    "server/plugins/wc-vendors/plugins/stripe.ts": {
+      "handlerContainers": ["stripePaymentGatewayPlugin"],
+      "handlerProperty": "run",
+      "directHandlerNames": [
+        "testConnection", "createCustomer", "retrieveCustomer", "getCustomerDetails",
+        "createSetupSession", "attachMethod", "getMethodSummary", "getMethodDetails",
+        "detachMethod", "createPaymentIntent", "retrievePaymentIntent", "constructWebhookEvent",
+        "createPaymentSession", "retrievePayment", "verifyWebhook", "cancelPayment"
+      ],
+      "vendorIdentifiers": ["Stripe", "client"]
+    }
+  }
+}

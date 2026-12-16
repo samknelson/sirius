@@ -7,8 +7,7 @@ const providers = vi.hoisted(() => new Map<string, PaymentVendorImplementation>(
 vi.mock("../../server/plugins/wc-vendors/payment-vendor", () => ({
   definePaymentVendor: (provider: PaymentVendorImplementation) => providers.set(provider.id, provider),
 }));
-await import("../../server/plugins/wc-vendors/plugins/stripe");
-await import("../../server/plugins/wc-vendors/plugins/dummy");
+await import("../../server/generated/component-server-modules");
 export const stripePaymentGatewayPlugin = providers.get("stripe")!;
 export const dummyPaymentGatewayPlugin = providers.get("dummy")!;
 

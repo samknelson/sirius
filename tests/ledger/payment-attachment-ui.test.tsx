@@ -10,8 +10,8 @@ describe("Entity Files payment attachment surfaces", () => {
   const paymentForm = source("client/src/components/ledger/PaymentForm.tsx");
   const paymentView = source("client/src/pages/payment-view.tsx");
   const entityFileManager = source("client/src/components/entity-files/EntityFileManager.tsx");
-  const batchEdit = source("client/src/pages/ledger/payment-batch-edit.tsx");
-  const batchDetails = source("client/src/pages/ledger/payment-batch-details.tsx");
+  const batchEdit = source("components/ledger.payment.batch/client/src/pages/ledger/payment-batch-edit.tsx");
+  const batchDetails = source("components/ledger.payment.batch/client/src/pages/ledger/payment-batch-details.tsx");
 
   it("uses the shared manager on staff payment edit and view surfaces", () => {
     expect(paymentForm).toContain("EntityFileManager");

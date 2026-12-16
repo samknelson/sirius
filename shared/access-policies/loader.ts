@@ -10,7 +10,6 @@ import './core/admin';
 import './core/staff';
 import './core/masquerade';
 
-import './ledger/stripe-employer';
 import './ledger/ea/view';
 import './ledger/ea/edit';
 

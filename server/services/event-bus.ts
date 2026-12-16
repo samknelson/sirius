@@ -96,7 +96,6 @@ export enum EventType {
   WORKER_DELETE_AFTER = "worker.delete.after",
   EMPLOYER_DELETE_AFTER = "employer.delete.after",
   LEDGER_PAYMENT_DELETE_AFTER = "ledger.payment.delete.after",
-  LEDGER_PAYMENT_BATCH_DELETE_AFTER = "ledger.payment-batch.delete.after",
   CRON = "cron",
   LOG = "log",
 }
@@ -456,10 +455,6 @@ export interface LedgerPaymentDeleteAfterPayload {
   paymentId: string;
 }
 
-export interface LedgerPaymentBatchDeleteAfterPayload {
-  batchId: string;
-}
-
 export interface CronPayload {
   jobId: string;
   mode: "live" | "test";
@@ -548,7 +543,6 @@ export interface EventPayloadMap extends ComponentEventPayloadMap {
   [EventType.WORKER_DELETE_AFTER]: WorkerDeleteAfterPayload;
   [EventType.EMPLOYER_DELETE_AFTER]: EmployerDeleteAfterPayload;
   [EventType.LEDGER_PAYMENT_DELETE_AFTER]: LedgerPaymentDeleteAfterPayload;
-  [EventType.LEDGER_PAYMENT_BATCH_DELETE_AFTER]: LedgerPaymentBatchDeleteAfterPayload;
   [EventType.CRON]: CronPayload;
   [EventType.LOG]: LogPayload;
 }

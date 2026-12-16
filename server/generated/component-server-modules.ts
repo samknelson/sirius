@@ -71,6 +71,9 @@ import "./../../components/grievance.settlement/server/plugins/tokens/plugins/gr
 import "./../../components/grievance.settlement/server/plugins/event-notifier/plugins/grievance-settlement-notifier";
 import "./../../components/internationalization.weglot/server/plugins/client-injection/plugins/weglot-sdk";
 import "./../../components/internationalization.weglot/server/plugins/client-injection/plugins/weglot-init";
+import "./../../components/ledger.dummy_gateway/server/plugins/wc-vendors/plugins/dummy";
+import "./../../components/ledger.payment.batch/server/events";
+import "./../../components/ledger.stripe/server/plugins/wc-vendors/plugins/stripe";
 import "./../../components/sitespecific.bao/server/environment";
 import "./../../components/sitespecific.bao/server/options";
 import "./../../components/sitespecific.bao/server/events";

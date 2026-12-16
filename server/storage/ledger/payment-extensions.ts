@@ -26,6 +26,13 @@ export const paymentSimpleAllocationAllowedHook = alterHooks.declareSync<boolean
   description: "Veto ordinary allocation when another enabled allocator owns a payment",
   semantics: "A false decision must remain false. Returning false still reconciles away stale ordinary allocation entries.",
 });
+export const paymentAuditBatchIdsHook = alterHooks.declare<string[], {
+  paymentId: string; client: ReturnType<typeof getClient>;
+}>({
+  id: "ledger-payment.audit-batch-ids",
+  description: "Collect payment-batch IDs that should receive activity logs when a payment is updated",
+  semantics: "Appends batch IDs owning this payment inside the update transaction. Empty when no batch component is enabled.",
+});
 
 export async function validatePaymentSave(
   details: PaymentSaveContext["details"], amount: string, primaryEa: PaymentSaveContext["primaryEa"], existingPaymentId?: string,
@@ -36,4 +43,8 @@ export async function validatePaymentSave(
 
 export function preparePaymentDeletion(paymentId: string, details: PaymentSaveContext["details"]): Promise<void> {
   return alterHooks.run(paymentBeforeDeleteHook, undefined, { paymentId, details, client: getClient() });
+}
+
+export function collectPaymentAuditBatchIds(paymentId: string): Promise<string[]> {
+  return alterHooks.run(paymentAuditBatchIdsHook, [], { paymentId, client: getClient() });
 }

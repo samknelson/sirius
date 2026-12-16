@@ -391,14 +391,6 @@ export function useDispatchJobGroupTabAccess(groupId: string | undefined, enable
   });
 }
 
-export function useLedgerPaymentBatchTabAccess(batchId: string | undefined, enabled = true) {
-  return useTabAccess({ 
-    entityType: 'ledger_payment_batch', 
-    entityId: batchId, 
-    enabled 
-  });
-}
-
 /** Tab access for an options page; the "entity id" is the options type slug. */
 export function useOptionsTabAccess(optionsType: string | undefined, enabled = true) {
   return useTabAccess({

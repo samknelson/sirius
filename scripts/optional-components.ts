@@ -38,6 +38,7 @@ export interface OptionalComponentManifest {
   maintenanceGuards?: Record<string, {
     handlerContainers: string[];
     handlerProperty: string;
+    directHandlerNames?: string[];
     vendorIdentifiers: string[];
   } | {
     /** Standalone infrastructure still uses the shared maintenance refusal. */

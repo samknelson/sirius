@@ -10,7 +10,7 @@ const paymentRoutesSource = readFileSync(
   "utf8",
 );
 const batchRoutesSource = readFileSync(
-  "server/modules/ledger/payment-batches.ts",
+  "components/ledger.payment.batch/server/modules/ledger/payment-batches.ts",
   "utf8",
 );
 

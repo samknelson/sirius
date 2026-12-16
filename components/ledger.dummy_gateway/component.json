@@ -1,0 +1,20 @@
+{
+  "definition": "shared/component.ts",
+  "server": [
+    "server/plugins/wc-vendors/plugins/dummy.ts"
+  ],
+  "client": "client/src/contributions.tsx",
+  "maintenanceGuards": {
+    "server/plugins/wc-vendors/plugins/dummy.ts": {
+      "handlerContainers": ["dummyPaymentGatewayPlugin"],
+      "handlerProperty": "run",
+      "directHandlerNames": [
+        "testConnection", "createCustomer", "retrieveCustomer", "getCustomerDetails",
+        "createSetupSession", "attachMethod", "getMethodSummary", "getMethodDetails",
+        "detachMethod", "createPaymentIntent", "retrievePaymentIntent", "constructWebhookEvent",
+        "createPaymentSession", "retrievePayment", "verifyWebhook", "cancelPayment"
+      ],
+      "vendorIdentifiers": []
+    }
+  }
+}

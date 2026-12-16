@@ -60,8 +60,6 @@ const {
   ledgerPaymentTypeStorage,
   ledgerEntryStorage,
   ledgerInvoiceStorage,
-  ledgerPaymentBatchStorage,
-  ledgerPaymentBatchAssignmentStorage,
 } = await import("../../server/storage/ledger");
 const { settlePayment } = await import("../../server/modules/ledger/payment-settlement");
 
@@ -130,8 +128,6 @@ beforeEach(async () => {
     paymentTypes: getStorage(ledgerPaymentTypeStorage, { logging: false, cache: false }),
     entries: getStorage(ledgerEntryStorage, { logging: false, cache: false }),
     invoices: getStorage(ledgerInvoiceStorage, { logging: false, cache: false }),
-    paymentBatches: getStorage(ledgerPaymentBatchStorage, { logging: false, cache: false }),
-    paymentBatchAssignments: getStorage(ledgerPaymentBatchAssignmentStorage, { logging: false, cache: false }),
     paymentAttempts: {
       receive: async (id: string, status: string, details: unknown) => {
         const row = fixture.tables.ledger_payments.find((r: any) => r.id === id);

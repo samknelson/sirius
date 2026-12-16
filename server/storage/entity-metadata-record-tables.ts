@@ -59,7 +59,6 @@ const coreMetadataContexts: Record<string, MetadataRecordContext> = {
   facilities: context(coreSchema.facilities, "Facilities", "/facility/{id}"),
   files: context(coreSchema.files, "Files", null),
   ledger_accounts: context(coreSchema.ledgerAccounts, "Ledger Accounts", "/ledger/accounts/{id}"),
-  ledger_payment_batches: context(coreSchema.ledgerPaymentBatches, "Ledger Payment Batches", "/ledger/payment-batch/{id}"),
   ledger_paymentmethods: context(coreSchema.ledgerPaymentMethods, "Ledger Payment Methods", null),
   ledger_payments: context(coreSchema.ledgerPayments, "Ledger Payments", "/ledger/payment/{id}"),
   letter_templates: context(coreSchema.letterTemplates, "Letter Templates", "/admin/letter-templates/{id}"),

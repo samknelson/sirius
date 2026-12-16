@@ -1,0 +1,14 @@
+{
+  "definition": "shared/component.ts",
+  "schema": [
+    "shared/schema/ledger/payment-batch/schema.ts"
+  ],
+  "server": [
+    "server/events.ts"
+  ],
+  "startup": "server/startup.ts",
+  "storage": "server/storage.ts",
+  "metadata": "server/metadata.ts",
+  "contributions": "shared/contributions.ts",
+  "client": "client/src/contributions.tsx"
+}

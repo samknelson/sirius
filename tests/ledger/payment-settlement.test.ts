@@ -91,6 +91,7 @@ vi.mock("../../server/storage/transaction-context", async () => {
   });
 });
 vi.mock("../../server/storage/unified-options", () => ({
+  optionsMetadata: {},
   unifiedOptionsLoggingConfig: { module: "unified-options", methods: {} },
   createUnifiedOptionsStorage: () => ({ list: vi.fn(async () => configuredTypes) }),
   createUnifiedOptionsStorageImpl: () => ({ list: vi.fn(async () => configuredTypes) }),
@@ -110,6 +111,7 @@ vi.mock("../../server/modules/ledger/payment-methods", () => ({
   ensureCustomer: vi.fn(async () => "customer-1"),
 }));
 vi.mock("../../server/logger", () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
   storageLogger: { error: vi.fn() },
 }));
 

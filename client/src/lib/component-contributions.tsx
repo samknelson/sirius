@@ -4,6 +4,7 @@ import { componentBrowserContributions } from "../generated/component-contributi
 import { useAuth } from "../contexts/AuthContext";
 import type { DispatchUiContribution } from "./dispatch-contributions";
 import type { DashboardPluginProps } from "../plugins/dashboard/registry";
+import type { WcVendorAddProps, PaymentGatewayPayProps } from "../plugins/wc-vendors/registry";
 import type { WizardHeaderProps, WizardStepComponentProps } from "../components/wizards/framework/types";
 import type { WizardLaunchComponentProps } from "../plugins/wizards/registry";
 
@@ -65,6 +66,8 @@ export interface ComponentBrowserContributions {
     wizardLaunches?: Record<string, ComponentType<WizardLaunchComponentProps>>;
     /** Keyed `<wizardType>:Header`; shown above the active step of that wizard type. */
     wizardHeaders?: Record<string, ComponentType<WizardHeaderProps>>;
+    wcVendorAdd?: Record<string, ComponentType<WcVendorAddProps>>;
+    wcVendorPay?: Record<string, ComponentType<PaymentGatewayPayProps>>;
   };
   dispatchUi?: DispatchUiContribution[];
   /** Headless observers owned by removable components (e.g. identity cleanup). */

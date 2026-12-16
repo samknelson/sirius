@@ -1,4 +1,5 @@
 import { createPluginComponentRegistry } from "../_core";
+import { componentBrowserContributions } from "../../generated/component-contributions";
 import type { ComponentType } from "react";
 
 /**
@@ -45,10 +46,12 @@ const payGlob = import.meta.glob("./*/*PayComponent.tsx", { eager: true }) as Re
 // Fork extension: keep payment confirmation separate from setup components.
 const registry = createPluginComponentRegistry<WcVendorAddProps>({
   kind: "wc-vendors",
+  contributions: componentBrowserContributions.map(c => c.pluginViews?.wcVendorAdd ?? {}),
   glob: addGlob,
 });
 const payRegistry = createPluginComponentRegistry<PaymentGatewayPayProps>({
   kind: "wc-vendors",
+  contributions: componentBrowserContributions.map(c => c.pluginViews?.wcVendorPay ?? {}),
   glob: payGlob,
 });
 

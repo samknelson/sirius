@@ -1,7 +1,6 @@
 import type { Request } from "express";
 import { storage } from "../storage";
 import { workers, employers, letterTemplates, wizards, ledgerPayments } from "@shared/schema";
-import { ledgerPaymentBatches } from "@shared/schema/ledger/payment-batch/schema";
 import { buildContext, checkAccess } from "../services/access-policy-evaluator";
 import { checkWizardRecordAccess } from "../plugins/wizards/entity-access";
 import { isComponentEnabled } from "./components";
@@ -109,19 +108,6 @@ export function registerEntityFileContexts(): void {
     component: "ledger",
     async entityExists(entityId: string): Promise<boolean> {
       return Boolean(await storage.ledger.payments.get(entityId));
-    },
-    ...staffOnly(),
-  });
-
-  // Payment batches — staff-only and hidden with the payment-batch component.
-  registerEntityFileContext({
-    id: "ledger_payment_batch",
-    table: ledgerPaymentBatches,
-    label: "Payment Batches",
-    recordLabel: "Payment Batch",
-    component: "ledger.payment.batch",
-    async entityExists(entityId: string): Promise<boolean> {
-      return Boolean(await storage.ledger.paymentBatches.get(entityId));
     },
     ...staffOnly(),
   });

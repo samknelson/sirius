@@ -93,7 +93,6 @@ export interface TabEntityTypes {
   worker_hours: true;
   user: true;
   ws_client: true;
-  ledger_payment_batch: true;
   facility: true;
   comm: true;
   business_calendar: true;
@@ -407,7 +406,6 @@ export const ledgerAccountTabTree: HierarchicalTab[] = [
   { id: 'view', label: 'View', hrefTemplate: '/ledger/accounts/{id}', policyId: 'staff', component: 'ledger' },
   { id: 'edit', label: 'Edit', hrefTemplate: '/ledger/accounts/{id}/edit', policyId: 'staff', component: 'ledger' },
   { id: 'payments', label: 'Payments', hrefTemplate: '/ledger/accounts/{id}/payments', policyId: 'staff', component: 'ledger' },
-  { id: 'batches', label: 'Batches', hrefTemplate: '/ledger/accounts/{id}/batches', policyId: 'staff', component: 'ledger.payment.batch' },
   { id: 'transactions', label: 'Transactions', hrefTemplate: '/ledger/accounts/{id}/transactions', policyId: 'staff', component: 'ledger' },
   { id: 'summary', label: 'Summary', hrefTemplate: '/ledger/accounts/{id}/summary', policyId: 'staff', component: 'ledger' },
   { id: 'participants', label: 'Participants', hrefTemplate: '/ledger/accounts/{id}/participants', policyId: 'staff', component: 'ledger' },
@@ -514,13 +512,6 @@ export const wsClientTabTree: HierarchicalTab[] = [
   { id: 'logs', label: 'Logs', hrefTemplate: '/admin/ws/clients/{id}/logs', permission: 'admin' },
 ];
 
-
-export const ledgerPaymentBatchTabTree: HierarchicalTab[] = [
-  { id: 'details', label: 'Details', hrefTemplate: '/ledger/payment-batch/{id}', policyId: 'staff', component: 'ledger.payment.batch' },
-  { id: 'edit', label: 'Edit', hrefTemplate: '/ledger/payment-batch/{id}/edit', policyId: 'staff', component: 'ledger.payment.batch' },
-  { id: 'payments', label: 'Payments', hrefTemplate: '/ledger/payment-batch/{id}/payments', policyId: 'staff', component: 'ledger.payment.batch' },
-  { id: 'logs', label: 'Logs', hrefTemplate: '/ledger/payment-batch/{id}/logs', policyId: 'staff', component: 'ledger.payment.batch' },
-];
 
 /**
  * Business calendar entity tab tree
@@ -640,7 +631,6 @@ export const tabTreeRegistry: Partial<Record<TabEntityType, HierarchicalTab[]>> 
   worker_hours: workerHoursTabTree,
   user: userTabTree,
   ws_client: wsClientTabTree,
-  ledger_payment_batch: ledgerPaymentBatchTabTree,
   facility: facilityTabTree,
   comm: commTabTree,
   business_calendar: businessCalendarTabTree,

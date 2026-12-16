@@ -20,8 +20,7 @@ vi.mock("stripe", () => ({ default: class {
   paymentIntents = { create: h.create, retrieve: h.retrieve, cancel: h.cancel };
 } }));
 
-import "../../server/plugins/wc-vendors/plugins/stripe";
-import "../../server/plugins/wc-vendors/plugins/dummy";
+import "../../server/generated/component-server-modules";
 import { getWcVendorPlugin } from "../../server/plugins/wc-vendors/registry";
 import { wcRequest } from "../../server/services/webclient";
 import { setMaintenanceActive } from "../../server/services/maintenance-flag";

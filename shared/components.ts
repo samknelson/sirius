@@ -188,63 +188,6 @@ export const componentRegistry: ComponentDefinition[] = [
       }
     ]
   },
-  {
-    id: "ledger.stripe",
-    name: "Stripe Integration",
-    description: "Integration with the Stripe payment processing system",
-    enabledByDefault: false,
-    category: "ledger",
-    // Seed a default wc-vendors config naming the secret that holds the
-    // Stripe API credentials. Materialized on enable (and at boot for an
-    // already-enabled component); admin edits to name/ordering/data are
-    // preserved on re-enable.
-    pluginConfigs: [
-      {
-        pluginKind: "wc-vendors",
-        pluginId: "stripe",
-        siriusId: "auto.ledger.stripe.default",
-        name: "Stripe (Default)",
-         data: {
-           secretName: "STRIPE_DEFAULT",
-           webhookSecretName: "STRIPE_WEBHOOK_SECRET",
-         },
-      },
-    ],
-  },
-  {
-    id: "ledger.dummy_gateway",
-    name: "Dummy Gateway (Testing)",
-    description:
-      "A fake payment gateway for exercising the full payment-method lifecycle without real provider credentials. Accepts a hand-typed test card and stores only its brand, expiry, and last 4 digits.",
-    enabledByDefault: false,
-    category: "ledger",
-    // Seed a default wc-vendors config. It names a DUMMY_GATEWAY secret to
-    // exercise the secret-naming path, but the dummy plugin opts out of
-    // actually requiring the secret to be set (requiresSecret: false on the
-    // plugin), so the gateway works whether or not the env var exists.
-    pluginConfigs: [
-      {
-        pluginKind: "wc-vendors",
-        pluginId: "dummy",
-        siriusId: "auto.ledger.dummy_gateway.default",
-        name: "Dummy (Default)",
-        data: { secretName: "DUMMY_GATEWAY", paymentTypes: ["card"] },
-      },
-    ],
-  },
-  {
-    id: "ledger.payment.batch",
-    name: "Payment Batches",
-    description: "Batch creation and management of payments",
-    enabledByDefault: false,
-    category: "ledger",
-    managesSchema: true,
-    schemaManifest: {
-      version: 1,
-      schemaPath: "./shared/schema/ledger/payment-batch/schema.ts",
-      tables: ["ledger_payment_batches", "ledger_payment_batch_assignments"]
-    }
-  },
 
 
 

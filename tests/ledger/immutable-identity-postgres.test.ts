@@ -59,8 +59,6 @@ import {
   ledgerPaymentTypeStorage,
   ledgerEntryStorage,
   ledgerInvoiceStorage,
-  ledgerPaymentBatchStorage,
-  ledgerPaymentBatchAssignmentStorage,
 } from "../../server/storage/ledger";
 import { registerLedgerEaRoutes } from "../../server/modules/ledger/ea";
 import { registerLedgerAccountRoutes } from "../../server/modules/ledger/accounts";
@@ -91,8 +89,6 @@ describe("permanent ledger identity across HTTP, storage and PostgreSQL", () => 
         paymentTypes: getStorage(ledgerPaymentTypeStorage, { logging: false, cache: false }),
         entries: getStorage(ledgerEntryStorage, { logging: false, cache: false }),
         invoices: getStorage(ledgerInvoiceStorage, { logging: false, cache: false }),
-        paymentBatches: getStorage(ledgerPaymentBatchStorage, { logging: false, cache: false }),
-        paymentBatchAssignments: getStorage(ledgerPaymentBatchAssignmentStorage, { logging: false, cache: false }),
       },
     };
     // Absent optional schema: both the upgrade and bootstrap/enable installer

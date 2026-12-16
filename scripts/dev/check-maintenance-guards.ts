@@ -942,20 +942,6 @@ export const HANDLERS_ON_FRAMEWORK: Record<
 > = {
   ...Object.fromEntries(discoverOptionalComponents().flatMap(p => Object.entries(p.maintenanceGuards ?? {})
     .filter(([, guard]) => "handlerContainers" in guard))),
-  "server/plugins/wc-vendors/plugins/stripe.ts": {
-    handlerContainers: ["stripePaymentGatewayPlugin"],
-    handlerProperty: "run",
-    // Only these methods are wrapped as WC runners. Metadata hooks such as
-    // validateConfig remain outside the allowlist and must stay transport-free.
-    directHandlerNames: PAYMENT_VENDOR_HANDLER_NAMES,
-    vendorIdentifiers: ["Stripe", "client"],
-  },
-  "server/plugins/wc-vendors/plugins/dummy.ts": {
-    handlerContainers: ["dummyPaymentGatewayPlugin"],
-    handlerProperty: "run",
-    directHandlerNames: PAYMENT_VENDOR_HANDLER_NAMES,
-    vendorIdentifiers: [],
-  },
   "server/plugins/wc-vendors/plugins/postal.ts": {
     handlerContainers: ["operations"],
     handlerProperty: "run",

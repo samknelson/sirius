@@ -1156,17 +1156,6 @@ export {
 } from "./schema/employer/company-schema";
 
 export {
-  ledgerPaymentBatches,
-  insertLedgerPaymentBatchSchema,
-  type LedgerPaymentBatch,
-  type InsertLedgerPaymentBatch,
-  ledgerPaymentBatchAssignments,
-  insertLedgerPaymentBatchAssignmentSchema,
-  type LedgerPaymentBatchAssignment,
-  type InsertLedgerPaymentBatchAssignment,
-} from "./schema/ledger/payment-batch/schema";
-
-export {
   sitespecificBtuPoliticalOfficials,
   insertBtuPoliticalOfficialSchema,
   type BtuPoliticalOfficial,

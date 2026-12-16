@@ -62,7 +62,6 @@ import { registerWcVendorRoutes } from "./modules/system/wc-vendors";
 import { registerLedgerAccountRoutes } from "./modules/ledger/accounts";
 import { registerLedgerEaRoutes } from "./modules/ledger/ea";
 import { registerLedgerPaymentRoutes } from "./modules/ledger/payments";
-import { registerLedgerPaymentBatchRoutes } from "./modules/ledger/payment-batches";
 import { registerLedgerPaymentAttemptRoutes } from "./modules/ledger/payment-attempts";
 import { registerAccessPolicyRoutes } from "./modules/access-policies";
 import { registerLogRoutes } from "./modules/system/logs";
@@ -403,9 +402,6 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
 
   // Register ledger/payments routes
   registerLedgerPaymentRoutes(app);
-
-  // Register ledger/payment-batches routes
-  registerLedgerPaymentBatchRoutes(app);
   registerLedgerPaymentAttemptRoutes(app, requireAuth);
 
   // Register log management routes

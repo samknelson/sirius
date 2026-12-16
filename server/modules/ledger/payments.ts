@@ -8,7 +8,7 @@ import { executeChargePlugins, TriggerType, PaymentSavedContext, LedgerNotificat
 import { logger } from "../../logger";
 import { eventBus, EventType, type PaymentSavedPayload } from "../../services/event-bus";
 import { isValidYmd, ymdToDateForPicker, dateToYmd } from "@shared/utils/date";
-import { validatePaymentSave, preparePaymentDeletion } from "../../storage/ledger/payment-extensions";
+import { validatePaymentSave, preparePaymentDeletion, collectPaymentAuditBatchIds } from "../../storage/ledger/payment-extensions";
 import { respondWithTransactions } from "./transaction-query";
 import { onAfterCommit, runInTransaction, runOutsideTransaction } from "../../storage/transaction-context";
 import { storageLogger } from "../../logger";
@@ -869,7 +869,7 @@ export function registerLedgerPaymentRoutes(app: Express) {
 
         const notifications = await triggerPaymentChargePlugins(payment);
         const [enriched] = await enrichWithAllocatedEntities([payment]);
-        const batchIds = await storage.ledger.paymentBatchAssignments.getBatchIdsByPaymentId(payment.id);
+        const batchIds = await collectPaymentAuditBatchIds(payment.id);
         const auditSummary = batchIds.length > 0
           ? await getPaymentAllocationAuditSummary(payment)
           : undefined;

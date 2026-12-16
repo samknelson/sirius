@@ -19,8 +19,6 @@ import {
   ledgerPaymentTypeStorage,
   ledgerEntryStorage,
   ledgerInvoiceStorage,
-  ledgerPaymentBatchStorage,
-  ledgerPaymentBatchAssignmentStorage,
 } from "./ledger";
 import {
   type PaymentMethodStorage,
@@ -307,8 +305,6 @@ export class DatabaseStorage implements IStorage {
     get paymentTypes() { return getStorage(ledgerPaymentTypeStorage); },
     get entries() { return getStorage(ledgerEntryStorage); },
     get invoices() { return getStorage(ledgerInvoiceStorage); },
-    get paymentBatches() { return getStorage(ledgerPaymentBatchStorage); },
-    get paymentBatchAssignments() { return getStorage(ledgerPaymentBatchAssignmentStorage); },
     get paymentMethods() { return getStorage(paymentMethodStorage); },
     get gatewayCustomers() { return getStorage(gatewayCustomerStorage); },
     get paymentAttempts() { return getStorage(paymentAttemptStorage); },

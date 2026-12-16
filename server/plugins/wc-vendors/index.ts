@@ -481,8 +481,6 @@ export async function migrateLegacyCivicWcVendorConfigs(): Promise<void> {
 }
 
 // Plugin registrations (side-effect imports — each file self-registers).
-import "./plugins/stripe";
-import "./plugins/dummy";
 import "./plugins/postal";
 import "./plugins/email";
 import "./plugins/sms-twilio";
