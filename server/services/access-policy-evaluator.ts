@@ -9,7 +9,7 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { AccessResult, buildCacheKey, accessPolicyRegistry, AccessPolicy, AccessRule, AccessCondition } from '@shared/accessPolicies';
+import { AccessResult, buildCacheKey, AccessRule, AccessCondition } from '@shared/accessPolicies';
 import { getPolicy as getModularPolicy } from '@shared/access-policies';
 import { createPolicyContext } from './policy-context';
 import { logger } from '../logger';
@@ -353,14 +353,6 @@ export const requireAuth = requireAccess('authenticated');
  * This creates an inline policy - prefer using defined policies instead
  */
 export function requirePermission(permissionKey: string) {
-  // For backward compatibility, we check if a policy with this permission exists
-  // Otherwise fall back to requiring the 'authenticated' policy + manual check
-  const policyId = permissionKey; // Policy ID matches permission key
-  if (accessPolicyRegistry.has(policyId)) {
-    return requireAccess(policyId);
-  }
-  
-  // Fallback: create a dynamic check (not recommended - define policies explicitly)
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
       if (!storage) {
@@ -415,9 +407,6 @@ export function getFullStorage(): any | null {
 export function getAccessStorage(): AccessControlStorage | null {
   return storage;
 }
-
-// Re-export types for consumers
-export type { AccessPolicy };
 
 /**
  * Evaluate a single AccessCondition

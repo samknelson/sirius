@@ -1,9 +1,6 @@
 import type { Express } from 'express';
 import { requireAuth, buildContext, checkAccess, getComponentChecker, getAccessStorage } from '../services/access-policy-evaluator';
-import { accessPolicyRegistry } from '@shared/accessPolicies';
-import { 
-  getPolicy as getModularPolicy,
-} from '@shared/access-policies/index';
+import { getPolicy } from '@shared/access-policies/index';
 import { 
   TabEntityType, 
   TabAccessResult, 
@@ -82,26 +79,7 @@ export function registerAccessPolicyRoutes(app: Express) {
       const validatedInputs = await validatePolicyRequestInputs(policyId, inputs);
       if (!validatedInputs) return res.status(400).json({ message: "Invalid or unsupported policy input" });
       
-      // Get the policy by ID - check both declarative and modular registries
-      let policy = accessPolicyRegistry.get(policyId);
-      let isModular = false;
-      
-      if (!policy) {
-        // Check modular policy registry
-        const modularPolicy = getModularPolicy(policyId);
-        if (modularPolicy) {
-          policy = {
-            id: modularPolicy.id,
-            name: modularPolicy.id,
-            description: modularPolicy.description || '',
-            scope: modularPolicy.scope,
-            entityType: modularPolicy.entityType,
-            rules: modularPolicy.rules || [],
-          };
-          isModular = true;
-        }
-      }
-      
+      const policy = getPolicy(policyId);
       if (!policy) {
         return res.status(404).json({ 
           message: `Policy '${policyId}' not found` 
@@ -152,14 +130,13 @@ export function registerAccessPolicyRoutes(app: Express) {
         userId: context.user?.id,
         granted: result.granted,
         reason: result.reason,
-        isModular,
       });
       
       res.json({
         policy: {
           id: policy.id,
-          name: policy.name,
-          description: policy.description,
+          name: policy.id,
+          description: policy.description || '',
           scope: policy.scope,
           entityType: policy.entityType,
         },

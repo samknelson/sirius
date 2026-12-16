@@ -17,7 +17,6 @@ import {
   invalidateAccessCache,
   clearAccessCache
 } from '../services/access-policy-evaluator';
-import { accessPolicyRegistry } from '@shared/accessPolicies';
 import { logger } from '../logger';
 import { isComponentEnabled } from './components';
 
