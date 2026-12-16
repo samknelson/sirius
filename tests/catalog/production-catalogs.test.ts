@@ -1,5 +1,8 @@
+import fs from "node:fs";
 import http from "node:http";
+import path from "node:path";
 import express from "express";
+import ts from "typescript";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { CatalogViewer, CatalogVocabulary } from "@shared/catalog";
 
@@ -110,6 +113,136 @@ const { registerRoutes } = await import("../../server/routes");
 const { registerPluginCatalogs } = await import("../../server/plugins/_core/catalogs");
 const { listPluginKindRegistrations } = await import("../../server/plugins/_core/kinds");
 
+const REPO_ROOT = path.resolve(import.meta.dirname, "../..");
+const PLUGIN_KIND_SCAN_ROOTS = ["server/plugins", "components"] as const;
+const SKIPPED_DIR_NAMES = new Set(["node_modules", "dist", ".git", "tests", "__tests__", "test"]);
+const TEST_FILE_PATTERN = /\.(test|spec)\.[cm]?tsx?$/;
+const SOURCE_FILE_PATTERN = /\.[cm]?tsx?$/;
+
+interface DeclaredPluginKind {
+  kind: string;
+  file: string;
+  line: number;
+}
+
+interface UnresolvedPluginKindCall {
+  file: string;
+  line: number;
+}
+
+function walkSourceFiles(dirPath: string, out: string[]): void {
+  if (!fs.existsSync(dirPath)) return;
+  for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+    const fullPath = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      if (SKIPPED_DIR_NAMES.has(entry.name)) continue;
+      walkSourceFiles(fullPath, out);
+    } else if (
+      entry.isFile() &&
+      SOURCE_FILE_PATTERN.test(entry.name) &&
+      !entry.name.endsWith(".d.ts") &&
+      !TEST_FILE_PATTERN.test(entry.name)
+    ) {
+      out.push(fullPath);
+    }
+  }
+}
+
+function getPropertyNameText(name: ts.PropertyName): string | undefined {
+  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isNoSubstitutionTemplateLiteral(name)) {
+    return name.text;
+  }
+  return undefined;
+}
+
+function resolveStaticString(
+  expr: ts.Expression,
+  stringConsts: Map<string, string>,
+): string | undefined {
+  if (ts.isStringLiteral(expr) || ts.isNoSubstitutionTemplateLiteral(expr)) {
+    return expr.text;
+  }
+  if (ts.isAsExpression(expr) || ts.isSatisfiesExpression(expr) || ts.isParenthesizedExpression(expr)) {
+    return resolveStaticString(expr.expression, stringConsts);
+  }
+  if (ts.isIdentifier(expr)) {
+    return stringConsts.get(expr.text);
+  }
+  return undefined;
+}
+
+function isRegisterPluginKindCallee(expr: ts.Expression): boolean {
+  if (ts.isIdentifier(expr)) return expr.text === "registerPluginKind";
+  if (ts.isPropertyAccessExpression(expr)) return expr.name.text === "registerPluginKind";
+  return false;
+}
+
+function discoverDeclaredPluginKinds(): {
+  declared: DeclaredPluginKind[];
+  unresolved: UnresolvedPluginKindCall[];
+} {
+  const files: string[] = [];
+  for (const root of PLUGIN_KIND_SCAN_ROOTS) {
+    walkSourceFiles(path.join(REPO_ROOT, root), files);
+  }
+  files.sort();
+
+  const declared: DeclaredPluginKind[] = [];
+  const unresolved: UnresolvedPluginKindCall[] = [];
+
+  for (const absPath of files) {
+    const source = fs.readFileSync(absPath, "utf8");
+    if (!source.includes("registerPluginKind")) continue;
+
+    const relPath = path.relative(REPO_ROOT, absPath);
+    const sourceFile = ts.createSourceFile(absPath, source, ts.ScriptTarget.Latest, true);
+
+    const stringConsts = new Map<string, string>();
+    for (const stmt of sourceFile.statements) {
+      if (!ts.isVariableStatement(stmt)) continue;
+      if ((stmt.declarationList.flags & ts.NodeFlags.Const) === 0) continue;
+      for (const decl of stmt.declarationList.declarations) {
+        if (ts.isIdentifier(decl.name) && decl.initializer) {
+          const val = resolveStaticString(decl.initializer, stringConsts);
+          if (val !== undefined) stringConsts.set(decl.name.text, val);
+        }
+      }
+    }
+
+    const visit = (node: ts.Node): void => {
+      if (ts.isCallExpression(node) && isRegisterPluginKindCallee(node.expression)) {
+        const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+        const firstArg = node.arguments[0];
+        let kind: string | undefined;
+
+        if (firstArg && ts.isObjectLiteralExpression(firstArg)) {
+          for (const prop of firstArg.properties) {
+            if (ts.isPropertyAssignment(prop) && getPropertyNameText(prop.name) === "kind") {
+              kind = resolveStaticString(prop.initializer, stringConsts);
+              break;
+            }
+            if (ts.isShorthandPropertyAssignment(prop) && prop.name.text === "kind") {
+              kind = stringConsts.get("kind");
+              break;
+            }
+          }
+        }
+
+        if (kind && kind.trim().length > 0) {
+          declared.push({ kind, file: relPath, line });
+        } else {
+          unresolved.push({ file: relPath, line });
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+
+    visit(sourceFile);
+  }
+
+  return { declared, unresolved };
+}
+
 const ADMIN_VIEWER: CatalogViewer = {
   authenticated: true,
   hasPermission: () => true,
@@ -195,6 +328,58 @@ describe("production catalog registration and validation", () => {
 
     for (const registration of listPluginKindRegistrations()) {
       expect(catalogIds).toContain(`${registration.kind}-plugins`);
+    }
+  });
+
+  it("registers and validates every registerPluginKind() declaration across server/plugins/ and components/", () => {
+    const { declared, unresolved } = discoverDeclaredPluginKinds();
+
+    expect(
+      unresolved,
+      `Found registerPluginKind() call(s) whose 'kind' could not be statically resolved: ${unresolved
+        .map((u) => `${u.file}:${u.line}`)
+        .join(", ")}`,
+    ).toEqual([]);
+
+    expect(declared.length).toBeGreaterThan(0);
+
+    const seenDeclared = new Map<string, DeclaredPluginKind>();
+    for (const item of declared) {
+      const existing = seenDeclared.get(item.kind);
+      expect(
+        existing,
+        `Duplicate registerPluginKind() declaration for '${item.kind}' at ${item.file}:${item.line} (already declared at ${existing?.file}:${existing?.line})`,
+      ).toBeUndefined();
+      seenDeclared.set(item.kind, item);
+    }
+
+    const registeredKinds = listPluginKindRegistrations().map((r) => r.kind);
+    const registeredSet = new Set(registeredKinds);
+    const missing = declared.filter((d) => !registeredSet.has(d.kind));
+    expect(
+      missing,
+      `Plugin kind(s) declared via registerPluginKind() were not registered during the production catalog test run. ` +
+        `Wire their initializer into tests/catalog/production-catalogs.test.ts (or the owning component's startup register() hook): ` +
+        missing.map((m) => `${m.kind} (${m.file}:${m.line})`).join(", "),
+    ).toEqual([]);
+
+    const declaredKinds = declared.map((d) => d.kind).sort();
+    expect([...registeredKinds].sort()).toEqual(declaredKinds);
+
+    const catalogIds = new Set(vocabularies.map((v) => v.id));
+    const pluginKindsVocab = vocabularies.find((v) => v.id === "plugin-kinds");
+    expect(pluginKindsVocab).toBeDefined();
+    const pluginKindsEntryIds = new Set(pluginKindsVocab?.entries.map((e) => e.id) ?? []);
+
+    for (const item of declared) {
+      expect(
+        pluginKindsEntryIds.has(item.kind),
+        `Declared plugin kind '${item.kind}' (${item.file}:${item.line}) is missing from the 'plugin-kinds' catalog`,
+      ).toBe(true);
+      expect(
+        catalogIds.has(`${item.kind}-plugins`),
+        `Declared plugin kind '${item.kind}' (${item.file}:${item.line}) is missing its '${item.kind}-plugins' catalog`,
+      ).toBe(true);
     }
   });
 
