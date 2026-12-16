@@ -23,6 +23,22 @@ export type { BaoPremiumFile, BaoPremiumFileRow, BaoPremiumFileWithNames, BaoPre
 /** Charge-plugin discriminator used on the offsetting payment entries. */
 export const PREMIUM_FILE_LEDGER_PLUGIN = "sitespecific-bao-premium-file";
 
+export interface ExistingPremiumEntrySubject {
+  subscriberWorkerId: string;
+  benefitId: string;
+  year: number;
+  month: number;
+  employerId: string | null;
+  eaId: string;
+}
+
+export interface SweptPremiumMonth {
+  eaId: string;
+  workerId: string;
+  benefitId: string;
+  ym: string;
+}
+
 export interface BaoPremiumFilesStorage {
   list(filters: { providerId?: string }): Promise<BaoPremiumFileWithNames[]>;
   get(id: string): Promise<BaoPremiumFileWithNames | undefined>;
@@ -52,6 +68,26 @@ export interface BaoPremiumFilesStorage {
     benefitId: string,
     statementYmd: string,
   ): Promise<boolean>;
+  /**
+   * Enumerate distinct (subscriber, benefit, year, month) subjects that have
+   * an existing `sitespecific-bao-premium` ledger entry for any of the given
+   * benefits (optionally bounded by YYYY-MM). Used by provider backfill to
+   * discover stale unpaid entries whose WMB coverage was removed.
+   */
+  listExistingPremiumEntrySubjects(
+    benefitIds: string[],
+    bounds?: { startYm?: string; endYm?: string },
+  ): Promise<ExistingPremiumEntrySubject[]>;
+  /**
+   * Enumerate all (eaId, workerId, benefitId, YYYY-MM) groups that have
+   * already been swept into a premium file for any of the given benefits
+   * (optionally bounded by YYYY-MM). Used by provider backfill to skip
+   * settled months without issuing per-row queries.
+   */
+  listSweptMonths(
+    benefitIds: string[],
+    bounds?: { startYm?: string; endYm?: string },
+  ): Promise<SweptPremiumMonth[]>;
   tableExists(): Promise<boolean>;
 }
 
@@ -152,6 +188,100 @@ export function createBaoPremiumFilesStorage(): BaoPremiumFilesStorage {
         LIMIT 1
       `);
       return (result.rows?.length ?? 0) > 0;
+    },
+
+    async listExistingPremiumEntrySubjects(
+      benefitIds: string[],
+      bounds?: { startYm?: string; endYm?: string },
+    ): Promise<ExistingPremiumEntrySubject[]> {
+      if (benefitIds.length === 0) return [];
+      const client = getClient();
+      const benefitList = sql.join(benefitIds.map((id) => sql`${id}`), sql`, `);
+      const startFilter = bounds?.startYm
+        ? (() => {
+            const [y, m] = bounds.startYm.split("-").map(Number);
+            return sql`AND ((data->>'benefitYear')::int * 100 + (data->>'benefitMonth')::int) >= ${y * 100 + m}`;
+          })()
+        : sql``;
+      const endFilter = bounds?.endYm
+        ? (() => {
+            const [y, m] = bounds.endYm.split("-").map(Number);
+            return sql`AND ((data->>'benefitYear')::int * 100 + (data->>'benefitMonth')::int) <= ${y * 100 + m}`;
+          })()
+        : sql``;
+      const result = await client.execute(sql`
+        SELECT DISTINCT
+          data->>'workerId' AS worker_id,
+          data->>'benefitId' AS benefit_id,
+          (data->>'benefitYear')::int AS year,
+          (data->>'benefitMonth')::int AS month,
+          data->>'employerId' AS employer_id,
+          ea_id
+        FROM ledger
+        WHERE charge_plugin = 'sitespecific-bao-premium'
+          AND data->>'workerId' IS NOT NULL
+          AND data->>'benefitId' IN (${benefitList})
+          AND data->>'benefitYear' IS NOT NULL
+          AND data->>'benefitMonth' IS NOT NULL
+          ${startFilter}
+          ${endFilter}
+        ORDER BY year, month, benefit_id, worker_id
+      `);
+      return ((result.rows ?? []) as Array<{
+        worker_id: string;
+        benefit_id: string;
+        year: number | string;
+        month: number | string;
+        employer_id: string | null;
+        ea_id: string;
+      }>).map((row) => ({
+        subscriberWorkerId: row.worker_id,
+        benefitId: row.benefit_id,
+        year: Number(row.year),
+        month: Number(row.month),
+        employerId: row.employer_id ?? null,
+        eaId: row.ea_id,
+      }));
+    },
+
+    async listSweptMonths(
+      benefitIds: string[],
+      bounds?: { startYm?: string; endYm?: string },
+    ): Promise<SweptPremiumMonth[]> {
+      if (benefitIds.length === 0) return [];
+      const client = getClient();
+      const benefitList = sql.join(benefitIds.map((id) => sql`${id}`), sql`, `);
+      const startFilter = bounds?.startYm
+        ? sql`AND to_char(date_trunc('month', statement_ymd)::date, 'YYYY-MM') >= ${bounds.startYm}`
+        : sql``;
+      const endFilter = bounds?.endYm
+        ? sql`AND to_char(date_trunc('month', statement_ymd)::date, 'YYYY-MM') <= ${bounds.endYm}`
+        : sql``;
+      const result = await client.execute(sql`
+        SELECT DISTINCT
+          ea_id,
+          data->>'workerId' AS worker_id,
+          data->>'benefitId' AS benefit_id,
+          to_char(date_trunc('month', statement_ymd)::date, 'YYYY-MM') AS ym
+        FROM ledger
+        WHERE charge_plugin = ${PREMIUM_FILE_LEDGER_PLUGIN}
+          AND data->>'workerId' IS NOT NULL
+          AND data->>'benefitId' IN (${benefitList})
+          AND statement_ymd IS NOT NULL
+          ${startFilter}
+          ${endFilter}
+      `);
+      return ((result.rows ?? []) as Array<{
+        ea_id: string;
+        worker_id: string;
+        benefit_id: string;
+        ym: string;
+      }>).map((row) => ({
+        eaId: row.ea_id,
+        workerId: row.worker_id,
+        benefitId: row.benefit_id,
+        ym: row.ym,
+      }));
     },
 
     async generate(providerId: string, accountId: string): Promise<BaoPremiumFile | undefined> {

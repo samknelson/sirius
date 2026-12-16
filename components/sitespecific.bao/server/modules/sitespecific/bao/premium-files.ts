@@ -1,8 +1,16 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { requireComponent } from "../../../../../../server/modules/components";
 import { storage } from "../../../../../../server/storage";
-import { NO_UNPAID_PREMIUMS } from "../../../storage/sitespecific/bao/premium-files";
+import {
+  NO_UNPAID_PREMIUMS,
+  type BaoPremiumFilesStorage,
+} from "../../../storage/sitespecific/bao/premium-files";
 import { generateBaoPremiumFileRequestSchema } from "@shared/schema";
+import { backfillBaoPremiumChargesRequestSchema } from "../../../../shared/premium-backfill";
+import {
+  BaoPremiumBackfillError,
+  backfillProviderPremiumCharges,
+} from "../../../services/sitespecific/bao/premium-backfill";
 
 type AuthMiddleware = (req: Request, res: Response, next: NextFunction) => void | Promise<any>;
 type PermissionMiddleware = (permissionKey: string) => (req: Request, res: Response, next: NextFunction) => void | Promise<any>;
@@ -10,6 +18,13 @@ type AccessMiddleware = (
   policyId: string,
   getEntityId?: (req: Request) => string | undefined | Promise<string | undefined>,
 ) => (req: Request, res: Response, next: NextFunction) => void | Promise<any>;
+
+export interface BaoPremiumFilesRouteDeps {
+  filesStorage?: BaoPremiumFilesStorage;
+  ratesTableExists?: () => Promise<boolean>;
+  componentMiddleware?: AuthMiddleware;
+  runBackfill?: typeof backfillProviderPremiumCharges;
+}
 
 const TABLE_MISSING_MESSAGE =
   "Premium files table does not exist. Please enable the BAO component first.";
@@ -24,9 +39,14 @@ export function registerBaoPremiumFilesRoutes(
   requireAuth: AuthMiddleware,
   _requirePermission: PermissionMiddleware,
   requireAccess: AccessMiddleware,
+  deps?: BaoPremiumFilesRouteDeps,
 ) {
-  const filesStorage = storage.baoPremiumFiles;
-  const componentMiddleware = requireComponent("sitespecific.bao");
+  const filesStorage = deps?.filesStorage ?? storage.baoPremiumFiles;
+  const ratesTableExists =
+    deps?.ratesTableExists ?? (() => storage.baoPremiumRates.tableExists());
+  const componentMiddleware =
+    deps?.componentMiddleware ?? requireComponent("sitespecific.bao");
+  const runBackfill = deps?.runBackfill ?? backfillProviderPremiumCharges;
 
   app.get(
     "/api/sitespecific/bao/premium/files",
@@ -183,6 +203,32 @@ export function registerBaoPremiumFilesRoutes(
         }
         console.error("Failed to generate premium file:", error);
         res.status(500).json({ message: "Failed to generate premium file" });
+      }
+    },
+  );
+
+  app.post(
+    "/api/sitespecific/bao/premium/charges/backfill",
+    requireAuth,
+    componentMiddleware,
+    requireAccess("admin"),
+    async (req, res) => {
+      try {
+        if (!(await filesStorage.tableExists()) || !(await ratesTableExists())) {
+          return res.status(503).json({ message: TABLE_MISSING_MESSAGE });
+        }
+        const parsed = backfillBaoPremiumChargesRequestSchema.parse(req.body);
+        const summary = await runBackfill(parsed);
+        res.json(summary);
+      } catch (error: any) {
+        if (error.name === "ZodError") {
+          return res.status(400).json({ message: "Invalid data", errors: error.errors });
+        }
+        if (error instanceof BaoPremiumBackfillError) {
+          return res.status(error.status).json({ message: error.message });
+        }
+        console.error("Failed to backfill provider premium charges:", error);
+        res.status(500).json({ message: "Failed to backfill provider premium charges" });
       }
     },
   );

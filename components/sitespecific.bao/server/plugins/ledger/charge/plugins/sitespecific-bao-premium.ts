@@ -21,12 +21,14 @@ interface ExpectedEntry {
   description: string;
   transactionDate: Date;
   statementYmd: string;
-  eaId: string;
+  eaId: string | null;
   providerId: string;
   referenceType: string;
   referenceId: string;
   metadata: Record<string, any>;
 }
+
+export type BaoPremiumBackfillOutcome = "created" | "updated" | "deleted" | "unchanged";
 
 /**
  * BAO provider premium accounting.
@@ -51,7 +53,7 @@ interface ExpectedEntry {
  * existing entry when the tier or rate changed, and when the last coverage
  * row for a month is deleted the charge is deleted.
  */
-class SitespecificBaoPremiumPlugin extends ChargePlugin {
+export class SitespecificBaoPremiumPlugin extends ChargePlugin {
   readonly metadata: ChargePluginMetadata = {
     id: "sitespecific-bao-premium",
     name: "BAO Provider Premium",
@@ -73,6 +75,7 @@ class SitespecificBaoPremiumPlugin extends ChargePlugin {
     month: number,
     fallbackEmployerId: string,
     config: any,
+    options?: { dryRun?: boolean },
   ): Promise<ExpectedEntry | null> {
     if (!config.account) {
       return null;
@@ -116,11 +119,17 @@ class SitespecificBaoPremiumPlugin extends ChargePlugin {
       return null;
     }
 
-    const ea = await storage.ledger.ea.getOrCreate(
-      "trust_provider",
-      benefit.providerId,
-      config.account,
-    );
+    const ea = options?.dryRun
+      ? await storage.ledger.ea.getByEntityAndAccount(
+          "trust_provider",
+          benefit.providerId,
+          config.account,
+        )
+      : await storage.ledger.ea.getOrCreate(
+          "trust_provider",
+          benefit.providerId,
+          config.account,
+        );
 
     // NOTE: the key deliberately excludes the provider/entity-account id so
     // that when a benefit is re-linked to a different provider, the existing
@@ -151,7 +160,7 @@ class SitespecificBaoPremiumPlugin extends ChargePlugin {
       description,
       transactionDate: new Date(),
       statementYmd,
-      eaId: ea.id,
+      eaId: ea?.id ?? null,
       providerId: benefit.providerId,
       referenceType: "wmb",
       // Anchor on the subscriber's own row; in the orphan state, on the
@@ -174,6 +183,56 @@ class SitespecificBaoPremiumPlugin extends ChargePlugin {
         rateEffectiveYmd: rate.effectiveYmd,
       },
     };
+  }
+
+  /**
+   * Read-only preview of what `execute` would do for a single subscriber-benefit-month
+   * under the given charge plugin config. Performs zero database writes (does not even
+   * auto-create a missing `ledger_ea`).
+   */
+  async previewSubject(
+    subject: {
+      subscriberWorkerId: string;
+      benefitId: string;
+      year: number;
+      month: number;
+      employerId: string;
+    },
+    config: ChargePluginConfig,
+  ): Promise<BaoPremiumBackfillOutcome> {
+    const chargePluginKey = `${config.id}:${subject.subscriberWorkerId}:${subject.benefitId}:${subject.year}:${subject.month}`;
+    const expectedEntry = await this.computeExpectedEntry(
+      subject.subscriberWorkerId,
+      subject.benefitId,
+      subject.year,
+      subject.month,
+      subject.employerId,
+      config,
+      { dryRun: true },
+    );
+    const existingEntry = await storage.ledger.entries.getByChargePluginKey(
+      this.metadata.id,
+      chargePluginKey,
+    );
+
+    if (!expectedEntry && !existingEntry) return "unchanged";
+    if (!expectedEntry && existingEntry) return "deleted";
+    if (expectedEntry && !existingEntry) return "created";
+    if (expectedEntry && existingEntry && existingEntry.eaId !== expectedEntry.eaId) {
+      return "updated";
+    }
+    if (expectedEntry && existingEntry) {
+      const amountChanged = existingEntry.amount !== expectedEntry.amount;
+      const memoChanged = existingEntry.memo !== expectedEntry.description;
+      const referenceIdChanged = existingEntry.referenceId !== expectedEntry.referenceId;
+      const metadataChanged =
+        JSON.stringify(existingEntry.data ?? null) !==
+        JSON.stringify(expectedEntry.metadata);
+      return amountChanged || memoChanged || referenceIdChanged || metadataChanged
+        ? "updated"
+        : "unchanged";
+    }
+    return "unchanged";
   }
 
   async execute(context: PluginContext, config: any): Promise<PluginExecutionResult> {
