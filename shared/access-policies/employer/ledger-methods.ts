@@ -8,6 +8,14 @@ const policy = definePolicy({
   component: "ledger",
   noAdminBypass: true,
   skipCache: true,
+  describeRequirements: () => [
+    {
+      all: [
+        { permission: "employer.ledger.methods.manage.own" },
+        { attribute: "contact currently assigned to this employer" },
+      ],
+    },
+  ],
   async evaluate(ctx: PolicyContext) {
     return checkEmployerPaymentAssignment(ctx, "employer.ledger.methods.manage.own");
   },

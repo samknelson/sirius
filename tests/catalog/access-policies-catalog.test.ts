@@ -10,8 +10,10 @@ import {
 import {
   clearPolicies,
   definePolicy,
+  getAllPolicies,
   registerPolicy,
 } from "@shared/access-policies/index";
+import "@shared/access-policies/loader";
 import {
   ACCESS_POLICIES_CATALOG,
   formatAccessCondition,
@@ -20,6 +22,8 @@ import {
   policyToCatalogEntry,
   registerAccessPoliciesCatalog,
 } from "../../server/modules/access-policies-catalog";
+
+const LOADED_CORE_POLICIES = getAllPolicies();
 
 const ADMIN_VIEWER: CatalogViewer = {
   authenticated: true,
@@ -261,6 +265,40 @@ describe("access-policies catalog", () => {
 
       const admin = readCatalog(ACCESS_POLICIES_CATALOG, ADMIN_VIEWER);
       expect(admin.ok).toBe(true);
+    });
+  });
+
+  describe("registered core policies", () => {
+    it("declares describeRequirements for every custom-evaluated policy without rules", () => {
+      const customPolicies = LOADED_CORE_POLICIES.filter(
+        (policy) => policy.evaluate && (!policy.rules || policy.rules.length === 0),
+      );
+      expect(customPolicies.length).toBeGreaterThan(0);
+
+      for (const policy of customPolicies) {
+        expect(policy.describeRequirements, `policy ${policy.id} is missing describeRequirements()`).toBeTypeOf("function");
+        const entry = policyToCatalogEntry(policy);
+        const requirements = (entry.detail?.requirements ?? []) as string[];
+        expect(requirements.length, `policy ${policy.id} has empty requirements`).toBeGreaterThan(0);
+        expect(requirements, `policy ${policy.id} fell back to Custom evaluation`).not.toContain("Custom evaluation");
+      }
+    });
+
+    it("formats concrete requirements for ledger self-service policies", () => {
+      const byId = new Map(LOADED_CORE_POLICIES.map((policy) => [policy.id, policy]));
+
+      expect(formatPolicyRequirements(byId.get("employer.ledger.pay.own")!)).toEqual([
+        "Must meet ALL of: Requires permission: employer.ledger.pay.own AND contact currently assigned to this employer",
+      ]);
+      expect(formatPolicyRequirements(byId.get("employer.ledger.methods.manage.own")!)).toEqual([
+        "Must meet ALL of: Requires permission: employer.ledger.methods.manage.own AND contact currently assigned to this employer",
+      ]);
+      expect(formatPolicyRequirements(byId.get("worker.ledger.pay")!)).toEqual([
+        "Must meet ALL of: Requires permission: worker.ledger.pay AND owns this worker record",
+      ]);
+      expect(formatPolicyRequirements(byId.get("worker.ledger.methods")!)).toEqual([
+        "Must meet ALL of: Requires permission: worker.ledger.methods AND owns this worker record",
+      ]);
     });
   });
 });

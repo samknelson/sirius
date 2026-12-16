@@ -8,6 +8,14 @@ const policy = definePolicy({
   component: "ledger",
   noAdminBypass: true,
   skipCache: true,
+  describeRequirements: () => [
+    {
+      all: [
+        { permission: "worker.ledger.pay" },
+        { attribute: "owns this worker record" },
+      ],
+    },
+  ],
   async evaluate(ctx: PolicyContext) {
     if (!(await ctx.hasPermission("worker.ledger.pay")) || !ctx.entityId) return { granted: false, reason: "Worker payment permission required" };
     const worker = await ctx.getUserWorker();
