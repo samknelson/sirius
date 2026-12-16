@@ -244,36 +244,70 @@ function canonical(v: unknown): unknown {
 /** An own key `Object.fromEntries` places first: an array index (0 … 2³²−2). */
 const isArrayIndex = (key: string) => /^(?:0|[1-9]\d*)$/.test(key) && Number(key) < 4294967295;
 
+type OrderedKey = { key: string; quoted: string };
+
+function orderObjectKeys(keys: string[], shapeCache: Map<string, OrderedKey[]>): OrderedKey[] {
+  let cacheable = true;
+  for (let i = 0; i < keys.length; i++) {
+    if (keys[i].includes("\0")) { cacheable = false; break; }
+  }
+  const signature = cacheable ? keys.join("\0") : "";
+  if (cacheable) {
+    const cached = shapeCache.get(signature);
+    if (cached) return cached;
+  }
+  keys.sort((a, b) => a.localeCompare(b));
+  const ordered = keys.some(isArrayIndex)
+    ? [...keys.filter(isArrayIndex).sort((a, b) => Number(a) - Number(b)), ...keys.filter(k => !isArrayIndex(k))]
+    : keys;
+  const entries = ordered.map(key => ({ key, quoted: JSON.stringify(key) }));
+  if (cacheable && shapeCache.size < 256) shapeCache.set(signature, entries);
+  return entries;
+}
+
+const isOmittedJsonValue = (v: unknown) => v === undefined || typeof v === "function" || typeof v === "symbol";
+
 /**
- * `JSON.stringify(canonical(value))`, byte for byte, written directly: no
- * canonical copy of the object, its entry arrays or its re-created objects.
+ * Streams `JSON.stringify(canonical(value))`, byte for byte, directly into
+ * `write`: no canonical copy of the object, no per-object concatenated string,
+ * and cached key ordering/quoting for repeated row shapes.
  * Keys keep canonical's order — localeCompare, with array-index keys first in
  * numeric order, as the copy made by `Object.fromEntries` would hold them.
- * Like JSON.stringify, undefined/function members are omitted from objects
- * and written as null in arrays. Not for values with a `toJSON` member.
+ * Like JSON.stringify, undefined/function/symbol members are omitted from
+ * objects and written as null in arrays. Not for values with a `toJSON` member.
  */
-function canonicalJson(v: unknown): string | undefined {
+function writeCanonicalJson(v: unknown, write: (text: string) => void, shapeCache: Map<string, OrderedKey[]>): void {
   if (Array.isArray(v)) {
-    let out = "[";
-    for (let i = 0; i < v.length; i++) out += `${i ? "," : ""}${canonicalJson(v[i]) ?? "null"}`;
-    return `${out}]`;
+    write("[");
+    for (let i = 0; i < v.length; i++) {
+      if (i) write(",");
+      const item = v[i];
+      if (isOmittedJsonValue(item)) write("null");
+      else writeCanonicalJson(item, write, shapeCache);
+    }
+    write("]");
+    return;
   }
   if (v && typeof v === "object") {
-    const keys = Object.keys(v).sort((a, b) => a.localeCompare(b));
-    const ordered = keys.some(isArrayIndex)
-      ? [...keys.filter(isArrayIndex).sort((a, b) => Number(a) - Number(b)), ...keys.filter(k => !isArrayIndex(k))]
-      : keys;
-    let out = "{";
+    const entries = orderObjectKeys(Object.keys(v), shapeCache);
+    const obj = v as Record<string, unknown>;
+    write("{");
     let first = true;
-    for (const key of ordered) {
-      const value = canonicalJson((v as Record<string, unknown>)[key]);
-      if (value === undefined) continue;
-      out += `${first ? "" : ","}${JSON.stringify(key)}:${value}`;
+    for (let i = 0; i < entries.length; i++) {
+      const { key, quoted } = entries[i];
+      const value = obj[key];
+      if (isOmittedJsonValue(value)) continue;
+      if (!first) write(",");
+      write(quoted);
+      write(":");
+      writeCanonicalJson(value, write, shapeCache);
       first = false;
     }
-    return `${out}}`;
+    write("}");
+    return;
   }
-  return JSON.stringify(v);
+  const serialized = JSON.stringify(v);
+  if (serialized !== undefined) write(serialized);
 }
 
 /** Hash input buffered to this many characters before one `update`. */
@@ -285,6 +319,7 @@ const HASH_CHUNK = 64 * 1024;
  */
 export async function evidenceHashRecords(records: Record<string, Iterable<unknown>>): Promise<string> {
   const hash = createHash("sha256");
+  const shapeCache = new Map<string, OrderedKey[]>();
   let chunk = "{";
   const write = (text: string) => {
     chunk += text;
@@ -296,7 +331,9 @@ export async function evidenceHashRecords(records: Record<string, Iterable<unkno
     first = false;
     let i = 0;
     for (const row of records[key]) {
-      write(`${i ? "," : ""}${canonicalJson(row)}`);
+      if (i) write(",");
+      if (isOmittedJsonValue(row)) write("null");
+      else writeCanonicalJson(row, write, shapeCache);
       if (i % 500 === 0) await new Promise<void>(resolve => setImmediate(resolve));
       i++;
     }

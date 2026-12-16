@@ -30,7 +30,7 @@ import { db, databaseSourceInfo } from "../../../../server/storage/db";
 import { COVERAGE_SPAN_PLUGIN } from "../../../trust.benefits/shared/coverage-span";
 import "../../server/plugins/trust/provider-edi/plugins/sitespecific-smf-carelon";
 import { trustProviderEdiWizardPlugin } from "../../server/plugins/wizards/plugins/trust-provider-edi";
-import { CoverageBudgetError } from "../../server/plugins/trust/provider-edi/coverage-budget";
+import { CoverageBudgetError, processMemoryLimit, rssLimitBytes } from "../../server/plugins/trust/provider-edi/coverage-budget";
 
 const PEOPLE = Number(process.env.EDI_GENERATE_HEAP_PEOPLE ?? 3000);
 /** Measurements are appended here (vitest hides passing tests' console output). */
@@ -118,13 +118,17 @@ describe.skipIf(process.env.EDI_GENERATE_HEAP_PG !== "1" || (databaseSourceInfo 
       sample();
     }
   }
-  const report = (label: string, run: Awaited<ReturnType<typeof generate>>) => appendFileSync(REPORT, `[generate-heap] ${label}: ` +
-    `people=${PEOPLE} heapLimit=${MiB(getHeapStatistics().heap_size_limit)} baseline=${MiB(run.baseline)} ` +
-    `peakHeap=${MiB(run.peak.heap)} peakRss=${MiB(run.peak.rss)} liveAtFinal=${MiB(run.peak.liveAtFinal)} ` +
-    `finalPeakHeap=${MiB(run.peak.finalHeap)} finalPeakRss=${MiB(run.peak.finalRss)} ms=${Math.round(run.ms)} ` +
-    `confirmations=${fixture.logs.filter(l => l.meta.event === "heap-confirmation").length} ` +
-    `slowest=${fixture.logs.filter(l => l.meta.event === "phase-end").sort((a, b) => b.meta.milliseconds - a.meta.milliseconds)
-      .slice(0, 3).map(l => `${l.meta.phase}:${l.meta.milliseconds}ms`).join(",")}\n`);
+  const report = (label: string, run: Awaited<ReturnType<typeof generate>>) => {
+    const memLimit = processMemoryLimit();
+    appendFileSync(REPORT, `[generate-heap] ${label}: ` +
+      `people=${PEOPLE} heapLimit=${MiB(getHeapStatistics().heap_size_limit)} ` +
+      `memLimit=${MiB(memLimit.bytes)}(${memLimit.source}) rssLimit=${MiB(rssLimitBytes())} ` +
+      `baseline=${MiB(run.baseline)} peakHeap=${MiB(run.peak.heap)} peakRss=${MiB(run.peak.rss)} ` +
+      `liveAtFinal=${MiB(run.peak.liveAtFinal)} finalPeakHeap=${MiB(run.peak.finalHeap)} finalPeakRss=${MiB(run.peak.finalRss)} ` +
+      `ms=${Math.round(run.ms)} confirmations=${fixture.logs.filter(l => l.meta.event === "memory-confirmation").length} ` +
+      `slowest=${fixture.logs.filter(l => l.meta.event === "phase-end").sort((a, b) => b.meta.milliseconds - a.meta.milliseconds)
+        .slice(0, 3).map(l => `${l.meta.phase}:${l.meta.milliseconds}ms`).join(",")}\n`);
+  };
 
   it("generates the whole file, final validation included", async () => {
     const run = await generate();
@@ -176,5 +180,29 @@ describe.skipIf(process.env.EDI_GENERATE_HEAP_PG !== "1" || (databaseSourceInfo 
     const wizard = await storage.wizards.getById(run.wizardId);
     expect((wizard!.data as any).reportMeta).toBeNull();
     if (pass === "first-read") expect(await storage.wizards.getReportData(run.wizardId)).toEqual([]);
+  }, 600_000);
+
+  it("refuses persistent RSS above a constrained container limit during first-read, with no output", async () => {
+    const tightContainer = 128 * 1024 * 1024;
+    vi.spyOn(process, "constrainedMemory").mockReturnValue(tightContainer);
+    const run = await generate();
+    report("refused (rss-constrained)", run);
+    expect(run.error).toBeInstanceOf(CoverageBudgetError);
+    const diagnostics = (run.error as CoverageBudgetError).diagnostics as CoverageBudgetError["diagnostics"] & { evidencePass?: string };
+    expect(diagnostics.evidencePass).toBe("first-read");
+    expect(diagnostics.exceeded).toEqual([expect.objectContaining({
+      dimension: "rssBytes",
+      limit: Math.floor(tightContainer * 0.75),
+    })]);
+    expect(String(run.error)).toMatch(/rssBytes \d+ > \d+\. Phase: .*\. Reference: /);
+    expect(fixture.logs.find(l => l.meta.event === "budget-exceeded")?.meta).toMatchObject({
+      evidencePass: "first-read",
+      memoryLimitBytes: tightContainer,
+      memoryLimitSource: "cgroup",
+      collected: true,
+    });
+    const wizard = await storage.wizards.getById(run.wizardId);
+    expect((wizard!.data as any).reportMeta).toBeNull();
+    expect(await storage.wizards.getReportData(run.wizardId)).toEqual([]);
   }, 600_000);
 });

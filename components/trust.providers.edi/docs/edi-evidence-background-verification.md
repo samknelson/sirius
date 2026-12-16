@@ -1,8 +1,80 @@
 # Coverage evidence background verification
 
 **Audience:** EDI performance/acceptance reviewers. **Snapshot:** original dated
-observations below, retained 2026-12-05. Affected-deployment and resource/headroom
-limits remain open as stated. Cleanup runs no helpers, queries or transfers.
+observations below, updated 2026-12-16 for the runtime-derived RSS safeguard.
+Affected-deployment and resource/headroom limits remain open as stated. Cleanup
+runs no helpers, queries or transfers.
+
+## Runtime-derived RSS safeguard and fingerprinting allocations (2026-12-16)
+
+**Incident.** MLK feed generation (`first-read`) refused during *Fingerprinting
+evidence* with `rssBytes 807514112 > 805306368` (770.1 MiB against a hardcoded
+768 MiB constant, 2.1 MiB over), reference `487b6420-804b-4645-a0de-9a549cbd73e0`.
+Retained records, evidence bytes, coordinate keys, and `heapBytes` stayed within
+their limits. Because `rssBytes` was still a fixed 768 MiB constant checked
+synchronously inside `check()` before garbage collection ran, any serving
+container with a default V8 heap ceiling above ~1 GiB hit the fixed 768 MiB RSS
+wall first — even when the container had ample memory headroom — because whole-
+process RSS includes the application baseline, loaded modules, DB pools, other
+requests, and unreturned allocator pages.
+
+**Updated safeguard** (`COVERAGE_LIMITS`, `processMemoryLimit()`,
+`rssLimitBytes()` in `server/plugins/trust/provider-edi/coverage-budget.ts`):
+
+- The RSS limit is **75% of the process's effective memory ceiling**
+  (`rssLimitShare: 0.75`), derived at runtime:
+  - When `process.constrainedMemory()` reports a finite positive cgroup limit
+    below `os.totalmem()`, that cgroup limit is used (`memoryLimitSource: "cgroup"`).
+  - When unconstrained (Node/libuv returns `0`, `undefined`, or a `UINT64_MAX`-
+    scale sentinel above `os.totalmem()`), the ceiling falls back to
+    `min(os.totalmem(), max(4 GiB, heapSizeLimit()))` (`memoryLimitSource: "host"`),
+    preventing a large unconstrained host from making the RSS safeguard inert
+    while never setting RSS below V8's own heap ceiling.
+- High RSS readings are no longer refused synchronously in `check()`. Instead,
+  `confirmMemory()` confirms high heap and/or RSS readings together after a
+  single full V8 collection at the next cooperative `yield()`. A safe
+  post-collection reading is trusted for `heapConfirmMs` (2 s), except that any
+  reading at or above 90% of the memory ceiling (`rssReconfirmShare: 0.9`) is
+  re-confirmed immediately.
+- Every `EDI coverage resources` log entry now includes `baselineRss` (captured
+  at scan start), `peakRss`, `rssLimit`, `memoryLimitBytes`, and
+  `memoryLimitSource` alongside `evidencePass` and heap metrics; confirmation
+  and refusal entries (`event: "memory-confirmation"` / `"budget-exceeded"`) also
+  record `rssBeforeCollection`, `rssAfterCollection`, and `collected`.
+- All per-scan limits (`retainedRecords`, `evidenceBytes`, `coordinateKeys`,
+  `queryMs`) and fail-closed refusal behavior remain unchanged.
+
+**Fingerprinting allocations.** `evidenceHashRecords` in `coverage-conflicts.ts`
+now streams canonical JSON directly into the 64 KiB hash chunk buffer without
+per-object intermediate string concatenation, and caches sorted/quoted object
+key orders per row shape (bounded to 256 shapes, local to the call). Canonical
+SHA-256 bytes remain byte-for-byte identical so existing reviews and
+acknowledgements stay valid.
+
+**Built-in help.** Updated `system:edi-wizard-terminations` (`/wizards/%`) in
+place to name both `heapBytes` and `rssBytes` in the memory-limit explanation.
+
+### Verification (2026-12-16)
+
+- Unit tests (`coverage-evidence.test.ts`, `coverage-segments.test.ts`,
+  `termination-output.test.ts`): constrained cgroup vs. unconstrained sentinel/0
+  RSS limit derivation, post-collection recovery from transient RSS spikes,
+  immediate re-confirmation at 90% of the memory ceiling, fail-closed RSS
+  refusal with baseline/ceiling diagnostics, and byte-for-byte fingerprint
+  parity with `evidenceHash`.
+- Isolated PostgreSQL Generate fixture (`generate-heap-postgres.test.ts`,
+  3,000 subscribers, `--max-old-space-size=384 --max-semi-space-size=8`,
+  `memLimit=4096.0 MiB(host)`, `rssLimit=3072.0 MiB`):
+  - Full Generate + final validation: `peakHeap=88.2 MiB`, `peakRss=186.7 MiB`,
+    `liveAtFinal=58.1 MiB`, `finalPeakHeap=74.3 MiB`, `finalPeakRss=185.0 MiB`,
+    `confirmations=0`.
+  - Changed evidence during final validation: refreshed once, `peakRss=190.1 MiB`.
+  - Live heap refusal (`first-read` and `final-validation`): refused after 1
+    confirmation with `heapBytes`, `reportMeta=null`, and no file rows on
+    first-read refusal.
+  - Constrained-container RSS refusal (`first-read`, mocked 128 MiB cgroup ->
+    96 MiB RSS limit): refused after 1 confirmation with `rssBytes`,
+    `memoryLimitSource="cgroup"`, `reportMeta=null`, and no file rows.
 
 ## Heap safeguard and Generate final validation (2026-12-03)
 

@@ -265,9 +265,9 @@ ${REASON_ITEMS}
   refusal includes the exceeded dimension, measured amount, limit, last phase and a
   reference. A phase beginning <strong>Final evidence validation</strong> means Generate
   refused while re-checking the evidence after building the file; no file is offered either way.
-  The memory limit (<strong>heapBytes</strong>) compares memory still in use after the server
-  reclaims temporary memory with a fixed share of the server's own memory ceiling, so a brief
-  peak alone does not refuse a run. Give that reference and the wizard run to an administrator; the
+  The memory limits (<strong>heapBytes</strong> and <strong>rssBytes</strong>) compare memory
+  still in use after the server reclaims temporary memory with a fixed share of the server's own
+  memory ceiling, so a brief peak alone does not refuse a run. Give that reference and the wizard run to an administrator; the
   application server console logs contain matching EDI coverage resource entries, not
   the in-app log viewer. Do not repeatedly retry an unchanged oversized run.</p>
   <p>A database failure names the phase and a diagnostic reference instead of showing

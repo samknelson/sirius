@@ -1,0 +1,32 @@
+# Replit spec: EDI safeguard, keep coverage for workers with no S1 worker off carrier files
+
+Branch: bao-replit-main (checked at 7aeac8583, Dec 16 2026). Component: `components/trust.providers.edi`.
+Ruling (Mitchell, Dec 16 2026): no migration changes for now. Add a safeguard in carrier file generation only. The data cleanup itself waits for fund sign-off.
+
+## Why
+- Some S1 dependents had their worker node deleted while their benefit records stayed open. S1's carrier files skip those rows (`if (!$context['worker_node']) continue;`).
+- In S2 the migration attached that coverage to "shell" workers (`workers.data.migrationShell = true`, NULL sirius_id). In prod today, 15 shells hold 1,280 trust_wmb month rows (75 current or future), and the S2 benefit scan adds more (for example "Carelon MLK").
+- These people go into S2 carrier files, and the MLK file fails with "has no Sirius ID".
+
+## Change
+Use the existing coverage exclusion framework (`server/plugins/trust/provider-edi/coverage-conflicts.ts`, `shared/edi-coverage-choices.ts`), so these show up in the run's exclusion list like the other reasons.
+
+1. Add exclusion reason `"no-s1-worker"` to `EdiCoverageExclusionReason`. It is NOT in `CHOOSABLE_COVERAGE_REASONS`, so staff can't override it per run.
+2. Where coverage evidence rows are loaded, also read the row worker's `data->>'migrationShell'`. Before conflict detection and family joins, exclude every trust_wmb row whose worker is a migration shell, with reason `no-s1-worker`.
+   - Subscriber row on a shell: exclude it, and its dependents fall out through the existing `subscriber-excluded` / `subscriber-missing` handling.
+   - Dependent row on a shell: exclude only that row. The subscriber and other dependents still go out.
+3. Exclusion label: "No S1 worker record (migration placeholder): left off the file until the fund rules on cleanup."
+4. Kaiser tier and dues (replit-kaiser-dues-amount.md) and any dependent counts in a file must use dependents left after exclusions, so an excluded dependent doesn't move a subscriber's tier. This matches S1, where skipped rows weren't counted.
+5. Defence in depth for MLK: `requireWorkerSiriusId()` stays, but with this change a shell never reaches it.
+
+## Not changing
+- Migration loaders, the benefit scan, trust_wmb data and premium billing. Note for the fund conversation: the S2 premium charge plugin counts shell dependents when it picks a subscriber's tier (`getPremiumCoverage`), so S2 premiums may bill a higher tier than S1 for these families until cleanup.
+
+## Tests
+- A subscriber with 2 dependents, 1 of them a shell: the file has the subscriber and 1 dependent, the run lists 1 `no-s1-worker` exclusion per month read, and Kaiser picks tier "2".
+- A shell subscriber with real dependents: everything for that family is excluded and listed.
+- The MLK file for the as-of month containing the 7 current shells generates without error.
+- The run fingerprint changes when a shell flag changes (the exclusion digest already covers this if the reason is included).
+
+## Check after deploy
+Run MLK, Kaiser, Carelon, Express Scripts and Hinge for Dec 2026. Each run lists the shell exclusions, and the files no longer contain those people.

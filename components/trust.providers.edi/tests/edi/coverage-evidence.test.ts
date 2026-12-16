@@ -4,7 +4,8 @@ import { ediEvidenceFixture as evidenceFixture, ediReadFixture, requireEdiPlugin
 import { EDI_COVERAGE_REASONS, isChoosableCoverageReason } from "../../shared/edi-coverage-choices";
 import { readCoverageEvidence } from "../../server/plugins/trust/provider-edi/coverage-evidence";
 import { CoverageEventsNotReadyError } from "../../server/plugins/trust/provider-edi/coverage-readiness";
-import { CoverageBudget, CoverageBudgetError, COVERAGE_LIMITS, heapLimitBytes, heapSizeLimit } from "../../server/plugins/trust/provider-edi/coverage-budget";
+import os from "node:os";
+import { CoverageBudget, CoverageBudgetError, COVERAGE_LIMITS, heapLimitBytes, heapSizeLimit, processMemoryLimit, rssLimitBytes } from "../../server/plugins/trust/provider-edi/coverage-budget";
 import { candidateEvidenceDigest, coverageKey, type EvidenceRow } from "../../server/plugins/trust/provider-edi/coverage-conflicts";
 import { CoverageDatabaseError } from "../../server/plugins/trust/provider-edi/coverage-database-error";
 import { logger } from "../../../../server/logger";
@@ -372,27 +373,120 @@ describe("earlier conflicts are budgeted before they are read", () => {
   });
 });
 
-describe("the heap dimension refuses live memory near the real heap ceiling, not garbage", () => {
+describe("the heap and RSS dimensions refuse live memory near runtime ceilings, not transient spikes", () => {
   // The budget prefers an exposed `gc`; this one stands in for a full collection.
-  const memory = { heapUsed: 0, afterCollection: 0, collections: 0 };
-  (globalThis as { gc?: () => void }).gc = () => { memory.collections++; memory.heapUsed = memory.afterCollection; };
-  const reading = (heapUsed: number, afterCollection: number) => {
-    Object.assign(memory, { heapUsed, afterCollection, collections: 0 });
+  const memory = { heapUsed: 0, afterHeap: 0, rss: 1, afterRss: 1, collections: 0 };
+  (globalThis as { gc?: () => void }).gc = () => {
+    memory.collections++;
+    memory.heapUsed = memory.afterHeap;
+    memory.rss = memory.afterRss;
+  };
+  const reading = (heapUsed: number, afterHeap: number, rss = 1, afterRss = rss) => {
+    Object.assign(memory, { heapUsed, afterHeap, rss, afterRss, collections: 0 });
     vi.spyOn(process, "memoryUsage").mockImplementation(() => ({
-      rss: 1, heapTotal: memory.heapUsed, heapUsed: memory.heapUsed, external: 0, arrayBuffers: 0 }) as NodeJS.MemoryUsage);
+      rss: memory.rss, heapTotal: memory.heapUsed, heapUsed: memory.heapUsed, external: 0, arrayBuffers: 0 }) as NodeJS.MemoryUsage);
   };
   afterEach(() => vi.restoreAllMocks());
-  it("derives its limit from this process's V8 heap ceiling", () => {
+  it("derives heap and RSS limits from runtime memory ceilings (constrained cgroup vs. unconstrained host)", () => {
     expect(heapLimitBytes()).toBe(Math.floor(heapSizeLimit() * COVERAGE_LIMITS.heapLimitShare));
+
+    // Constrained container (e.g. 2 GiB cgroup on a 16 GiB host)
+    const GiB = 1024 * 1024 * 1024;
+    vi.spyOn(os, "totalmem").mockReturnValue(16 * GiB);
+    vi.spyOn(process, "constrainedMemory").mockReturnValue(2 * GiB);
+    expect(processMemoryLimit()).toEqual({ bytes: 2 * GiB, source: "cgroup" });
+    expect(rssLimitBytes()).toBe(Math.floor(2 * GiB * COVERAGE_LIMITS.rssLimitShare));
+
+    // Unconstrained cgroup returning UINT64_MAX-scale sentinel (> host RAM) falls back to bounded host ceiling
+    vi.spyOn(process, "constrainedMemory").mockReturnValue(18_446_744_073_709_552_000);
+    const expectedUnconstrained = Math.min(16 * GiB, Math.max(COVERAGE_LIMITS.rssUnconstrainedCeilingBytes, heapSizeLimit()));
+    expect(processMemoryLimit()).toEqual({ bytes: expectedUnconstrained, source: "host" });
+    expect(rssLimitBytes()).toBe(Math.floor(expectedUnconstrained * COVERAGE_LIMITS.rssLimitShare));
+
+    // Unconstrained cgroup returning 0 on a smaller 2 GiB VM uses host RAM directly
+    vi.spyOn(os, "totalmem").mockReturnValue(2 * GiB);
+    vi.spyOn(process, "constrainedMemory").mockReturnValue(0);
+    expect(processMemoryLimit()).toEqual({ bytes: 2 * GiB, source: "host" });
+    expect(rssLimitBytes()).toBe(Math.floor(2 * GiB * COVERAGE_LIMITS.rssLimitShare));
   });
-  it("continues when a high reading was collectable garbage", async () => {
+  it("continues when a high heap reading was collectable garbage", async () => {
     reading(heapLimitBytes() + 1, heapLimitBytes() - 1);
     const budget = new CoverageBudget({ evidencePass: "first-read" });
     budget.check();
     await expect(budget.yield()).resolves.toBeUndefined();
     expect(memory.collections).toBe(1);
   });
-  it("refuses live memory that survives a full collection, naming the pass", async () => {
+  it("continues when a transient RSS spike recovers after a full collection", async () => {
+    const GiB = 1024 * 1024 * 1024;
+    vi.spyOn(os, "totalmem").mockReturnValue(16 * GiB);
+    vi.spyOn(process, "constrainedMemory").mockReturnValue(2 * GiB);
+    const limit = rssLimitBytes();
+    reading(1, 1, 512 * 1024 * 1024, limit - 1);
+    const budget = new CoverageBudget({ evidencePass: "first-read" });
+    // Transient spike above the 75% RSS ceiling during check() does not refuse synchronously.
+    memory.rss = limit + 1024;
+    expect(() => budget.check()).not.toThrow();
+    await expect(budget.yield()).resolves.toBeUndefined();
+    expect(memory.collections).toBe(1);
+  });
+  it("re-confirms RSS immediately inside the trust window once it approaches the hard memory ceiling", async () => {
+    const GiB = 1024 * 1024 * 1024;
+    vi.spyOn(os, "totalmem").mockReturnValue(16 * GiB);
+    vi.spyOn(process, "constrainedMemory").mockReturnValue(2 * GiB);
+    const limit = rssLimitBytes();
+    const hardReconfirm = Math.ceil(2 * GiB * COVERAGE_LIMITS.rssReconfirmShare);
+    reading(1, 1, limit + 10, limit - 1);
+    const budget = new CoverageBudget({ evidencePass: "first-read" });
+    await expect(budget.yield()).resolves.toBeUndefined();
+    expect(memory.collections).toBe(1);
+
+    // Modest spike within the trust window does not trigger another collection.
+    memory.rss = limit + 10;
+    memory.afterRss = limit - 1;
+    await expect(budget.yield()).resolves.toBeUndefined();
+    expect(memory.collections).toBe(1);
+
+    // Spike at/above 90% of container memory ceiling forces immediate re-confirmation and refuses if it persists.
+    memory.rss = hardReconfirm;
+    memory.afterRss = hardReconfirm;
+    const refusal = await budget.yield().catch(error => error);
+    expect(memory.collections).toBe(2);
+    expect(refusal).toBeInstanceOf(CoverageBudgetError);
+    expect(refusal.diagnostics.exceeded).toEqual([{ dimension: "rssBytes", observed: hardReconfirm, limit }]);
+  });
+  it("refuses persistent RSS above the runtime ceiling with baseline and ceiling diagnostics", async () => {
+    const GiB = 1024 * 1024 * 1024;
+    vi.spyOn(os, "totalmem").mockReturnValue(16 * GiB);
+    vi.spyOn(process, "constrainedMemory").mockReturnValue(2 * GiB);
+    vi.spyOn(logger, "warn").mockImplementation(() => logger);
+    const limit = rssLimitBytes();
+    const baseline = 400 * 1024 * 1024;
+    reading(1, 1, baseline, limit + 50);
+    const budget = new CoverageBudget({ wizardId: "wizard", runId: "run", evidencePass: "first-read" });
+    budget.log("phase-start", "Fingerprinting evidence");
+    memory.rss = limit + 100;
+    const refusal = await budget.yield().catch(error => error);
+    expect(memory.collections).toBe(1);
+    expect(refusal).toBeInstanceOf(CoverageBudgetError);
+    expect(refusal.diagnostics).toMatchObject({
+      wizardId: "wizard", runId: "run", evidencePass: "first-read",
+      phase: "Fingerprinting evidence",
+      exceeded: [{ dimension: "rssBytes", observed: limit + 50, limit }],
+    });
+    expect(refusal.message).toMatch(/rssBytes .* Phase: Fingerprinting evidence\. Reference: /);
+    expect(logger.warn).toHaveBeenCalledWith("EDI coverage resources", expect.objectContaining({
+      event: "budget-exceeded",
+      evidencePass: "first-read",
+      baselineRss: baseline,
+      rssBeforeCollection: limit + 100,
+      rssAfterCollection: limit + 50,
+      rssLimit: limit,
+      memoryLimitBytes: 2 * GiB,
+      memoryLimitSource: "cgroup",
+      collected: true,
+    }));
+  });
+  it("refuses live heap memory that survives a full collection, naming the pass", async () => {
     vi.spyOn(logger, "warn").mockImplementation(() => logger);
     reading(heapLimitBytes() + 10, heapLimitBytes() + 5);
     const budget = new CoverageBudget({ wizardId: "wizard", runId: "run", evidencePass: "final-validation" });
