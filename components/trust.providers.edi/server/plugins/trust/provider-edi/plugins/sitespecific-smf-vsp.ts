@@ -26,7 +26,7 @@ import {
  *   standard + non-COBRA → 1001    standard + COBRA → 1002
  *   enhanced + non-COBRA → 2001    enhanced + COBRA → 2002
  *
- * Fields with no data source in the current model (emails, languages,
+ * Fields with no data source in the current model (languages,
  * country, coverage end) emit spaces, matching the framework's
  * open-coverage convention.
  */
@@ -63,8 +63,8 @@ const EDI_FIELDS: EdiField[] = [
   { name: "Subscriber Residence ZIP Code", width: 10, get: (r) => str(r.zip) },
   { name: "Subscriber Residence Phone Number", width: 10, get: (r) => str(r.phone) },
   { name: "Subscriber Residence Country", width: 3 },
-  { name: "Subscriber Home Email Address", width: 50 },
-  { name: "Subscriber Work Email Address", width: 50 },
+  { name: "Subscriber Home Email Address", width: 50, get: (r) => str(r.email) },
+  { name: "Subscriber Work Email Address", width: 50, get: (r) => str(r.email) },
   { name: "Subscriber Mailing Address Line 1", width: 30, get: (r) => str(r.street) },
   { name: "Subscriber Mailing Address Line 2", width: 30, get: (r) => str(r.street2) },
   { name: "Subscriber Mailing City", width: 19, get: (r) => str(r.city) },
@@ -191,6 +191,7 @@ registerTrustProviderEdiPlugin({
       { id: "coverageStart", header: "Coverage Start", type: "string", width: 110 },
       { id: "city", header: "City", type: "string", width: 130 },
       { id: "state", header: "State", type: "string", width: 60 },
+      { id: "email", header: "Email", type: "string", width: 180 },
     ];
   },
 
@@ -246,6 +247,7 @@ registerTrustProviderEdiPlugin({
         state: subscriber.postal?.state ?? "",
         zip: zip10(subscriber.postal?.postalCode),
         phone: subscriberPhone,
+        email: subscriber.email ?? "",
       });
 
       // Dependent ("DEP") records — member fields carry the dependent's
@@ -272,6 +274,7 @@ registerTrustProviderEdiPlugin({
           state: dep.postal?.state ?? "",
           zip: zip10(dep.postal?.postalCode),
           phone: phoneDigits(dep.phoneNumber),
+          email: dep.email ?? "",
         });
       }
     }

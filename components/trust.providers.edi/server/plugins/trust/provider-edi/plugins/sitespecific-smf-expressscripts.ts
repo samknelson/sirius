@@ -171,7 +171,7 @@ const DETAIL_FIELDS: EdiField[] = [
   { name: "Alternate Phone Extension - Reserved for future.", width: 6 },
   { name: "Alternate Phone Type", width: 1 },
   { name: "Filler6", width: 1 },
-  { name: "Primary Email", width: 80 },
+  { name: "Primary Email", width: 80, get: (r) => str(r.email) },
   { name: "Primary Email Type – Reserved for Future", width: 1 },
   { name: "Alternate Email – Reserved for Future", width: 80 },
   { name: "Alternate Email Type – Reserved for Future", width: 1 },
@@ -313,6 +313,7 @@ registerTrustProviderEdiPlugin({
       { id: "coverageStart", header: "Coverage Start", type: "string", width: 110 },
       { id: "city", header: "City", type: "string", width: 130 },
       { id: "state", header: "State", type: "string", width: 60 },
+      { id: "email", header: "Email", type: "string", width: 180 },
     ];
   },
 
@@ -354,6 +355,7 @@ registerTrustProviderEdiPlugin({
           state: subscriber.postal?.state ?? "",
           zip: zip5(subscriber.postal?.postalCode),
           phone: phoneDigits(subscriber.phoneNumber),
+          email: subscriber.email ?? "",
         });
       } else {
         ctx.excludedMemberKeys?.add(wmb.id);
@@ -387,6 +389,7 @@ registerTrustProviderEdiPlugin({
           state: dep.postal?.state ?? "",
           zip: zip5(dep.postal?.postalCode),
           phone: phoneDigits(dep.phoneNumber),
+          email: dep.email ?? "",
         });
       }
     }
