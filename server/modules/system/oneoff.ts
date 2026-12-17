@@ -123,10 +123,16 @@ export function registerOneoffRoutes(app: Express, requireAuth: Auth): void {
         target.plugin.status({ config: target.config, db }),
         target.plugin.actions.length ? oneoffActiveRun(target.plugin.metadata.id) : Promise.resolve(undefined),
       ]);
+      const matchingActiveRun = activeRun?.configurationId === target.config.id ? activeRun : null;
+      const activeTask = matchingActiveRun
+        ? await storage.asyncTasks?.getLatestByEntity("oneoff_run", matchingActiveRun.id).catch(() => null)
+        : null;
       res.setHeader("Cache-Control", "private, no-store");
       res.json({
         ...status,
-        activeRun: activeRun?.configurationId === target.config.id ? publicRun(activeRun) : null,
+        activeRun: matchingActiveRun
+          ? { ...publicRun(matchingActiveRun), ...(activeTask ? { asyncTaskId: activeTask.id } : {}) }
+          : null,
         blockedByOtherConfiguration: !!activeRun && activeRun.configurationId !== target.config.id,
       });
     } catch (error) { fail(res, error); }
@@ -154,8 +160,9 @@ export function registerOneoffRoutes(app: Express, requireAuth: Auth): void {
       if (!plugin) { res.status(404).json({ message: "Plugin not registered" }); return; }
       const gate = await enforcePluginGating(plugin.metadata, req);
       if (!gate.ok) { res.status(gate.status).json({ message: gate.message }); return; }
+      const task = await storage.asyncTasks?.getLatestByEntity("oneoff_run", run.id).catch(() => null);
       res.setHeader("Cache-Control", "private, no-store");
-      res.json(publicRun(run));
+      res.json({ ...publicRun(run), ...(task ? { asyncTaskId: task.id } : {}) });
     } catch (error) { fail(res, error); }
   });
 
@@ -182,7 +189,7 @@ export function registerOneoffRoutes(app: Express, requireAuth: Auth): void {
       const { dbUser } = await getEffectiveUser(req.session as any, req.user as any);
       if (!dbUser) { res.status(401).json({ message: "User not found" }); return; }
       const run = await startOneoff(target.config, target.plugin, body.data.action, body.data.input, body.data.confirmationToken ?? "", dbUser.id);
-      res.status(202).json({ runId: run.id });
+      res.status(202).json({ runId: run.id, ...(run.asyncTaskId ? { asyncTaskId: run.asyncTaskId } : {}) });
     } catch (error) { fail(res, error); }
   });
 

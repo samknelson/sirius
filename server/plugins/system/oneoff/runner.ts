@@ -4,12 +4,21 @@ import { jobRuns, type JobRun, type PluginConfig } from "@shared/schema";
 import { db } from "../../../storage/db";
 import { getClient, runInTransaction, runOutsideTransaction } from "../../../storage/transaction-context";
 import { requestContext } from "../../../middleware/request-context";
+import { getStorage } from "../../../storage/registry";
+import { asyncTasksStorage } from "../../../storage/system/async-tasks";
+import {
+  AsyncTaskCanceledError,
+  cancelLocalAsyncTask,
+  startAsyncTask,
+  type AsyncTaskContext,
+} from "../../../services/async-tasks";
 import type { OneoffAction, OneoffPlugin, OneoffProgress } from "./types";
 
 // Direct DB access is intentional for this oneoff runner and its opted-in
 // actions; the owner confirmed this contract is not a cleanup target.
 const STALE_MS = 60_000;
 const controllers = new Map<string, AbortController>();
+const runAsyncTaskIds = new Map<string, string>();
 
 export class OneoffRefusal extends Error {
   constructor(public readonly statusCode: number, message: string) { super(message); }
@@ -151,9 +160,27 @@ export async function preflightOneoff(
   }
 }
 
-async function executeRun(run: JobRun, config: PluginConfig, action: OneoffAction, input: unknown, actorId: string): Promise<void> {
+async function executeRun(
+  run: JobRun,
+  config: PluginConfig,
+  action: OneoffAction,
+  input: unknown,
+  actorId: string,
+  taskCtx: AsyncTaskContext,
+): Promise<void> {
   const controller = new AbortController();
   controllers.set(run.id, controller);
+  const onTaskAbort = () => {
+    if (!controller.signal.aborted) controller.abort(taskCtx.signal.reason);
+    void Promise.resolve(
+      db.update(jobRuns).set({ cancelRequested: true }).where(and(
+        eq(jobRuns.id, run.id), eq(jobRuns.status, "running"),
+      )),
+    ).catch(() => {});
+  };
+  if (taskCtx.signal.aborted) onTaskAbort();
+  else taskCtx.signal.addEventListener("abort", onTaskAbort, { once: true });
+
   let checking = false;
   const heartbeat = setInterval(() => {
     if (checking) return;
@@ -180,7 +207,7 @@ async function executeRun(run: JobRun, config: PluginConfig, action: OneoffActio
       }).from(jobRuns).where(eq(jobRuns.id, run.id));
       if (!initial || initial.status !== "running" || initial.cancelRequested) {
         controller.abort();
-        throw new Error("Run cancelled before execution");
+        throw new AsyncTaskCanceledError("Run cancelled before execution");
       }
       const result = await action.execute({
         config, action: action.id, input, signal: controller.signal,
@@ -189,7 +216,14 @@ async function executeRun(run: JobRun, config: PluginConfig, action: OneoffActio
           const [updated] = await db.update(jobRuns).set({
             progress, checkpoint: progress.checkpoint ?? null, heartbeatAt: new Date(),
           }).where(and(eq(jobRuns.id, run.id), eq(jobRuns.status, "running"))).returning({ id: jobRuns.id });
-          if (!updated || controller.signal.aborted) throw new Error("Run interrupted");
+          taskCtx.progress({
+            totalCount: progress.total > 0 ? progress.total : null,
+            completeCount: progress.completed,
+            statusNote: progress.total > 0
+              ? `${progress.phase} (${progress.completed}/${progress.total})`
+              : progress.phase,
+          });
+          if (!updated || controller.signal.aborted) throw new AsyncTaskCanceledError("Run interrupted");
         },
       });
       // The final success is a compare-and-swap against cancellation. If a
@@ -208,9 +242,10 @@ async function executeRun(run: JobRun, config: PluginConfig, action: OneoffActio
           status: "cancelled", completedAt: new Date(),
           error: "Cancelled. Partial changes may remain; inspect status before retrying.",
         }).where(and(eq(jobRuns.id, run.id), eq(jobRuns.status, "running")));
+        throw new AsyncTaskCanceledError("Run cancelled");
       }
     });
-  } catch {
+  } catch (err) {
     const [failed] = controller.signal.aborted ? [] : await db.update(jobRuns).set({
       status: "error", completedAt: new Date(),
       error: "Run failed. Partial changes may remain; inspect status before retrying.",
@@ -223,17 +258,21 @@ async function executeRun(run: JobRun, config: PluginConfig, action: OneoffActio
         status: "cancelled", completedAt: new Date(),
         error: "Cancelled. Partial changes may remain; inspect status before retrying.",
       }).where(and(eq(jobRuns.id, run.id), eq(jobRuns.status, "running")));
+      throw new AsyncTaskCanceledError("Run cancelled");
     }
+    throw err;
   } finally {
+    taskCtx.signal.removeEventListener("abort", onTaskAbort);
     clearInterval(heartbeat);
     controllers.delete(run.id);
+    runAsyncTaskIds.delete(run.id);
   }
 }
 
 export async function startOneoff(
   config: PluginConfig, plugin: OneoffPlugin, actionId: string, input: unknown,
   confirmationToken: string, actorId: string,
-): Promise<JobRun> {
+): Promise<JobRun & { asyncTaskId?: string }> {
   const action = actionFor(plugin, actionId);
   if (!/^[a-f0-9]{64}$/.test(confirmationToken)) throw new OneoffRefusal(409, "Run a new preflight before starting");
   const run = await runInTransaction(async () => {
@@ -272,13 +311,20 @@ export async function startOneoff(
     }).returning();
     return created;
   });
-  // The response must not wait for a ten-minute batch. Clear the request's
-  // transaction context before scheduling work, even if a caller later wraps
-  // this function in a transaction.
-  runOutsideTransaction(() => setImmediate(() => {
-    void executeRun(run, config, action, input ?? {}, actorId);
-  }));
-  return run;
+  // Register and launch detached work through the shared async-task harness.
+  const { taskId } = await startAsyncTask(
+    {
+      kind: `oneoff.${plugin.metadata.id}`,
+      title: `${plugin.metadata.name}: ${action.label}`,
+      entityType: "oneoff_run",
+      entityId: run.id,
+      createdByUserId: actorId,
+      statusNote: `Starting ${action.label}`,
+    },
+    (taskCtx) => executeRun(run, config, action, input ?? {}, actorId, taskCtx),
+  );
+  runAsyncTaskIds.set(run.id, taskId);
+  return { ...run, asyncTaskId: taskId };
 }
 
 export async function cancelOneoff(run: JobRun): Promise<void> {
@@ -289,6 +335,22 @@ export async function cancelOneoff(run: JobRun): Promise<void> {
   )).returning({ id: jobRuns.id });
   if (!updated) throw new OneoffRefusal(409, "This run is no longer active");
   controllers.get(run.id)?.abort();
+  const knownTaskId = runAsyncTaskIds.get(run.id);
+  if (knownTaskId) {
+    cancelLocalAsyncTask(knownTaskId);
+    void getStorage(asyncTasksStorage).requestCancel(knownTaskId).catch(() => {});
+  } else {
+    void getStorage(asyncTasksStorage)
+      .getLatestByEntity("oneoff_run", run.id)
+      .then((task) => {
+        if (task && task.status === "running") {
+          cancelLocalAsyncTask(task.id);
+          return getStorage(asyncTasksStorage).requestCancel(task.id);
+        }
+        return null;
+      })
+      .catch(() => {});
+  }
 }
 
 export async function oneoffActiveRun(pluginId: string): Promise<JobRun | undefined> {

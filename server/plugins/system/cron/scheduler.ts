@@ -13,6 +13,7 @@ import { CronOwnership } from "./ownership";
 import { CronExecutionLock, CronExecutionLost } from "./execution-lock";
 import { assertCronExecutionAllowed, getCronExecutionPolicy } from "./execution-policy";
 import { tryAcquireAppWriteFence } from "../../../services/app-write-fence";
+import { AsyncTaskCanceledError, runAsyncTask } from "../../../services/async-tasks";
 
 /**
  * Normalized view of a cron job the scheduler operates on, projected from a
@@ -355,23 +356,49 @@ export class CronScheduler {
         await skipLostOwnership();
         return runId;
       }
-      const summary = await Promise.race([executeCronPlugin(job.name, {
-        configurationId: job.configurationId,
-        jobId: job.name,
-        jobName: job.name,
-        triggeredBy,
-        isManual,
-        mode,
-        settings: mergedSettings,
-        execution: {
-          assertOwned: () => lock.assertOwned(),
-          inTransaction: work => lock.inTransaction(async () => {
-            const current = await storage.jobRuns.getById(run.id);
-            if (current?.status !== "running") throw new CronExecutionLost();
-            return work();
-          }),
+      const { result: summary } = await runAsyncTask(
+        {
+          kind: `cron.${job.name}`,
+          title: plugin?.metadata.name ?? job.name,
+          entityType: "cron_job_run",
+          entityId: run.id,
+          createdByUserId: triggeredBy ?? null,
+          statusNote: mode === "test" ? "Running (test mode)" : "Running",
         },
-      }, () => lock.assertOwned()), lock.lost]);
+        async (taskCtx) => {
+          const pluginResult = await Promise.race([
+            executeCronPlugin(
+              job.name,
+              {
+                configurationId: job.configurationId,
+                jobId: job.name,
+                jobName: job.name,
+                triggeredBy,
+                isManual,
+                mode,
+                settings: mergedSettings,
+                signal: taskCtx.signal,
+                reportProgress: taskCtx.progress,
+                asyncTaskId: taskCtx.taskId,
+                execution: {
+                  assertOwned: () => lock.assertOwned(),
+                  inTransaction: (work) =>
+                    lock.inTransaction(async () => {
+                      const current = await storage.jobRuns.getById(run.id);
+                      if (current?.status !== "running") throw new CronExecutionLost();
+                      return work();
+                    }),
+                },
+              },
+              () => lock.assertOwned(),
+            ),
+            lock.lost,
+          ]);
+          lock.assertOwned();
+          taskCtx.progress({ statusNote: pluginResult.message });
+          return pluginResult;
+        },
+      );
       lock.assertOwned();
 
       // Calculate execution time
@@ -405,7 +432,12 @@ export class CronScheduler {
       const errorMessage = error instanceof Error ? error.message : String(error);
 
       const failure = {
-        status: error instanceof CronExecutionLost ? "interrupted" : 'error',
+        status:
+          error instanceof CronExecutionLost
+            ? "interrupted"
+            : error instanceof AsyncTaskCanceledError
+              ? "cancelled"
+              : "error",
         completedAt: new Date(),
         error: errorMessage,
       };

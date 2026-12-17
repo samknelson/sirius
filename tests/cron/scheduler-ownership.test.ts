@@ -32,6 +32,29 @@ vi.mock("../../server/plugins/system/cron/registry", () => ({
 vi.mock("../../server/modules/components", () => ({ getEnabledComponentIds: async () => [] }));
 vi.mock("../../server/storage/configuration-revisions", () => ({ readConfigurationSnapshot: (f: () => unknown) => f() }));
 vi.mock("../../server/services/maintenance-flag", () => ({ isMaintenanceActive: () => mocks.maintenance }));
+vi.mock("../../server/services/app-write-fence", () => ({
+  tryAcquireAppWriteFence: async () => ({ release: async () => {} }),
+}));
+vi.mock("../../server/services/async-tasks", () => {
+  class AsyncTaskCanceledError extends Error {
+    readonly code = "ASYNC_TASK_CANCELED";
+    constructor(message = "Async task was canceled") { super(message); this.name = "AsyncTaskCanceledError"; }
+  }
+  return {
+    AsyncTaskCanceledError,
+    runAsyncTask: async (_options: any, fn: (ctx: any) => Promise<unknown>) => {
+      const controller = new AbortController();
+      const result = await fn({
+        taskId: "async-task-cron-1",
+        signal: controller.signal,
+        isCanceled: () => false,
+        checkCanceled: () => {},
+        progress: () => {},
+      });
+      return { taskId: "async-task-cron-1", result };
+    },
+  };
+});
 vi.mock("node-cron", () => ({
   validate: () => true,
   createTask: (_schedule: string, callback: () => Promise<void>) => {
@@ -154,4 +177,15 @@ it("invalidates an in-flight snapshot and reads the replacement", async () => {
   finish([envelope]); await reloaded; await settle();
   await mocks.tasks[0].callback();
   expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ configurationId: "replacement" }), tx);
+});
+it("passes async-task signal, progress reporter, and task id to cron plugins and records cancellation", async () => {
+  const { AsyncTaskCanceledError } = await import("../../server/services/async-tasks");
+  mocks.execute.mockImplementationOnce(async (_id, ctx) => {
+    expect(ctx.signal).toBeInstanceOf(AbortSignal);
+    expect(typeof ctx.reportProgress).toBe("function");
+    expect(ctx.asyncTaskId).toBe("async-task-cron-1");
+    throw new AsyncTaskCanceledError("Canceled by admin");
+  });
+  await expect(scheduler.manualRun("config")).rejects.toThrow("Canceled by admin");
+  expect(mocks.update).toHaveBeenCalledWith("run", expect.objectContaining({ status: "cancelled" }), tx);
 });

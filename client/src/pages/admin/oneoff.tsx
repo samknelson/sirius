@@ -44,6 +44,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { oneoffInputRenderers } from "./oneoff-input-registry";
 import { oneoffDashboards } from "./oneoff-dashboard-registry";
+import { AsyncTaskProgress } from "@/components/async-tasks/AsyncTaskProgress";
 
 type OneoffConfig = { id: string; pluginId: string; enabled: boolean; name: string };
 type OneoffAction = {
@@ -63,6 +64,7 @@ type OneoffRun = {
   error: string | null;
   progress: unknown;
   input: unknown;
+  asyncTaskId?: string;
 };
 type StatusResponse = {
   rowCount: number;
@@ -140,6 +142,7 @@ export default function OneoffAdminPage({ initialPluginId }: { initialPluginId?:
   const [prepared, setPrepared] = useState<PreparedRun | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [selectedRun, setSelectedRun] = useState<string | null>(null);
+  const [selectedAsyncTaskId, setSelectedAsyncTaskId] = useState<string | null>(null);
   const [jsonInput, setJsonInput] = useState("{}");
   const submittingRef = useRef(false);
 
@@ -205,6 +208,12 @@ export default function OneoffAdminPage({ initialPluginId }: { initialPluginId?:
   });
 
   const activeId = activeRunId(statusQuery.data?.activeRun);
+  const activeRunAsyncTaskId = statusQuery.data?.activeRun &&
+    typeof statusQuery.data.activeRun === "object" &&
+    "asyncTaskId" in statusQuery.data.activeRun &&
+    typeof statusQuery.data.activeRun.asyncTaskId === "string"
+      ? statusQuery.data.activeRun.asyncTaskId
+      : undefined;
   const activeOperation = statusQuery.data?.activeRun &&
     typeof statusQuery.data.activeRun === "object" &&
     "operation" in statusQuery.data.activeRun
@@ -238,11 +247,12 @@ export default function OneoffAdminPage({ initialPluginId }: { initialPluginId?:
         action: variables.actionId,
         input: variables.input,
         ...(variables.result.confirmationToken ? { confirmationToken: variables.result.confirmationToken } : {}),
-      }) as Promise<{ runId: string }>;
+      }) as Promise<{ runId: string; asyncTaskId?: string }>;
     },
-    onSuccess: ({ runId }) => {
+    onSuccess: ({ runId, asyncTaskId }) => {
       submittingRef.current = false;
       setSelectedRun(runId);
+      setSelectedAsyncTaskId(asyncTaskId ?? null);
       setConfirmOpen(false);
       setPrepared(null);
       void historyQuery.refetch();
@@ -265,11 +275,13 @@ export default function OneoffAdminPage({ initialPluginId }: { initialPluginId?:
   });
 
   const currentRun = runQuery.data;
+  const liveAsyncTaskId = activeRunAsyncTaskId ?? currentRun?.asyncTaskId ?? (activeId ? selectedAsyncTaskId ?? undefined : undefined);
   const selectConfig = (value: string) => {
     invalidatePreflight();
     setSelectedId(value);
     setActionId("");
     setSelectedRun(null);
+    setSelectedAsyncTaskId(null);
     setInput({});
     setJsonInput("{}");
   };
@@ -483,20 +495,38 @@ export default function OneoffAdminPage({ initialPluginId }: { initialPluginId?:
                   </div>
                 </div>
                 {activeId ? (
-                  <div className="rounded-xl border border-[#ddc5ae] bg-[#fbf6f0] p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
-                        <span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#c57a4f] opacity-40" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#b66a42]" /></span>
-                        <p className="text-sm font-semibold text-[#68452f]">Run in progress</p>
+                  <div className="space-y-3 rounded-xl border border-[#ddc5ae] bg-[#fbf6f0] p-4">
+                    {liveAsyncTaskId && activeOperation !== "preflight" ? (
+                      <AsyncTaskProgress
+                        taskId={liveAsyncTaskId}
+                        compact
+                        showCancel
+                        onCancelRequested={() => {
+                          toast({ title: "Cancellation requested", description: "The run will stop at a safe interruption point." });
+                          void statusQuery.refetch();
+                          void historyQuery.refetch();
+                        }}
+                        onTerminal={() => {
+                          void statusQuery.refetch();
+                          void historyQuery.refetch();
+                          void runQuery.refetch();
+                        }}
+                      />
+                    ) : (
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                          <span className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#c57a4f] opacity-40" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#b66a42]" /></span>
+                          <p className="text-sm font-semibold text-[#68452f]">Run in progress</p>
+                        </div>
+                        {activeOperation !== "preflight" && (
+                          <Button variant="outline" size="sm" disabled={cancelMutation.isPending} onClick={() => cancelMutation.mutate(activeId)} className="border-[#cda88d] text-[#794d34] hover:bg-[#f2e4d9]">
+                            {cancelMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Square className="mr-2 h-3.5 w-3.5" />}Cancel run
+                          </Button>
+                        )}
                       </div>
-                      {activeOperation !== "preflight" && (
-                        <Button variant="outline" size="sm" disabled={cancelMutation.isPending} onClick={() => cancelMutation.mutate(activeId)} className="border-[#cda88d] text-[#794d34] hover:bg-[#f2e4d9]">
-                          {cancelMutation.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Square className="mr-2 h-3.5 w-3.5" />}Cancel run
-                        </Button>
-                      )}
-                    </div>
-                    <p className="mt-2 break-all font-mono text-[11px] text-[#886a56]">{activeId}</p>
-                    {currentRun?.progress !== undefined && <pre className="mt-3 max-h-36 overflow-auto rounded-lg bg-[#f3e9df] p-3 font-mono text-[11px] text-[#624a39]">{prettyJson(currentRun.progress)}</pre>}
+                    )}
+                    <p className="break-all font-mono text-[11px] text-[#886a56]">{activeId}</p>
+                    {currentRun?.progress !== undefined && <pre className="max-h-36 overflow-auto rounded-lg bg-[#f3e9df] p-3 font-mono text-[11px] text-[#624a39]">{prettyJson(currentRun.progress)}</pre>}
                   </div>
                 ) : currentRun ? (
                   <div className="rounded-xl border border-[#d8e0dc] bg-[#f7f9f7] p-4">

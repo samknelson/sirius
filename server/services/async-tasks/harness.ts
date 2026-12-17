@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { Request } from "express";
 import { logger } from "../../logger";
-import { storage } from "../../storage";
-import type { AsyncTasksStorage, UpdateAsyncTaskProgressInput } from "../../storage/system/async-tasks";
+import { getStorage } from "../../storage/registry";
+import { asyncTasksStorage, type AsyncTasksStorage, type UpdateAsyncTaskProgressInput } from "../../storage/system/async-tasks";
+import { processesStorage } from "../../storage/system/processes";
 import { runOutsideTransaction } from "../../storage/transaction-context";
 import { getBootIdentity } from "../boot/identity";
 import { getLocalProcessReporter } from "../process-reporter";
@@ -87,7 +88,7 @@ async function ensureLocalProcessId(overrideProcessId?: string, useCustomStore =
   if (reporter) {
     if (!reporter.lastSuccess && !useCustomStore) {
       try {
-        await storage.processes.heartbeat(reporter.identity);
+        await getStorage(processesStorage).heartbeat(reporter.identity);
       } catch {
         // Best-effort registration; insert will surface a clear error if DB is down.
       }
@@ -97,7 +98,7 @@ async function ensureLocalProcessId(overrideProcessId?: string, useCustomStore =
   const boot = getBootIdentity();
   if (!useCustomStore) {
     try {
-      await storage.processes.heartbeat({
+      await getStorage(processesStorage).heartbeat({
         id: boot.bootId,
         name: getEnvironmentVariable("PROCESS_NAME")?.trim() || null,
         roles: [],
@@ -126,7 +127,7 @@ async function prepareAsyncTask<T>(
   options: RunAsyncTaskOptions,
   fn: (ctx: AsyncTaskContext) => Promise<T>,
 ): Promise<ManagedTaskExecution<T>> {
-  const store = options.store ?? storage.asyncTasks;
+  const store = options.store ?? getStorage(asyncTasksStorage);
   const taskId = randomUUID();
   const processId = await ensureLocalProcessId(options.processId, Boolean(options.store));
   const progressFlushMs = Math.max(50, options.progressFlushMs ?? DEFAULT_PROGRESS_FLUSH_MS);

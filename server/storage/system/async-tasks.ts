@@ -219,6 +219,19 @@ export function createAsyncTasksStorage() {
       });
     },
 
+    async getLatestByEntity(entityType: string, entityId: string): Promise<AsyncTaskView | null> {
+      return runOutsideTransaction(async () => {
+        const [row] = await getClient()
+          .select({ task: asyncTasks, processName: processes.name })
+          .from(asyncTasks)
+          .leftJoin(processes, eq(asyncTasks.processId, processes.id))
+          .where(and(eq(asyncTasks.entityType, entityType), eq(asyncTasks.entityId, entityId)))
+          .orderBy(desc(asyncTasks.startedAt), desc(asyncTasks.id))
+          .limit(1);
+        return row ? toView(row) : null;
+      });
+    },
+
     async listRunning(): Promise<AsyncTaskView[]> {
       return runOutsideTransaction(async () => {
         const rows = await getClient()

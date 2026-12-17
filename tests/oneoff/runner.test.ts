@@ -124,6 +124,57 @@ vi.mock("../../server/storage/transaction-context", async () => (await import(".
 vi.mock("../../server/middleware/request-context", () => ({
   requestContext: { run: (_context: unknown, fn: () => unknown) => fn() },
 }));
+const asyncTaskMocks = vi.hoisted(() => ({
+  startCalls: [] as Array<{ options: any; taskId: string; controller: AbortController; progressUpdates: any[] }>,
+  cancelLocalCalls: [] as string[],
+  requestCancelCalls: [] as string[],
+}));
+vi.mock("../../server/storage/registry", () => ({
+  getStorage: () => ({
+    requestCancel: async (id: string) => { asyncTaskMocks.requestCancelCalls.push(id); return null; },
+    getLatestByEntity: async () => null,
+  }),
+}));
+vi.mock("../../server/storage/system/async-tasks", () => ({
+  asyncTasksStorage: {},
+}));
+vi.mock("../../server/services/async-tasks", () => {
+  class AsyncTaskCanceledError extends Error {
+    readonly code = "ASYNC_TASK_CANCELED";
+    constructor(message = "Async task was canceled") { super(message); this.name = "AsyncTaskCanceledError"; }
+  }
+  return {
+    AsyncTaskCanceledError,
+    cancelLocalAsyncTask: (taskId: string) => {
+      asyncTaskMocks.cancelLocalCalls.push(taskId);
+      const entry = asyncTaskMocks.startCalls.find((c) => c.taskId === taskId);
+      if (entry && !entry.controller.signal.aborted) {
+        entry.controller.abort(new AsyncTaskCanceledError());
+        return true;
+      }
+      return false;
+    },
+    startAsyncTask: async (options: any, fn: (ctx: any) => Promise<unknown>) => {
+      const taskId = `async-task-${asyncTaskMocks.startCalls.length + 1}`;
+      const controller = new AbortController();
+      const progressUpdates: any[] = [];
+      asyncTaskMocks.startCalls.push({ options, taskId, controller, progressUpdates });
+      const ctx = {
+        taskId,
+        signal: controller.signal,
+        isCanceled: () => controller.signal.aborted,
+        checkCanceled: () => { if (controller.signal.aborted) throw new AsyncTaskCanceledError(); },
+        progress: (u: any) => { progressUpdates.push(u); },
+      };
+      const promise = new Promise<void>((resolve) => {
+        setImmediate(() => {
+          void Promise.resolve(fn(ctx)).catch(() => {}).finally(() => resolve());
+        });
+      });
+      return { taskId, promise };
+    },
+  };
+});
 vi.mock("drizzle-orm", () => ({
   and: (...parts: any[]) => ({ kind: "and", parts }),
   or: (...parts: any[]) => ({ kind: "or", parts }),
@@ -479,5 +530,44 @@ describe("Oneoff runner authorization and lifecycle", () => {
     expect(failed.error).toContain("Preflight failed");
     expect(failed.error).not.toContain("private-value");
     expect(await oneoffActiveRun("test-plugin")).toBeUndefined();
+  });
+
+  it("bridges oneoff progress and harness-initiated cancellation through async tasks", async () => {
+    asyncTaskMocks.startCalls.length = 0;
+    let resume!: () => void;
+    const waiting = new Promise<void>((resolve) => { resume = resolve; });
+    const registered = plugin({
+      actions: [{
+        id: "batch",
+        label: "Batch",
+        preflight: async () => ({ message: "ok" }),
+        execute: async ({ reportProgress, signal }) => {
+          await reportProgress({ phase: "processing", completed: 3, total: 10, rowCount: 3 });
+          resume();
+          await new Promise<void>((resolve) => {
+            if (signal.aborted) resolve();
+            else signal.addEventListener("abort", () => resolve(), { once: true });
+          });
+          return { done: false };
+        },
+      }],
+    });
+    const preflight = await preflightOneoff(config, registered, "batch", {}, "actor");
+    const run = await startOneoff(config, registered, "batch", {}, preflight.confirmationToken, "actor");
+    expect(run.asyncTaskId).toBe("async-task-1");
+    await waiting;
+    const taskCall = asyncTaskMocks.startCalls[0];
+    expect(taskCall.options.entityType).toBe("oneoff_run");
+    expect(taskCall.options.entityId).toBe(run.id);
+    expect(taskCall.progressUpdates).toContainEqual({
+      totalCount: 10,
+      completeCount: 3,
+      statusNote: "processing (3/10)",
+    });
+    // Simulate cancellation initiated from /config/async-tasks via the harness AbortSignal
+    taskCall.controller.abort();
+    await new Promise((r) => setTimeout(r, 20));
+    const stored = state.runs.find((item) => item.id === run.id)!;
+    expect(stored.status).toBe("cancelled");
   });
 });
