@@ -164,6 +164,11 @@ const RULES: Rule[] = [
     script: "scripts/dev/check-browser-timezone.ts",
     summary: "only the resolver plumbing asks what zone the browser is in",
   },
+  {
+    id: "async-task-harness",
+    script: "scripts/dev/check-async-task-harness.ts",
+    summary: "detached background tasks, intervals, and cron scheduling go through the async-task harness",
+  },
 ];
 
 function usage(): void {

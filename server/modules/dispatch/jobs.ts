@@ -9,6 +9,7 @@ import type { DispatchJobFilters } from "../../storage/dispatch/jobs";
 import { dispatchEligPluginRegistry } from "../../plugins/dispatch/eligibility/registry";
 import { getDenormPlugin } from "../../plugins/system/denorm/registry";
 import { backfillAllDenorm } from "../../plugins/system/denorm/backfill";
+import { startAsyncTask } from "../../services/async-tasks";
 import { createDispatchEligibleWorkersStorage } from "../../storage/dispatch/eligible-workers";
 import { runPoll } from "../../services/dispatch/poll";
 import { sendInapp } from "../../services/comm/senders/inapp";
@@ -461,49 +462,64 @@ export function registerDispatchJobsRoutes(
           });
         }
 
-        res.status(202).json({ message: "Backfill started" });
-
         const backfillPluginId = pluginId;
         const backfillPluginName = readPlugin.name;
-        setImmediate(async () => {
-          try {
-            const summary = await backfillAllDenorm({ pluginId: backfillPluginId });
-            const result = summary.perPlugin.find((p) => p.pluginId === backfillPluginId);
-            const enqueued = result?.enqueued ?? 0;
-            const deleted = result?.deleted ?? 0;
-            logger.info(`Admin-triggered backfill for plugin ${backfillPluginId}`, {
-              service: "dispatch-elig-plugins",
-              pluginId: backfillPluginId,
-              enqueued,
-              deleted,
-              skipped: result?.skipped,
-            });
-            if (contactId && userId) {
-              await sendInapp({
-                contactId,
-                userId,
-                title: "Backfill Complete",
-                body: `Backfill for "${backfillPluginName}" finished: ${enqueued} workers enqueued for recompute, ${deleted} stale rows removed.`,
-                initiatedBy: "system",
+        const { taskId } = await startAsyncTask(
+          {
+            kind: "dispatch.elig-backfill",
+            title: `Backfill eligibility: ${backfillPluginName}`,
+            entityType: "dispatch_elig_plugin",
+            entityId: backfillPluginId,
+            createdByUserId: userId ?? null,
+            statusNote: "Starting backfill",
+          },
+          async (taskCtx) => {
+            try {
+              const summary = await backfillAllDenorm({ pluginId: backfillPluginId });
+              const result = summary.perPlugin.find((p) => p.pluginId === backfillPluginId);
+              const enqueued = result?.enqueued ?? 0;
+              const deleted = result?.deleted ?? 0;
+              taskCtx.progress({
+                totalCount: enqueued,
+                completeCount: enqueued,
+                statusNote: `Enqueued ${enqueued} workers, removed ${deleted} stale rows`,
               });
-            }
-          } catch (error) {
-            logger.error(`Failed admin-triggered backfill for plugin ${backfillPluginId}`, {
-              service: "dispatch-elig-plugins",
-              pluginId: backfillPluginId,
-              error: error instanceof Error ? error.message : String(error),
-            });
-            if (contactId && userId) {
-              await sendInapp({
-                contactId,
-                userId,
-                title: "Backfill Failed",
-                body: `Backfill for "${backfillPluginName}" failed: ${error instanceof Error ? error.message : "Unknown error"}`,
-                initiatedBy: "system",
+              logger.info(`Admin-triggered backfill for plugin ${backfillPluginId}`, {
+                service: "dispatch-elig-plugins",
+                pluginId: backfillPluginId,
+                enqueued,
+                deleted,
+                skipped: result?.skipped,
               });
+              if (contactId && userId) {
+                await sendInapp({
+                  contactId,
+                  userId,
+                  title: "Backfill Complete",
+                  body: `Backfill for "${backfillPluginName}" finished: ${enqueued} workers enqueued for recompute, ${deleted} stale rows removed.`,
+                  initiatedBy: "system",
+                });
+              }
+            } catch (error) {
+              logger.error(`Failed admin-triggered backfill for plugin ${backfillPluginId}`, {
+                service: "dispatch-elig-plugins",
+                pluginId: backfillPluginId,
+                error: error instanceof Error ? error.message : String(error),
+              });
+              if (contactId && userId) {
+                await sendInapp({
+                  contactId,
+                  userId,
+                  title: "Backfill Failed",
+                  body: `Backfill for "${backfillPluginName}" failed: ${error instanceof Error ? error.message : "Unknown error"}`,
+                  initiatedBy: "system",
+                });
+              }
+              throw error;
             }
-          }
-        });
+          },
+        );
+        res.status(202).json({ message: "Backfill started", asyncTaskId: taskId });
       } catch (error) {
         logger.error(`Failed to initiate backfill for plugin ${req.params.pluginId}`, {
           service: "dispatch-elig-plugins",
