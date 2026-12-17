@@ -24,20 +24,10 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 export type JobRunsTab = "running" | JobRunTerminalStatus;
 
 const HISTORY_PAGE_SIZE = 25;
-
-const TAB_ITEMS: Array<{ id: JobRunsTab; label: string }> = [
-  { id: "running", label: "Running" },
-  { id: "error", label: "Error" },
-  { id: "interrupted", label: "Interrupted" },
-  { id: "cancelled", label: "Cancelled" },
-  { id: "skipped", label: "Skipped" },
-  { id: "success", label: "Success" },
-];
 
 const HISTORY_STATUS_META: Record<
   JobRunTerminalStatus,
@@ -542,39 +532,5 @@ export function JobRunsHistoryView({
         </DialogContent>
       </Dialog>
     </>
-  );
-}
-
-export function JobRunsTabbedView({
-  filters,
-  defaultTab = "running",
-}: {
-  filters?: JobRunScopeFilters;
-  defaultTab?: JobRunsTab;
-}) {
-  const [activeTab, setActiveTab] = useState<JobRunsTab>(defaultTab);
-
-  return (
-    <div className="space-y-4">
-      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as JobRunsTab)}>
-        <TabsList className="flex flex-wrap h-auto" data-testid="tabs-job-runs-scoped">
-          {TAB_ITEMS.map((tab) => (
-            <TabsTrigger
-              key={tab.id}
-              value={tab.id}
-              data-testid={`tab-job-runs-${tab.id}`}
-            >
-              {tab.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-
-      {activeTab === "running" ? (
-        <JobRunsRunningView filters={filters} />
-      ) : (
-        <JobRunsHistoryView status={activeTab} filters={filters} />
-      )}
-    </div>
   );
 }

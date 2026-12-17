@@ -170,6 +170,9 @@ const CronJobs = lazy(() => import("@/pages/cron-jobs"));
 const CronJobView = lazy(() => import("@/pages/cron-job-view"));
 const CronJobRun = lazy(() => import("@/pages/cron-job-run"));
 const CronJobHistory = lazy(() => import("@/pages/cron-job-history"));
+const CronJobHistoryStatus = lazy(() =>
+  import("@/pages/cron-job-history").then((m) => ({ default: m.CronJobHistoryStatus }))
+);
 import AdminLayout from "@/components/layouts/AdminLayout";
 import ConfigurationLayout from "@/components/layouts/ConfigurationLayout";
 import UserRolesLayout from "@/components/layouts/UserRolesLayout";
@@ -2977,6 +2980,46 @@ function Router() {
         <ProtectedRoute permission="admin">
           <AuthenticatedLayout>
             <CronJobHistory />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/cron-jobs/:name/history/error">
+        <ProtectedRoute permission="admin">
+          <AuthenticatedLayout>
+            <CronJobHistoryStatus status="error" />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/cron-jobs/:name/history/interrupted">
+        <ProtectedRoute permission="admin">
+          <AuthenticatedLayout>
+            <CronJobHistoryStatus status="interrupted" />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/cron-jobs/:name/history/cancelled">
+        <ProtectedRoute permission="admin">
+          <AuthenticatedLayout>
+            <CronJobHistoryStatus status="cancelled" />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/cron-jobs/:name/history/skipped">
+        <ProtectedRoute permission="admin">
+          <AuthenticatedLayout>
+            <CronJobHistoryStatus status="skipped" />
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/cron-jobs/:name/history/success">
+        <ProtectedRoute permission="admin">
+          <AuthenticatedLayout>
+            <CronJobHistoryStatus status="success" />
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>

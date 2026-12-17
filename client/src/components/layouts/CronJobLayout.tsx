@@ -1,4 +1,4 @@
-import { createContext, useContext, ReactNode } from "react";
+import { createContext, useContext, useMemo, ReactNode } from "react";
 import { Clock } from "lucide-react";
 import { Link, useParams } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -46,10 +46,12 @@ interface CronJobLayoutProps {
 export function CronJobLayout({ activeTab, children }: CronJobLayoutProps) {
   const { name } = useParams<{ name: string }>();
 
+  const isHistoryTab = activeTab === "history" || activeTab.startsWith("history-");
+
   const { data: job, isLoading, error } = useQuery<CronJob>({
-    queryKey: activeTab === "history" ? ["/api/cron-jobs", name, "summary"] : ["/api/cron-jobs", name],
+    queryKey: isHistoryTab ? ["/api/cron-jobs", name, "summary"] : ["/api/cron-jobs", name],
     queryFn: async () => {
-      const response = await fetch(`/api/cron-jobs/${encodeURIComponent(name!)}${activeTab === "history" ? "?summary=true" : ""}`);
+      const response = await fetch(`/api/cron-jobs/${encodeURIComponent(name!)}${isHistoryTab ? "?summary=true" : ""}`);
       if (!response.ok) {
         throw new Error("Cron job not found");
       }
@@ -59,7 +61,10 @@ export function CronJobLayout({ activeTab, children }: CronJobLayoutProps) {
   });
 
   // Hook must be called before any conditional returns (React rules of hooks)
-  const { tabs } = useCronJobTabAccess(name ? encodeURIComponent(name) : "");
+  const { tabs, getActiveRoot } = useCronJobTabAccess(name ? encodeURIComponent(name) : "");
+
+  const activeRoot = useMemo(() => getActiveRoot(activeTab), [activeTab, getActiveRoot]);
+  const subTabs = activeRoot?.children;
 
   // Set page title based on cron job name
   usePageTitle(job?.name);
@@ -156,7 +161,13 @@ export function CronJobLayout({ activeTab, children }: CronJobLayoutProps) {
         />
 
         {/* Tab Navigation */}
-        <EntityTabNavigation tabs={tabs} activeTab={activeTab} testIdPrefix="button-cron-job-" />
+        <EntityTabNavigation
+          tabs={tabs}
+          activeTab={activeTab}
+          activeRootId={activeRoot?.id}
+          subTabs={subTabs}
+          testIdPrefix="button-cron-job-"
+        />
 
         {/* Main Content */}
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">

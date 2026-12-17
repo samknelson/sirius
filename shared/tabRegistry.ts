@@ -305,7 +305,20 @@ export const btuCsgTabTree: HierarchicalTab[] = [
 export const cronJobTabTree: HierarchicalTab[] = [
   { id: 'view', label: 'View', hrefTemplate: '/cron-jobs/{id}/view', permission: 'cron.view' },
   { id: 'run', label: 'Run', hrefTemplate: '/cron-jobs/{id}/run', permission: 'cron.edit' },
-  { id: 'history', label: 'History', hrefTemplate: '/cron-jobs/{id}/history', permission: 'cron.view' },
+  {
+    id: 'history',
+    label: 'History',
+    hrefTemplate: '/cron-jobs/{id}/history',
+    permission: 'cron.view',
+    children: [
+      { id: 'history-running', label: 'Running', hrefTemplate: '/cron-jobs/{id}/history', permission: 'cron.view' },
+      { id: 'history-error', label: 'Error', hrefTemplate: '/cron-jobs/{id}/history/error', permission: 'cron.view' },
+      { id: 'history-interrupted', label: 'Interrupted', hrefTemplate: '/cron-jobs/{id}/history/interrupted', permission: 'cron.view' },
+      { id: 'history-cancelled', label: 'Cancelled', hrefTemplate: '/cron-jobs/{id}/history/cancelled', permission: 'cron.view' },
+      { id: 'history-skipped', label: 'Skipped', hrefTemplate: '/cron-jobs/{id}/history/skipped', permission: 'cron.view' },
+      { id: 'history-success', label: 'Success', hrefTemplate: '/cron-jobs/{id}/history/success', permission: 'cron.view' },
+    ],
+  },
 ];
 
 /**
