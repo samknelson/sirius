@@ -5,6 +5,13 @@ import { z } from "zod";
 import { onlinePaymentSettingsSchema } from "./ledger/online-payments";
 import { isValidYmd, type Ymd } from "./utils/date";
 export { processes, type ProcessRecord } from "./schema/system/processes-schema";
+export {
+  asyncTasks,
+  ASYNC_TASK_STATUSES,
+  type AsyncTaskStatus,
+  type AsyncTaskRecord,
+  type InsertAsyncTask,
+} from "./schema/system/async-tasks-schema";
 export { semaphores } from "./schema/system/semaphores-schema";
 
 export {

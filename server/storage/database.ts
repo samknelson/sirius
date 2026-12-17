@@ -88,6 +88,7 @@ import {
 import { type EsigStorage, esigStorage } from "./esigs";
 import { type SessionStorage, sessionStorage } from "./system/sessions";
 import { type ProcessesStorage, processesStorage } from "./system/processes";
+import { type AsyncTasksStorage, asyncTasksStorage } from "./system/async-tasks";
 import { type FloodStorage, floodStorage } from "./system/flood";
 import {
   type EventStorage,
@@ -186,6 +187,7 @@ type LedgerStorageWithPaymentMethods = LedgerStorage & {
 export interface IStorage extends ComponentStorage {
   memberStatusScan: MemberStatusScanStorage;
   processes: ProcessesStorage;
+  asyncTasks: AsyncTasksStorage;
   variables: VariableStorage;
   users: UserStorage;
   workers: WorkerStorage;
@@ -312,6 +314,7 @@ export class DatabaseStorage implements IStorage {
 
   get memberStatusScan(): MemberStatusScanStorage { return getStorage(memberStatusScanStorage); }
   get processes(): ProcessesStorage { return getStorage(processesStorage); }
+  get asyncTasks(): AsyncTasksStorage { return getStorage(asyncTasksStorage); }
   get variables(): VariableStorage { return getStorage(variableStorage); }
   get users(): UserStorage { return getStorage(userStorage); }
   get workers(): WorkerStorage { return getStorage(workerStorage); }

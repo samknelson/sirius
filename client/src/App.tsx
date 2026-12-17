@@ -249,6 +249,7 @@ const DefaultPolicyPage = lazy(() => import("@/pages/config/default-policy"));
 const LogsPage = lazy(() => import("@/pages/config/logs"));
 const LogRetentionPage = lazy(() => import("@/pages/config/log-retention"));
 const ProcessesPage = lazy(() => import("@/pages/config/processes"));
+const AsyncTasksPage = lazy(() => import("@/pages/config/async-tasks"));
 const ComponentsConfigPage = lazy(() => import("@/pages/config/components"));
 const LedgerSettingsPage = lazy(() => import("@/pages/config/ledger/settings"));
 const LedgerPaymentTypesPage = lazy(() => import("@/pages/config/ledger-payment-types"));
@@ -2408,6 +2409,16 @@ function Router() {
           <AuthenticatedLayout>
             <ConfigurationLayout>
               <ProcessesPage />
+            </ConfigurationLayout>
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/config/async-tasks">
+        <ProtectedRoute permission="admin">
+          <AuthenticatedLayout>
+            <ConfigurationLayout>
+              <AsyncTasksPage />
             </ConfigurationLayout>
           </AuthenticatedLayout>
         </ProtectedRoute>

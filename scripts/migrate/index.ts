@@ -184,6 +184,7 @@ import "./core/1232_log_entry_retention";
 import "./core/1233_log_retention_index";
 import "./core/1234_role_assignment_fk_cascade";
 import "./core/1235_rename_data_retention_plugins";
+import "./core/1236_async_tasks";
 import "./baseline/sirius-dev-20260518";
 import "./baseline/sirius-dev-20260524";
 import "./baseline/sirius-dev-20260704";

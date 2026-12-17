@@ -86,6 +86,7 @@ export function initializeDataRetentionPluginSystem(): void {
 }
 
 // Plugin registrations (side-effect imports — each file self-registers).
+import "./plugins/asyncTasks";
 import "./plugins/cronLogs";
 import "./plugins/floodEvents";
 import "./plugins/processRegistry";
