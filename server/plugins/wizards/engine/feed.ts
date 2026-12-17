@@ -1,5 +1,6 @@
 import { BaseWizard, WizardStep, WizardStatus, createStandardStatuses } from './base.js';
 import { storage } from '../../../storage/index.js';
+import { AsyncTaskCanceledError } from '../../../services/async-tasks';
 import type { InsertFile, File } from '@shared/schema';
 import { stringify as stringifyCSV } from 'csv-stringify/sync';
 import { readSpreadsheetRows } from "../../../services/files/spreadsheet-reader";
@@ -409,6 +410,7 @@ export abstract class FeedWizard extends BaseWizard {
     batchSize: number = 100,
     onProgress?: (progress: { processed: number; total: number; validRows: number; invalidRows: number }) => void,
     runId?: string,
+    signal?: AbortSignal,
   ): Promise<ValidationResults> {
     // Single shared download/parse/map path (cached by file id) — this used
     // to duplicate the parsing logic inline.
@@ -438,6 +440,9 @@ export abstract class FeedWizard extends BaseWizard {
     const errorLimitPerType = 12;
 
     for (let i = 0; i < totalRows; i += batchSize) {
+      if (signal?.aborted) {
+        throw new AsyncTaskCanceledError("Validation was canceled");
+      }
       const batch = mappedRows.slice(i, Math.min(i + batchSize, totalRows));
       
       // Validate each row in the batch

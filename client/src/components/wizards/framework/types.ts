@@ -28,6 +28,7 @@ export interface WizardStepManifest {
     error?: string;
     heartbeatAt?: string;
     runId?: string;
+    asyncTaskId?: string;
     protocol?: string;
     phase?: string;
     processed?: number;

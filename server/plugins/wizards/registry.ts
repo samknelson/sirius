@@ -161,6 +161,7 @@ export class WizardPluginRegistry extends PluginRegistry<
               error: progress.error,
               heartbeatAt: progress.heartbeatAt,
               runId: progress.runId,
+              asyncTaskId: progress.asyncTaskId,
               protocol: progress.protocol,
               phase: progress.phase,
               processed: progress.processed,

@@ -30,6 +30,7 @@ import {
   Save,
 } from "lucide-react";
 import type { WizardStepComponentProps } from "@/components/wizards/framework/types";
+import { AsyncTaskProgress } from "@/components/async-tasks/AsyncTaskProgress";
 
 interface ValidationError {
   rowIndex: number;
@@ -69,7 +70,7 @@ interface ValidateData {
 }
 
 interface LiveWizard {
-  data?: { progress?: Record<string, { status?: string; error?: string; percentComplete?: number; heartbeatAt?: string }>; validationResults?: ValidationResults };
+  data?: { progress?: Record<string, { status?: string; error?: string; percentComplete?: number; heartbeatAt?: string; asyncTaskId?: string }>; validationResults?: ValidationResults };
 }
 
 /**
@@ -306,10 +307,22 @@ export function StatusMappingValidate({ wizardId, step }: WizardStepComponentPro
 
           {isValidating && (
             <div className="space-y-4">
-              <div className="flex items-center space-x-2">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                 <span className="text-sm font-medium">Validating data... {progress?.percentComplete ?? 0}%</span>
-              </div>
+              {progress?.status === "in_progress" && progress?.asyncTaskId ? (
+                <AsyncTaskProgress
+                  taskId={progress.asyncTaskId}
+                  compact
+                  showCancel
+                  onTerminal={() => {
+                    void refreshStatus();
+                    void queryClient.invalidateQueries({ queryKey: ["/api/wizards", wizardId, "dispatch", step.id, "data"] });
+                  }}
+                />
+              ) : (
+                <div className="flex items-center space-x-2">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span className="text-sm font-medium">Validating data... {progress?.percentComplete ?? 0}%</span>
+                </div>
+              )}
               {stalled && !pollingError && (
                 <Alert>
                   <AlertCircle className="h-4 w-4" />

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { WizardProgress } from "./WizardProgress";
+import { AsyncTaskProgress } from "@/components/async-tasks/AsyncTaskProgress";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Play, CheckCircle2, AlertCircle, Loader2, RefreshCw } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -124,11 +125,22 @@ export function RunProgressView({ wizardId, wizardType, step, data }: WizardStep
         )}
         {running && !tracked.isError && (
           <div data-testid="run-progress">
-            <WizardProgress label="Run progress" percentComplete={progress?.percentComplete}
-              phase={progress?.phase}
-              counts={progress?.total > 0
-                ? `${progress.processed ?? 0}/${progress.total}${managedProcess ? " rows" : ""}`
-                : progress?.processed > 0 ? `${progress.processed} processed` : undefined} />
+            {progress?.asyncTaskId ? (
+              <AsyncTaskProgress
+                taskId={progress.asyncTaskId}
+                compact
+                showCancel
+                onTerminal={() => {
+                  void queryClient.invalidateQueries({ queryKey: [`/api/wizards/${wizardId}`] });
+                }}
+              />
+            ) : (
+              <WizardProgress label="Run progress" percentComplete={progress?.percentComplete}
+                phase={progress?.phase}
+                counts={progress?.total > 0
+                  ? `${progress.processed ?? 0}/${progress.total}${managedProcess ? " rows" : ""}`
+                  : progress?.processed > 0 ? `${progress.processed} processed` : undefined} />
+            )}
           </div>
         )}
 

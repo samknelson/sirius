@@ -336,8 +336,12 @@ export function buildValidateStep(
           p.total > 0
             ? Math.min(99, Math.round((p.processed / p.total) * 100))
             : 0;
-        void ctx.reportProgress(pct);
-      });
+        void ctx.reportProgress(pct, {
+          phase: "Validating",
+          processed: p.processed,
+          total: p.total,
+        }).catch(() => {});
+      }, ctx.runId, ctx.signal);
       // validationResults persisted by the base method; nothing to merge.
     },
     getData: (ctx: WizardStepContext) => {
@@ -563,11 +567,15 @@ export function buildStatusMappingValidateStep(
             : 0;
         if (pct >= lastPercent + 2) {
           lastPercent = pct;
-          void ctx.reportProgress(pct).catch(() => {
+          void ctx.reportProgress(pct, {
+            phase: "Validating",
+            processed: p.processed,
+            total: p.total,
+          }).catch(() => {
             // The dispatcher records persistence failures and keeps work running.
           });
         }
-      }, ctx.runId);
+      }, ctx.runId, ctx.signal);
       return { data: { validationResults } };
     },
     getData: async (ctx: WizardStepContext) => {

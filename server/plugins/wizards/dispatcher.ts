@@ -22,6 +22,11 @@ import { startValidationRun, validationProgressWriter } from "./validation-run";
 import { withWizardValidationWrite } from "../../storage/wizard-validation-lock";
 import { startProcessRun } from "./process-run";
 import { getWizardMutationRefusal } from "../../storage/wizard-mutation-policy";
+import {
+  AsyncTaskCanceledError,
+  registerAsyncTaskAccessChecker,
+  startAsyncTask,
+} from "../../services/async-tasks";
 
 type AuthMiddleware = (
   req: Request,
@@ -194,6 +199,25 @@ export function registerWizardDispatcherRoutes(
   app: Express,
   requireAuth: AuthMiddleware,
 ): void {
+  // Allow users authorized to view/run a wizard to poll and cancel its async task
+  // via /api/async-tasks/:id without requiring full admin permissions.
+  registerAsyncTaskAccessChecker("wizard", async (task, req) => {
+    if (!task.entityId) return false;
+    const wizard = await storage.wizards.getById(task.entityId);
+    if (!wizard) return false;
+    const plugin = wizardPluginRegistry.get(wizard.type);
+    if (!plugin) return false;
+    const gate = await enforcePluginGating(wizardPluginRegistry.getMetadata(plugin), req);
+    if (!gate.ok) return false;
+    if (plugin.entityType) {
+      const entityGate = plugin.strictRecordAccess
+        ? await enforceWizardRecordAccess(wizard.id, req)
+        : await enforceWizardEntityAccess(plugin, wizard.entityId, req);
+      if (!entityGate.ok) return false;
+    }
+    return true;
+  });
+
   const largeJson = createLargeJsonBodyParser();
   const admitJson = (action: "submit" | "run") => async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -406,6 +430,7 @@ export function registerWizardDispatcherRoutes(
         processed: 0,
         total: 0,
         error: null,
+        asyncTaskId: null,
         completedAt: null,
         failedAt: null,
         startedAt: new Date().toISOString(),
@@ -419,9 +444,7 @@ export function registerWizardDispatcherRoutes(
       if (!started) {
         return res.status(409).json({ message: "This run changed before it could start. Refresh status; only explicitly safe steps can be retried after a confirmed terminal result." });
       }
-      // Kick off the work and respond immediately.
-      res.status(202).json({ started: true, runId });
-
+      // Kick off the work via the shared async-task harness and respond immediately.
       const notifyPersisted = (wizard: Wizard | undefined, outcome: "completed" | "failed") => {
         if (!wizard || !step.afterRunPersisted) return;
         onAfterCommit(() => runOutsideTransaction(() => {
@@ -433,70 +456,136 @@ export function registerWizardDispatcherRoutes(
           });
         }));
       };
-      onAfterCommit(() => runOutsideTransaction(() => { void (async () => {
-        let ownershipLost = false;
-        const writer = validationProgressWriter(async patch => {
-          const start = performance.now();
-          logger.info("Wizard progress write started", { service: SERVICE, step: step.id, runId });
-          try {
-            const saved = await boundedWrite(() => storage.wizards.writeStepProgress(loaded.wizard.id, step.id, runId, patch));
-            if (!saved) ownershipLost = true;
-          } finally {
-            logger.info("Wizard progress write finished", { service: SERVICE, step: step.id, runId,
-              milliseconds: Math.round(performance.now() - start) });
-          }
-        }, () => logger.warn("Wizard progress write unavailable; ownership is not released", { service: SERVICE, step: step.id, runId }), 250);
-        const heartbeat = setInterval(() => writer.report({}), 30_000);
-        try {
-          const fresh = await storage.wizards.getById(loaded.wizard.id);
-          if (!fresh) return;
-          const ctx = buildStepContext(fresh, step.id, input, req, undefined, runId);
-          if (loaded.plugin.bufferedRunProgress) ctx.reportProgress = async (percentComplete, details) => {
-            if (ownershipLost) throw new Error("This operation no longer owns the wizard.");
-            writer.report({ percentComplete, ...details });
-          };
-          const out = await step.run!(ctx);
-          writer.stop();
-          if (ownershipLost) throw new Error("This operation no longer owns the wizard.");
-          const saved = await boundedWrite(() => storage.wizards.writeStepProgress(loaded.wizard.id, step.id, runId, {
-            status: "completed",
-            completedAt: new Date().toISOString(),
-            percentComplete: 100,
-          }, false, out?.data ?? {}, out?.status));
-          if (!saved) {
-            logger.warn("Wizard run finished after losing ownership; result not recorded", { service: SERVICE, wizardId: loaded.wizard.id, runId, step: step.id });
-            return;
-          }
-          let persisted: Wizard | undefined = saved;
-          if (out?.nextStep) {
-            if (!loaded.plugin.steps.some(candidate => candidate.id === out.nextStep)) throw new Error("Run returned an unknown next step");
-            persisted = await storage.wizards.update(loaded.wizard.id, { currentStep: out.nextStep });
-          }
-          notifyPersisted(persisted, "completed");
-        } catch (error) {
-          writer.stop();
-          logger.error("Wizard dispatch run failed", {
-            service: SERVICE,
-            wizardId: loaded.wizard.id,
-            runId,
-            step: step.id,
-            error: error instanceof Error ? error.message : String(error),
-          });
-          await boundedWrite(() => storage.wizards.writeStepProgress(loaded.wizard.id, step.id, runId, {
-            status: "failed",
-            failedAt: new Date().toISOString(),
-            error:
-              error instanceof Error ? error.message : "Run failed",
-          }, false, {}, step.failureStatus));
-          notifyPersisted(await storage.wizards.getById(loaded.wizard.id), "failed");
-        } finally {
-          writer.stop();
-          clearInterval(heartbeat);
-        }
-      })().catch(error => logger.error("Wizard terminal status could not be persisted", {
-        service: SERVICE, wizardId: loaded.wizard.id, step: step.id,
-        error: error instanceof Error ? error.message : String(error),
-      })); }));
+
+      let asyncTaskId: string | undefined;
+      try {
+        const startedTask = await startAsyncTask(
+          {
+            kind: `wizard.${loaded.plugin.id}.${step.id}`,
+            title: `${loaded.plugin.name}: ${step.name}`,
+            entityType: "wizard",
+            entityId: loaded.wizard.id,
+            createdByUserId: (req as any).user?.dbUser?.id ?? null,
+            statusNote: "Starting",
+          },
+          async (taskCtx) => {
+            let ownershipLost = false;
+            const writer = validationProgressWriter(async patch => {
+              const start = performance.now();
+              logger.info("Wizard progress write started", { service: SERVICE, step: step.id, runId });
+              try {
+                const saved = await boundedWrite(() => storage.wizards.writeStepProgress(loaded.wizard.id, step.id, runId, patch));
+                if (!saved) ownershipLost = true;
+              } finally {
+                logger.info("Wizard progress write finished", { service: SERVICE, step: step.id, runId,
+                  milliseconds: Math.round(performance.now() - start) });
+              }
+            }, () => logger.warn("Wizard progress write unavailable; ownership is not released", { service: SERVICE, step: step.id, runId }), 250);
+            const heartbeat = setInterval(() => writer.report({}), 30_000);
+            try {
+              const fresh = await storage.wizards.getById(loaded.wizard.id);
+              if (!fresh) return;
+              const ctx = buildStepContext(fresh, step.id, input, req, undefined, runId);
+              ctx.signal = taskCtx.signal;
+              ctx.asyncTaskId = taskCtx.taskId;
+              const forwardProgress = (percentComplete: number | null, details?: { phase?: string; processed?: number; total?: number }) => {
+                if (details?.total && details.total > 0) {
+                  taskCtx.progress({
+                    totalCount: details.total,
+                    completeCount: details.processed ?? 0,
+                    statusNote: details.phase ?? "Running",
+                  });
+                } else if (typeof percentComplete === "number") {
+                  taskCtx.progress({
+                    totalCount: 100,
+                    completeCount: Math.round(percentComplete),
+                    statusNote: details?.phase ?? "Running",
+                  });
+                } else if (details?.phase) {
+                  taskCtx.progress({ statusNote: details.phase });
+                }
+              };
+              if (loaded.plugin.bufferedRunProgress) {
+                ctx.reportProgress = async (percentComplete, details) => {
+                  if (ownershipLost) throw new Error("This operation no longer owns the wizard.");
+                  taskCtx.checkCanceled();
+                  writer.report({ percentComplete, ...details });
+                  forwardProgress(percentComplete, details);
+                };
+              } else {
+                const baseReport = ctx.reportProgress;
+                ctx.reportProgress = async (percentComplete, details) => {
+                  taskCtx.checkCanceled();
+                  forwardProgress(percentComplete, details);
+                  await baseReport(percentComplete, details);
+                };
+              }
+              const out = await step.run!(ctx);
+              writer.stop();
+              if (ownershipLost) throw new Error("This operation no longer owns the wizard.");
+              const saved = await boundedWrite(() => storage.wizards.writeStepProgress(loaded.wizard.id, step.id, runId, {
+                status: "completed",
+                completedAt: new Date().toISOString(),
+                percentComplete: 100,
+              }, false, out?.data ?? {}, out?.status));
+              if (!saved) {
+                logger.warn("Wizard run finished after losing ownership; result not recorded", { service: SERVICE, wizardId: loaded.wizard.id, runId, step: step.id });
+                return;
+              }
+              let persisted: Wizard | undefined = saved;
+              if (out?.nextStep) {
+                if (!loaded.plugin.steps.some(candidate => candidate.id === out.nextStep)) throw new Error("Run returned an unknown next step");
+                persisted = await storage.wizards.update(loaded.wizard.id, { currentStep: out.nextStep });
+              }
+              taskCtx.progress({ totalCount: 100, completeCount: 100, statusNote: "Completed" });
+              notifyPersisted(persisted, "completed");
+            } catch (error) {
+              writer.stop();
+              const canceled = error instanceof AsyncTaskCanceledError || taskCtx.isCanceled();
+              logger.error("Wizard dispatch run failed", {
+                service: SERVICE,
+                wizardId: loaded.wizard.id,
+                runId,
+                step: step.id,
+                canceled,
+                error: error instanceof Error ? error.message : String(error),
+              });
+              await boundedWrite(() => storage.wizards.writeStepProgress(loaded.wizard.id, step.id, runId, {
+                status: "failed",
+                phase: canceled ? "canceled" : "failed",
+                failedAt: new Date().toISOString(),
+                error: canceled
+                  ? "Run was canceled."
+                  : error instanceof Error ? error.message : "Run failed",
+              }, false, {}, step.failureStatus));
+              notifyPersisted(await storage.wizards.getById(loaded.wizard.id), "failed");
+              throw canceled ? new AsyncTaskCanceledError("Wizard run canceled") : error;
+            } finally {
+              writer.stop();
+              clearInterval(heartbeat);
+            }
+          },
+        );
+        asyncTaskId = startedTask.taskId;
+        await boundedWrite(() =>
+          storage.wizards.writeStepProgress(loaded.wizard.id, step.id, runId, { asyncTaskId }),
+        ).catch(() => {});
+      } catch (error) {
+        logger.error("Failed to start wizard async task", {
+          service: SERVICE,
+          wizardId: loaded.wizard.id,
+          runId,
+          step: step.id,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        await boundedWrite(() => storage.wizards.writeStepProgress(loaded.wizard.id, step.id, runId, {
+          status: "failed",
+          failedAt: new Date().toISOString(),
+          error: "Could not start background task.",
+        }, false, {}, step.failureStatus)).catch(() => {});
+        return res.status(503).json({ message: "Run could not be started. Refresh status before retrying." });
+      }
+      res.status(202).json({ started: true, runId, ...(asyncTaskId ? { asyncTaskId } : {}) });
     },
   );
 

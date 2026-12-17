@@ -52,6 +52,10 @@ export interface WizardStepContext {
   wizard: Wizard;
   /** Ownership token for an asynchronously running step. */
   runId?: string;
+  /** Cooperative cancellation signal from the async-task harness. */
+  signal?: AbortSignal;
+  /** ID of the async_tasks record tracking this step run, when registered. */
+  asyncTaskId?: string;
   /** Leased processing: execution fence, safe diagnostics, runner-owned save. */
   processRun?: import("./process-run").ManagedProcessRun;
   /** Parsed + schema-validated input for submit handlers. */
@@ -338,6 +342,7 @@ export interface WizardStepManifestEntry {
     error?: string;
     heartbeatAt?: string;
     runId?: string;
+    asyncTaskId?: string;
     protocol?: string;
     phase?: string;
     processed?: number;
