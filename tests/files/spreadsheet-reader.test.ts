@@ -3,6 +3,8 @@ import * as XLSX from "xlsx";
 import AdmZip from "adm-zip";
 import { readFileSync } from "node:fs";
 import { readSpreadsheetRows, SPREADSHEET_MAX_BYTES } from "../../server/services/files/spreadsheet-reader";
+import { decodeCsvBytes } from "../../server/services/files/csv-encoding";
+import { parseFileToRows } from "../../server/plugins/wizards/feed-upload-rows";
 import { findViolations } from "../../scripts/dev/check-lockfile-registry";
 import { likePatternMatches } from "../../server/help/path-match";
 import { uploadLimitsHelp } from "../../server/help/system/upload-limits";
@@ -91,5 +93,61 @@ describe("bounded spreadsheet parsing with small fictional inputs", () => {
     expect(uploadLimitsHelp.paths.some(path => likePatternMatches(path, "/wizards/fictional"))).toBe(true);
     expect(uploadLimitsHelp.paths.some(path => likePatternMatches(path, "/workers"))).toBe(false);
     expect(sanitizeHtml(uploadLimitsHelp.details!, "rich-document")).toContain("50,000 data rows");
+  });
+  it("decodes accented CSVs across UTF-8, UTF-8 BOM, Windows-1252/Latin-1, and UTF-16LE/BE with parseFileToRows parity", async () => {
+    expect(decodeCsvBytes(Buffer.alloc(0))).toBe("");
+
+    const sampleCsv = "First Name,Last Name,Hours\r\nJosé,Ramírez,120\r\nÓscar,Peña,80\r\n";
+    const expected = [
+      ["First Name", "Last Name", "Hours"],
+      ["José", "Ramírez", "120"],
+      ["Óscar", "Peña", "80"],
+    ];
+
+    const utf8 = Buffer.from(sampleCsv, "utf8");
+    const utf8Bom = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), utf8]);
+    const latin1 = Buffer.from(sampleCsv, "latin1");
+    const utf16le = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(sampleCsv, "utf16le")]);
+    const utf16beBody = Buffer.from(sampleCsv, "utf16le");
+    utf16beBody.swap16();
+    const utf16be = Buffer.concat([Buffer.from([0xfe, 0xff]), utf16beBody]);
+
+    for (const bytes of [utf8, utf8Bom, latin1, utf16le, utf16be]) {
+      const workerRows = await readSpreadsheetRows(bytes, "text/csv");
+      const uploadRows = parseFileToRows(bytes, "text/csv");
+      expect(workerRows).toEqual(expected);
+      expect(uploadRows).toEqual(expected);
+    }
+
+    // Windows-1252 specific bytes in 0x80-0x9F (e.g. right single quote 0x92 in O’Connor)
+    const win1252 = Buffer.concat([
+      Buffer.from("First Name,Last Name\r\n", "ascii"),
+      Buffer.from("Mar", "ascii"), Buffer.from([0xed]), Buffer.from("a,O", "ascii"),
+      Buffer.from([0x92]), Buffer.from("Connor-Mu", "ascii"), Buffer.from([0xf1]), Buffer.from("oz\r\n", "ascii"),
+    ]);
+    const expectedWin1252 = [
+      ["First Name", "Last Name"],
+      ["María", "O\u2019Connor-Muñoz"],
+    ];
+    expect(await readSpreadsheetRows(win1252, "text/csv")).toEqual(expectedWin1252);
+    expect(parseFileToRows(win1252, "text/csv")).toEqual(expectedWin1252);
+  });
+  it.each(["xls", "xlsx"] as const)("preserves accented names in %s workbooks across both parsers", async type => {
+    const mime = type === "xls" ? "application/vnd.ms-excel" : excel;
+    const book = XLSX.utils.book_new();
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ["First Name", "Last Name", "Hours"],
+      ["José", "Ramírez", 120],
+      ["Óscar", "Peña", 80],
+    ]);
+    XLSX.utils.book_append_sheet(book, sheet, "Workers");
+    const bytes = XLSX.write(book, { type: "buffer", bookType: type }) as Buffer;
+    const expected = [
+      ["First Name", "Last Name", "Hours"],
+      ["José", "Ramírez", 120],
+      ["Óscar", "Peña", 80],
+    ];
+    expect(await readSpreadsheetRows(bytes, mime)).toEqual(expected);
+    expect(parseFileToRows(bytes, mime)).toEqual(expected);
   });
 });

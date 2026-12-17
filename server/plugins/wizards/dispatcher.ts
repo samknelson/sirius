@@ -638,7 +638,7 @@ export function registerWizardDispatcherRoutes(
           .join("\n");
         const csv = exportColumns.length ? `${header}\n${body}` : "";
         const filename = `${loaded.plugin.id}-${loaded.wizard.id}.csv`;
-        res.setHeader("Content-Type", "text/csv");
+        res.setHeader("Content-Type", "text/csv; charset=utf-8");
         res.setHeader(
           "Content-Disposition",
           buildContentDisposition("attachment", filename),
