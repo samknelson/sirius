@@ -766,3 +766,80 @@ describe("hard rejects (B3 and D8) on Verify Workers", () => {
     }
   });
 });
+
+describe("structured display parts for Mask Mode", () => {
+  it("tags matched worker names, uploaded aliases, SSN endings, and other SSN-holder names while keeping plain strings identical", async () => {
+    const OTHER = {
+      id: "worker-ana", given: "Ana", middle: null, family: "Ruiz", displayName: "Ana Ruiz",
+      ssn: "523456789", birthDate: "1979-01-01", siriusId: "9999",
+    };
+    const storage = makeStorage();
+    storage.workerIdentityReview.loadWorkerIdentities.mockImplementation(async (ids: string[]) => {
+      const m = new Map<string, any>();
+      if (ids.includes(MICHAEL.id)) m.set(MICHAEL.id, { workerId: MICHAEL.id, ...MICHAEL });
+      if (ids.includes(OTHER.id)) m.set(OTHER.id, { workerId: OTHER.id, ...OTHER });
+      return m;
+    });
+    const { step, data } = await scan(storage, [keyingRow]);
+    // Simulate a staff-visible row with alias, reported SSN, and other SSN holder reason.
+    data.verifyNewWorkers.rows[0].firstName = "Mike";
+    data.verifyNewWorkers.rows[0].provisional.recordAlias = true;
+    data.verifyNewWorkers.rows[0].ssnWorkerId = OTHER.id;
+    data.verifyNewWorkers.rows[0].reviewReason = "Reported SSN belongs to another worker";
+
+    env.staff = true;
+    const staffView = (await step.getData!(ctxFor(storage, data))) as any;
+    const row = staffView.rows[0];
+    expect(row.reasonParts[0]).toEqual([
+      { text: "Reported SSN belongs to another worker (" },
+      { text: "Ana Ruiz", kind: "name" },
+      { text: ")" },
+    ]);
+    expect(row.reasons[0]).toBe("Reported SSN belongs to another worker (Ana Ruiz)");
+    expect(row.impact.workerRecordParts).toEqual([
+      [{ text: "Posts to " }, { text: "Michael Alvarez", kind: "name" }],
+      [{ text: 'Saves "' }, { text: "Mike Alvarez", kind: "name" }, { text: '" as another name the worker is known by' }],
+      [{ text: "Adds Reported SSN ending " }, { text: "1113", kind: "ssn" }, { text: " as an alternate ID" }],
+    ]);
+    expect(row.impact.workerRecord).toEqual([
+      "Posts to Michael Alvarez",
+      'Saves "Mike Alvarez" as another name the worker is known by',
+      "Adds Reported SSN ending 1113 as an alternate ID",
+    ]);
+    expect(row.impact.hoursParts).toEqual([
+      { text: "143.5 hours for Nov 2026 go to " },
+      { text: "Michael Alvarez", kind: "name" },
+    ]);
+    expect(row.impact.hours).toBe("143.5 hours for Nov 2026 go to Michael Alvarez");
+    expect(row.impact.benefitsParts).toEqual([
+      { text: "Counts toward " },
+      { text: "Michael Alvarez", kind: "name" },
+      { text: "'s eligibility for Dec 2026" },
+    ]);
+    expect(row.impact.benefits).toBe("Counts toward Michael Alvarez's eligibility for Dec 2026");
+    expect(row.impact.followUpParts).toEqual([
+      { text: "Opens a Worker Identity Review item: " },
+      { text: "Reported SSN belongs to another worker (" },
+      { text: "Ana Ruiz", kind: "name" },
+      { text: ")" },
+      { text: "." },
+    ]);
+    expect(row.impact.followUp).toBe("Opens a Worker Identity Review item: Reported SSN belongs to another worker (Ana Ruiz).");
+
+    // Employer who does not report Michael gets untagged generic labels and no other-holder leak.
+    env.staff = false;
+    const empView = (await step.getData!(ctxFor(storage, data))) as any;
+    const empRow = empView.rows[0];
+    expect(empRow.impact.hoursParts).toEqual([
+      { text: "143.5 hours for Nov 2026 go to " },
+      { text: "an existing worker" },
+    ]);
+    expect(empRow.impact.benefitsParts).toEqual([
+      { text: "Counts toward " },
+      { text: "an existing worker" },
+      { text: "'s eligibility for Dec 2026" },
+    ]);
+    expect(JSON.stringify(empRow)).not.toContain("Ana Ruiz");
+    expect(JSON.stringify(empRow)).not.toContain("Michael Alvarez");
+  });
+});

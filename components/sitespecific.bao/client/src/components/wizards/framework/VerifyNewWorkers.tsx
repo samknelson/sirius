@@ -1,8 +1,10 @@
-import { useState, useRef } from "react";
+import { useState, useRef, Fragment } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/contexts/AuthContext";
+import { PersonalText } from "@/privacy/MaskMode";
+import type { PersonalField } from "@shared/privacy/mask-mode";
 import {
   Card,
   CardContent,
@@ -35,6 +37,11 @@ import type { WizardStepComponentProps } from "@/components/wizards/framework/ty
 
 type Mode = "post_and_flag" | "stop_and_resolve" | null;
 
+interface DisplayPart {
+  text: string;
+  kind?: PersonalField;
+}
+
 interface WorkerView {
   workerId: string;
   name: string | null;
@@ -46,10 +53,14 @@ interface WorkerView {
 interface ImpactView {
   scenario: string | null;
   workerRecord: string[];
+  workerRecordParts?: DisplayPart[][];
   hours: string;
+  hoursParts?: DisplayPart[];
   benefits: string;
+  benefitsParts?: DisplayPart[];
   employerBalance: string;
   followUp: string | null;
+  followUpParts?: DisplayPart[] | null;
   stop: { reason: string | null; resolve: string } | null;
   hoursValue: number;
   billedValue: string | null;
@@ -76,6 +87,7 @@ interface RowView {
   flagged: boolean;
   level: "strong" | "medium" | null;
   reasons: string[];
+  reasonParts?: DisplayPart[][];
   impact: ImpactView;
   employerNote: string | null;
   minimalEmployerPanel?: boolean;
@@ -143,12 +155,42 @@ export function formatFundContactLine(
   return `Contact the fund and mention ${rowReference} of this upload.`;
 }
 
-function workerLabel(w: WorkerView, staff: boolean): string {
-  const parts = [w.name ?? "Unnamed worker"];
-  if (w.ssnLast4) parts.push(`SSN ending ${w.ssnLast4}`);
-  if (staff && w.siriusId) parts.push(`ID ${w.siriusId}`);
-  if (staff && w.birthDate) parts.push(`born ${w.birthDate}`);
-  return parts.join(" · ");
+function DisplayParts({ parts }: { parts: DisplayPart[] }) {
+  return (
+    <>
+      {parts.map((part, idx) => (
+        <Fragment key={idx}>
+          {part.kind ? <PersonalText kind={part.kind}>{part.text}</PersonalText> : part.text}
+        </Fragment>
+      ))}
+    </>
+  );
+}
+
+function CandidateWorkerLabel({ worker, staff }: { worker: WorkerView; staff: boolean }) {
+  return (
+    <>
+      {worker.name ? <PersonalText kind="name">{worker.name}</PersonalText> : "Unnamed worker"}
+      {worker.ssnLast4 ? (
+        <>
+          {" · SSN ending "}
+          <PersonalText kind="ssn">{worker.ssnLast4}</PersonalText>
+        </>
+      ) : null}
+      {staff && worker.siriusId ? (
+        <>
+          {" · ID "}
+          <PersonalText kind="identifier">{worker.siriusId}</PersonalText>
+        </>
+      ) : null}
+      {staff && worker.birthDate ? (
+        <>
+          {" · born "}
+          <PersonalText kind="dob">{worker.birthDate}</PersonalText>
+        </>
+      ) : null}
+    </>
+  );
 }
 
 /**
@@ -443,11 +485,25 @@ export function VerifyNewWorkers({ wizardId, step }: WizardStepComponentProps) {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-1 text-sm">
-            {otherRows.map((r) => (
-              <div key={r.rowIndex} data-testid={`row-automatic-${r.rowIndex}`}>
-                {r.rowReference}: {[r.firstName, r.lastName].filter(Boolean).join(" ")} ({r.ssnMasked}) — {r.impact.workerRecord.join("; ")}
-              </div>
-            ))}
+            {otherRows.map((r) => {
+              const uploadedName = [r.firstName, r.lastName].filter(Boolean).join(" ");
+              return (
+                <div key={r.rowIndex} data-testid={`row-automatic-${r.rowIndex}`}>
+                  {r.rowReference}: {uploadedName ? <PersonalText kind="name">{uploadedName}</PersonalText> : ""} (
+                  <PersonalText kind="ssn">{r.ssnMasked}</PersonalText>) —{" "}
+                  {r.impact.workerRecordParts ? (
+                    r.impact.workerRecordParts.map((parts, idx) => (
+                      <Fragment key={idx}>
+                        {idx > 0 ? "; " : null}
+                        <DisplayParts parts={parts} />
+                      </Fragment>
+                    ))
+                  ) : (
+                    r.impact.workerRecord.join("; ")
+                  )}
+                </div>
+              );
+            })}
           </CardContent>
         </Card>
       )}
@@ -502,7 +558,8 @@ function RowPanel({
   const has = (o: string) => row.options.includes(o);
   const expandableEmployerOptions = row.options.filter((o) => EMPLOYER_ALTERNATIVE_OPTIONS.has(o));
   const canExpandOtherOptions = !row.hardReject && expandableEmployerOptions.length > 0;
-  const name = [row.firstName, row.lastName].filter(Boolean).join(" ") || "(no name)";
+  const uploadedName = [row.firstName, row.lastName].filter(Boolean).join(" ");
+  const uploadedSsnLast4 = row.ssnMasked.slice(-4);
   const id = row.rowIndex;
   const minimalEmployer = !staff && !!row.minimalEmployerPanel;
   const candidateWorkers = row.target && !row.workers.some((w) => w.workerId === row.target!.workerId)
@@ -515,11 +572,16 @@ function RowPanel({
         <div className="flex items-start justify-between gap-2 flex-wrap">
           <div>
             <CardTitle className="text-base" data-testid={`text-row-title-${id}`}>
-              {row.rowReference}: {name}
+              {row.rowReference}: {uploadedName ? <PersonalText kind="name">{uploadedName}</PersonalText> : "(no name)"}
             </CardTitle>
-            <CardDescription>
-              SSN {row.ssnMasked}
-              {row.dateOfBirth ? ` · born ${row.dateOfBirth}` : ""}
+            <CardDescription data-testid={`text-row-description-${id}`}>
+              SSN <PersonalText kind="ssn">{row.ssnMasked}</PersonalText>
+              {row.dateOfBirth ? (
+                <>
+                  {" · born "}
+                  <PersonalText kind="dob">{row.dateOfBirth}</PersonalText>
+                </>
+              ) : null}
             </CardDescription>
           </div>
           {!minimalEmployer && (
@@ -558,7 +620,9 @@ function RowPanel({
         )}
         {!minimalEmployer && row.reasons.length > 0 && (
           <ul className="list-disc pl-5 text-muted-foreground" data-testid={`list-reasons-${id}`}>
-            {row.reasons.map((r, i) => <li key={i}>{r}</li>)}
+            {row.reasons.map((r, i) => (
+              <li key={i}>{row.reasonParts?.[i] ? <DisplayParts parts={row.reasonParts[i]} /> : r}</li>
+            ))}
           </ul>
         )}
         {row.employerNote && (
@@ -572,14 +636,37 @@ function RowPanel({
           <dl className="grid grid-cols-1 md:grid-cols-[10rem_1fr] gap-x-4 gap-y-1" data-testid={`impact-${id}`}>
             {row.impact.scenario && (<><dt className="font-medium">Scenario</dt><dd>{row.impact.scenario}</dd></>)}
             <dt className="font-medium">Worker record</dt>
-            <dd data-testid={`impact-record-${id}`}>{row.impact.workerRecord.join(". ")}.</dd>
+            <dd data-testid={`impact-record-${id}`}>
+              {row.impact.workerRecordParts ? (
+                row.impact.workerRecordParts.map((parts, idx) => (
+                  <Fragment key={idx}>
+                    {idx > 0 ? ". " : null}
+                    <DisplayParts parts={parts} />
+                  </Fragment>
+                ))
+              ) : (
+                row.impact.workerRecord.join(". ")
+              )}
+              .
+            </dd>
             <dt className="font-medium">Hours</dt>
-            <dd data-testid={`impact-hours-${id}`}>{row.impact.hours}</dd>
+            <dd data-testid={`impact-hours-${id}`}>
+              {row.impact.hoursParts ? <DisplayParts parts={row.impact.hoursParts} /> : row.impact.hours}
+            </dd>
             <dt className="font-medium">Benefits</dt>
-            <dd data-testid={`impact-benefits-${id}`}>{row.impact.benefits}</dd>
+            <dd data-testid={`impact-benefits-${id}`}>
+              {row.impact.benefitsParts ? <DisplayParts parts={row.impact.benefitsParts} /> : row.impact.benefits}
+            </dd>
             <dt className="font-medium">Employer balance</dt>
             <dd data-testid={`impact-balance-${id}`}>{row.impact.employerBalance}</dd>
-            {row.impact.followUp && (<><dt className="font-medium">Follow-up</dt><dd data-testid={`impact-followup-${id}`}>{row.impact.followUp}</dd></>)}
+            {row.impact.followUp && (
+              <>
+                <dt className="font-medium">Follow-up</dt>
+                <dd data-testid={`impact-followup-${id}`}>
+                  {row.impact.followUpParts ? <DisplayParts parts={row.impact.followUpParts} /> : row.impact.followUp}
+                </dd>
+              </>
+            )}
             {row.impact.stop && (
               <>
                 <dt className="font-medium text-destructive">Why it stops</dt>
@@ -625,7 +712,7 @@ function RowPanel({
                       <div className="space-y-2" data-testid={`option-ssn-changed-${id}`}>
                         <p className="font-medium">This is the same worker, and the SSN changed</p>
                         <p className="text-muted-foreground">
-                          Posts these hours to {row.target?.name ?? "this worker"}, saves the uploaded SSN ({row.ssnMasked}) as unconfirmed, and sends the change to the fund for review. This does not replace the worker's SSN on file until the fund confirms it.
+                          Posts these hours to {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}, saves the uploaded SSN (<PersonalText kind="ssn">{row.ssnMasked}</PersonalText>) as unconfirmed, and sends the change to the fund for review. This does not replace the worker's SSN on file until the fund confirms it.
                         </p>
                         <div className="space-y-1">
                           <label className="text-xs font-medium text-muted-foreground block" htmlFor={`employer-ssn-doc-${id}`}>
@@ -678,7 +765,7 @@ function RowPanel({
                       <div className="space-y-2" data-testid={`option-create-new-b-${id}`}>
                         <p className="font-medium">This is a different person, create a new worker</p>
                         <p className="text-muted-foreground">
-                          Creates a new worker with the uploaded SSN ({row.ssnMasked}) and records that they are not a duplicate of {row.target?.name ?? "the matched worker"}.
+                          Creates a new worker with the uploaded SSN (<PersonalText kind="ssn">{row.ssnMasked}</PersonalText>) and records that they are not a duplicate of {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "the matched worker"}.
                         </p>
                         <Button
                           size="sm"
@@ -696,7 +783,7 @@ function RowPanel({
                       <div className="space-y-2" data-testid={`option-create-new-possible-dup-${id}`}>
                         <p className="font-medium">This is a new worker</p>
                         <p className="text-muted-foreground">
-                          Creates a new worker with the uploaded SSN ({row.ssnMasked}).
+                          Creates a new worker with the uploaded SSN (<PersonalText kind="ssn">{row.ssnMasked}</PersonalText>).
                         </p>
                         <Button
                           size="sm"
@@ -713,16 +800,27 @@ function RowPanel({
                     {has("acknowledge_a") && (
                       <div className="space-y-2" data-testid={`option-acknowledge-a-${id}`}>
                         <p className="font-medium">
-                          The SSN on file for {row.target?.name ?? "this worker"}{row.target?.ssnLast4 ? `, SSN ending ${row.target.ssnLast4}` : ""} is wrong. Use the SSN in this file (ending {row.ssnMasked.slice(-4)}) for this worker from now on.
+                          The SSN on file for {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}
+                          {row.target?.ssnLast4 ? (
+                            <>
+                              , SSN ending <PersonalText kind="ssn">{row.target.ssnLast4}</PersonalText>
+                            </>
+                          ) : null} is wrong. Use the SSN in this file (ending <PersonalText kind="ssn">{uploadedSsnLast4}</PersonalText>) for this worker from now on.
                         </p>
                         <p className="text-muted-foreground">
-                          Choosing this posts these hours to <strong>{row.target?.name ?? "this worker"}</strong>, saves the uploaded SSN (<strong>{row.ssnMasked}</strong>) as Reported SSN (unconfirmed), records your name and the time you confirmed on the review item and this worker's log, and opens a fund review item ("Which SSN is right?").
+                          Choosing this posts these hours to <strong>{row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}</strong>, saves the uploaded SSN (<strong><PersonalText kind="ssn">{row.ssnMasked}</PersonalText></strong>) as Reported SSN (unconfirmed), records your name and the time you confirmed on the review item and this worker's log, and opens a fund review item ("Which SSN is right?").
                         </p>
                         {row.earlierUploads && row.earlierUploads.length > 0 && (
                           <div className="text-xs text-muted-foreground space-y-1" data-testid={`earlier-uploads-${id}`}>
                             <p className="font-medium">
-                              Earlier uploads from your organization reporting {row.target?.name ?? "this worker"}
-                              {row.target?.ssnLast4 ? ` (SSN ending ${row.target.ssnLast4})` : ""}:
+                              Earlier uploads from your organization reporting {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}
+                              {row.target?.ssnLast4 ? (
+                                <>
+                                  {" (SSN ending "}
+                                  <PersonalText kind="ssn">{row.target.ssnLast4}</PersonalText>
+                                  {")"}
+                                </>
+                              ) : null}:
                             </p>
                             <ul className="list-disc pl-5 space-y-0.5">
                               {row.earlierUploads.map((u) => (
@@ -742,7 +840,7 @@ function RowPanel({
                           onClick={() => onAct(id, "acknowledge_a")}
                           data-testid={`button-acknowledge-a-${id}`}
                         >
-                          <UserCheck className="mr-2 h-4 w-4" /> The SSN on file is wrong — use ending {row.ssnMasked.slice(-4)} for {row.target?.name ?? "this worker"}
+                          <UserCheck className="mr-2 h-4 w-4" /> The SSN on file is wrong — use ending <PersonalText kind="ssn">{uploadedSsnLast4}</PersonalText> for {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}
                         </Button>
                       </div>
                     )}
@@ -771,13 +869,13 @@ function RowPanel({
               {candidateWorkers.map((w) => (
                 <Button key={`attach-${w.workerId}`} size="sm" variant="outline" disabled={busy}
                   onClick={() => onAct(id, "attach", w.workerId)} data-testid={`button-attach-${id}-${w.workerId}`}>
-                  <UserCheck className="mr-2 h-4 w-4" /> Attach to {workerLabel(w, true)}
+                  <UserCheck className="mr-2 h-4 w-4" /> Attach to <CandidateWorkerLabel worker={w} staff />
                 </Button>
               ))}
               {candidateWorkers.map((w) => (
                 <Button key={`ssn-nodoc-${w.workerId}`} size="sm" variant="outline" disabled={busy}
                   onClick={() => onAct(id, "ssn_changed", w.workerId)} data-testid={`button-ssn-changed-${id}-${w.workerId}`}>
-                  <KeyRound className="mr-2 h-4 w-4" /> SSN changed: {workerLabel(w, true)} (no document)
+                  <KeyRound className="mr-2 h-4 w-4" /> SSN changed: <CandidateWorkerLabel worker={w} staff /> (no document)
                 </Button>
               ))}
               {candidateWorkers.map((w) => (
@@ -787,7 +885,7 @@ function RowPanel({
                     fileRef.current?.click();
                   }}
                   data-testid={`button-staff-upload-ssn-${id}-${w.workerId}`}>
-                  <FileUp className="mr-2 h-4 w-4" /> SSN changed: {workerLabel(w, true)}, upload SSN document
+                  <FileUp className="mr-2 h-4 w-4" /> SSN changed: <CandidateWorkerLabel worker={w} staff />, upload SSN document
                 </Button>
               ))}
               <Button size="sm" variant="outline" disabled={busy} onClick={() => onAct(id, "create")} data-testid={`button-create-${id}`}>

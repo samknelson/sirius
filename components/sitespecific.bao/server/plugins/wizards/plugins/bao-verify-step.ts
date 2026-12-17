@@ -100,6 +100,15 @@ function last4(ssn: string | null | undefined): string | null {
   return d.length >= 4 ? d.slice(-4) : null;
 }
 
+export interface VerifyDisplayPart {
+  text: string;
+  kind?: "name" | "ssn" | "dob" | "identifier";
+}
+
+function joinDisplayParts(parts: VerifyDisplayPart[]): string {
+  return parts.map((p) => p.text).join("");
+}
+
 async function isStaff(ctx: WizardStepContext): Promise<boolean> {
   try {
     return (await checkAccessInline(ctx.req, "staff")).granted;
@@ -584,37 +593,61 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         const reportedTarget = effective.action === "attach" && !!effective.workerId && row.reportedWorkerIds.includes(effective.workerId);
         const isCrossEmployerD = !staff && scenario === "D" && !reportedTarget && effective.action === "attach" && !stopped;
         const target = effective.action === "attach" ? visibleWorker(row, effective.workerId) : null;
-        const workerLabel = effective.action === "create"
-          ? "a new worker"
+        const workerLabelParts: VerifyDisplayPart[] = effective.action === "create"
+          ? [{ text: "a new worker" }]
           : effective.action === "reject"
-            ? "no worker (rejected)"
-            : target?.name ?? (staff ? "the matched worker" : "an existing worker");
+            ? [{ text: "no worker (rejected)" }]
+            : target?.name
+              ? [{ text: target.name, kind: "name" }]
+              : [{ text: staff ? "the matched worker" : "an existing worker" }];
+        const benefitsWorkerParts: VerifyDisplayPart[] = effective.action === "create"
+          ? [{ text: "the new worker" }]
+          : workerLabelParts;
         const ssnEnd = row.ssnMasked.slice(-4);
         const targetIdent = effective.action === "attach" && effective.workerId ? identities.get(effective.workerId) : undefined;
         const targetHasValidSsn = targetIdent
           ? !!(targetIdent.ssn && validateSSN(targetIdent.ssn).valid)
           : row.reviewReason === SCENARIO_REVIEW_REASONS.invalidSsnOnValidWorker;
         // Worker record outcome, in plain words.
-        const recordLines: string[] = [];
+        const recordPartLines: VerifyDisplayPart[][] = [];
         if (effective.action === "reject") {
-          recordLines.push("Row cannot be posted: fix the file and upload it again");
+          recordPartLines.push([{ text: "Row cannot be posted: fix the file and upload it again" }]);
         } else if (effective.action === "create") {
-          recordLines.push(effective.createWithoutSsn ? "Creates a new worker with no actual SSN" : "Creates a new worker");
+          recordPartLines.push([{ text: effective.createWithoutSsn ? "Creates a new worker with no actual SSN" : "Creates a new worker" }]);
         } else {
-          recordLines.push(`Posts to ${workerLabel}`);
+          recordPartLines.push([{ text: "Posts to " }, ...workerLabelParts]);
         }
         if (effective.recordAlias && !isCrossEmployerD) {
-          recordLines.push(`Saves "${[row.firstName, row.lastName].filter(Boolean).join(" ")}" as another name the worker is known by`);
+          const uploadedName = [row.firstName, row.lastName].filter(Boolean).join(" ");
+          recordPartLines.push(
+            uploadedName
+              ? [{ text: 'Saves "' }, { text: uploadedName, kind: "name" }, { text: '" as another name the worker is known by' }]
+              : [{ text: 'Saves "" as another name the worker is known by' }],
+          );
         }
-        if (effective.replaceSsn) recordLines.push(`Replaces the worker's SSN with the SSN ending ${ssnEnd} (the old SSN is kept as Previous SSN)`);
-        else if (effective.recordSystemId?.kind === "reported_unconfirmed") recordLines.push(`Adds Reported SSN ending ${ssnEnd} as an alternate ID`);
-        else if (effective.recordSystemId?.kind === "alt_tax_id") {
+        if (effective.replaceSsn) {
+          recordPartLines.push([
+            { text: "Replaces the worker's SSN with the SSN ending " },
+            ...(ssnEnd ? [{ text: ssnEnd, kind: "ssn" as const }] : []),
+            { text: " (the old SSN is kept as Previous SSN)" },
+          ]);
+        } else if (effective.recordSystemId?.kind === "reported_unconfirmed") {
+          recordPartLines.push([
+            { text: "Adds Reported SSN ending " },
+            ...(ssnEnd ? [{ text: ssnEnd, kind: "ssn" as const }] : []),
+            { text: " as an alternate ID" },
+          ]);
+        } else if (effective.recordSystemId?.kind === "alt_tax_id") {
           if (effective.action === "attach" && targetHasValidSsn) {
-            recordLines.push("Worker's SSN on file is kept. The reported number is saved as an alternate tax ID");
+            recordPartLines.push([{ text: "Worker's SSN on file is kept. The reported number is saved as an alternate tax ID" }]);
           } else {
-            recordLines.push(`Adds Alternate tax ID ending ${ssnEnd}`);
+            recordPartLines.push([
+              { text: "Adds Alternate tax ID ending " },
+              ...(ssnEnd ? [{ text: ssnEnd, kind: "ssn" as const }] : []),
+            ]);
           }
         }
+        const recordLines = recordPartLines.map(joinDisplayParts);
         const billed = row.impact.billed;
         const employerBalance = row.impact.replacedByLaterRow
           ? "Nothing extra: a later row in this file for the same worker replaces this one."
@@ -631,21 +664,51 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
               return ident?.displayName || [ident?.given, ident?.family].filter(Boolean).join(" ") || null;
             })()
           : null;
-        const effectiveReviewReason =
-          staff && rawEffectiveReviewReason === SCENARIO_REVIEW_REASONS.reportedSsnBelongsToOther && otherHolderName
-            ? `${rawEffectiveReviewReason} (${otherHolderName})`
-            : rawEffectiveReviewReason;
-        const displayRowReason =
-          staff && row.reviewReason === SCENARIO_REVIEW_REASONS.reportedSsnBelongsToOther && otherHolderName
-            ? `${row.reviewReason} (${otherHolderName})`
-            : row.reviewReason;
-        const reviewLine = scan.mode === null || isCrossEmployerD
+        const buildReasonParts = (reason: string | null): VerifyDisplayPart[] | null => {
+          if (!reason) return null;
+          if (staff && reason === SCENARIO_REVIEW_REASONS.reportedSsnBelongsToOther && otherHolderName) {
+            return [{ text: `${reason} (` }, { text: otherHolderName, kind: "name" }, { text: ")" }];
+          }
+          return [{ text: reason }];
+        };
+        const effectiveReviewReasonParts = buildReasonParts(rawEffectiveReviewReason);
+        const displayRowReasonParts = buildReasonParts(row.reviewReason);
+        const reasonParts: VerifyDisplayPart[][] = isCrossEmployerD
+          ? []
+          : [displayRowReasonParts, row.stopReason && stopped ? [{ text: row.stopReason }] : null]
+              .filter((p): p is VerifyDisplayPart[] => p !== null);
+        const followUpParts: VerifyDisplayPart[] | null = scan.mode === null || isCrossEmployerD
           ? null
           : d?.kind === "review_resolved" || (d?.byStaff && row.reviewItemId && scan.mode === "stop_and_resolve")
-            ? (openReview ? `Resolved by the fund. Opens a Worker Identity Review item: ${effectiveReviewReason ?? ssnQuestionReviewReason(scenario, row.reviewReason)}` : "Resolved by the fund.")
+            ? (openReview
+                ? [
+                    { text: "Resolved by the fund. Opens a Worker Identity Review item: " },
+                    ...(effectiveReviewReasonParts ?? [{ text: ssnQuestionReviewReason(scenario, row.reviewReason) }]),
+                  ]
+                : [{ text: "Resolved by the fund." }])
           : row.reviewItemId && scan.mode === "stop_and_resolve"
-            ? (d ? "Fund review item stays open; the employer is no longer waiting." : "Fund review item open: Employer is waiting.")
-            : openReview ? `Opens a Worker Identity Review item${effectiveReviewReason ? `: ${effectiveReviewReason}` : ""}.` : "No follow-up review.";
+            ? [{ text: d ? "Fund review item stays open; the employer is no longer waiting." : "Fund review item open: Employer is waiting." }]
+            : openReview
+              ? (effectiveReviewReasonParts
+                  ? [{ text: "Opens a Worker Identity Review item: " }, ...effectiveReviewReasonParts, { text: "." }]
+                  : [{ text: "Opens a Worker Identity Review item." }])
+              : [{ text: "No follow-up review." }];
+        const reviewLine = followUpParts ? joinDisplayParts(followUpParts) : null;
+        const hoursParts: VerifyDisplayPart[] = [
+          { text: `${row.impact.hours} hours for ${workMonth ?? "this month"} go to ` },
+          ...workerLabelParts,
+        ];
+        const benefitsParts: VerifyDisplayPart[] = row.impact.benefitMonthYmd
+          ? [
+              { text: "Counts toward " },
+              ...benefitsWorkerParts,
+              { text: `'s eligibility for ${monthLabel(row.impact.benefitMonthYmd)}` },
+            ]
+          : [
+              { text: "Counts toward " },
+              ...benefitsWorkerParts,
+              { text: `'s eligibility under the plan's usual rules for ${workMonth ?? "this month"}'s hours` },
+            ];
         const isScenario = (["A", "B", "C", "D"] as string[]).includes(scenario);
         const isProvisionalB = scenario === "B" && !effective.replaceSsn && (!d || d.kind !== "ssn_changed");
         const scenarioDisplay = isProvisionalB
@@ -672,16 +735,19 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
           scenarioLabel: scenarioDisplay,
           flagged: row.flagged,
           level: row.level,
-          reasons: isCrossEmployerD ? [] : [displayRowReason, row.stopReason && stopped ? row.stopReason : null].filter(Boolean),
+          reasons: reasonParts.map(joinDisplayParts),
+          reasonParts,
           impact: {
             scenario: isProvisionalB ? "Scenario B: Possible changed SSN" : isScenario ? IDENTITY_SCENARIO_LABELS[scenario as IdentityScenario] : null,
             workerRecord: recordLines,
-            hours: `${row.impact.hours} hours for ${workMonth ?? "this month"} go to ${workerLabel}`,
-            benefits: row.impact.benefitMonthYmd
-              ? `Counts toward ${workerLabel === "a new worker" ? "the new worker" : workerLabel}'s eligibility for ${monthLabel(row.impact.benefitMonthYmd)}`
-              : `Counts toward ${workerLabel === "a new worker" ? "the new worker" : workerLabel}'s eligibility under the plan's usual rules for ${workMonth ?? "this month"}'s hours`,
+            workerRecordParts: recordPartLines,
+            hours: joinDisplayParts(hoursParts),
+            hoursParts,
+            benefits: joinDisplayParts(benefitsParts),
+            benefitsParts,
             employerBalance,
             followUp: reviewLine,
+            followUpParts,
             stop: stopped
               ? {
                 reason: row.stopReason,
