@@ -1,0 +1,67 @@
+# Replit fix: accept the S1 merge wizard's log shape (merge_log_invalid)
+
+Branch: bao-replit-main. Component: components/sitespecific.bao.s1migration.
+
+## What broke
+The Dec 17 daily sync failed:
+- s1-worker-merges: merge_log_invalid=1
+- s1-files: blocking finding merge_log_invalid=1 (same log, same parser)
+
+The S1 worker merge wizard went live on S1 prod on Dec 16. Its first real
+merge wrote a `sirius_worker` / `merge` log that `lib/merge-log.ts`
+(`parseWorkerMergeLog`) cannot read.
+
+The wizard writes `field_sirius_json` like this (top level, no `snapshot` key):
+
+```
+{
+  "merge": {
+    "kept_worker_nid": <kept>,
+    "kept_contact_nid": <kept contact>,
+    "from_worker_nid": <removed>,        <-- the removed worker
+    "from_contact_nid": <removed contact>,
+    "from_sirius_id": "...", "kept_sirius_id": "...",
+    "inventory": {...}, "balances_before": {...}, "note": "...", "after_steps": [...]
+  },
+  "from_worker_node":  { "nid": <removed>, ... full node ... },
+  "from_contact_node": { "nid": <removed contact>, ... },
+  "dropped_payperiods": {...},
+  "dropped_worker_months": {...}
+}
+```
+Handler (`field_sirius_log_handler`) = the kept worker, exactly one.
+If staff were masquerading, a top-level `masquerade` key is also present.
+
+This is the shape described in the original duplicate-workers spec
+(replit-duplicate-workers.md, section on S1 merges: `merge.kept_worker_nid`
+and `merge.from_worker_nid`). The parser instead looks for
+`merge.removed_worker_nid`, `worker.nid` or top-level `nid`. None of those
+exist in the wizard log, so `removedNid` is null and the log is rejected.
+No S1 code anywhere writes `removed_worker_nid`.
+
+## Fix
+In `parseWorkerMergeLog`:
+1. Read the removed worker from `merge.from_worker_nid` (treat it as the same
+   thing as `merge.removed_worker_nid`; if both are present they must agree).
+2. Read `from_worker_node.nid` the same way `worker.nid` is read today (a
+   cross-check; must agree with the merge block).
+3. Detect the wizard shape when the top level has `merge` or
+   `from_worker_node` (today only `merge` / `worker` trigger snapshot mode;
+   `merge` already does, so step 1 is the essential change).
+4. Keep every existing rule: positive integers only, single handler,
+   `kept_worker_nid` must equal the handler, no self-merge, never read or
+   output anything else from the JSON (it holds PII).
+
+## Tests
+Add to tests/s1-migration (files.test.ts and worker-merge-replay.test.ts):
+- the exact wizard shape above (numbers as ints, and as strings) parses to
+  keptNid/removedNid, format "snapshot";
+- `from_worker_nid` disagreeing with `from_worker_node.nid` → merge_log_invalid;
+- `from_worker_nid` disagreeing with `removed_worker_nid` → merge_log_invalid;
+- extra `masquerade` key is ignored.
+Bump the loader LOGIC_VERSION for s1-worker-merges and s1-files in the same
+commit as sync-config.ts (the orchestrator checks they match).
+
+## After it lands
+Next daily sync should replay the wizard merge: worker-merges shows 1 merge
+applied, files has no merge_log_invalid finding.

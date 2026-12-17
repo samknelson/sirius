@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   CheckCircle2,
   AlertCircle,
+  AlertTriangle,
   Play,
   Loader2,
   ShieldCheck,
@@ -32,6 +33,7 @@ import {
   GitMerge,
   ChevronDown,
   ChevronUp,
+  Upload,
 } from "lucide-react";
 import type { WizardStepComponentProps } from "@/components/wizards/framework/types";
 
@@ -144,6 +146,17 @@ const EMPLOYER_ALTERNATIVE_OPTIONS = new Set([
   "create_new_possible_dup",
 ]);
 
+type EmployerFilter = "all" | "blocking" | "resolved" | "info";
+
+function getEmployerIssueTag(row: RowView): string {
+  if (row.hardReject || row.scenario === "C") return "Invalid SSN";
+  if (row.scenario === "A") return "SSN mismatch";
+  if (row.scenario === "B") return "SSN changed?";
+  if (row.scenario === "new_worker") return "Possible duplicate";
+  if (row.minimalEmployerPanel || row.scenario === "D") return "Info only";
+  return row.scenarioLabel;
+}
+
 export function formatFundContactLine(
   fundContact: { phone: string | null; email: string | null },
   rowReference: string,
@@ -208,9 +221,12 @@ export function VerifyNewWorkers({ wizardId, step }: WizardStepComponentProps) {
   const { data: stepData, isLoading } = useQuery<VerifyData>({ queryKey: dataKey });
 
   const [isScanning, setIsScanning] = useState(false);
+  const [isReturningToUpload, setIsReturningToUpload] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [rowErrors, setRowErrors] = useState<Record<number, { message: string; mergeUrl?: string }>>({});
   const [busyRow, setBusyRow] = useState<number | null>(null);
+  const [employerFilter, setEmployerFilter] = useState<EmployerFilter>("all");
+  const [autoExpanded, setAutoExpanded] = useState(true);
 
   const rows = stepData?.rows ?? [];
   const scan = stepData?.scan ?? null;
@@ -224,6 +240,20 @@ export function VerifyNewWorkers({ wizardId, step }: WizardStepComponentProps) {
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: [`/api/wizards/${wizardId}`] });
     queryClient.invalidateQueries({ queryKey: dataKey });
+  };
+
+  const returnToUpload = async () => {
+    if (isReturningToUpload) return;
+    setIsReturningToUpload(true);
+    setError(null);
+    try {
+      await apiRequest("PATCH", `/api/wizards/${wizardId}`, { currentStep: "upload" });
+      refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not return to the Upload step");
+    } finally {
+      setIsReturningToUpload(false);
+    }
   };
 
   const pollForCompletion = async () => {
@@ -347,14 +377,62 @@ export function VerifyNewWorkers({ wizardId, step }: WizardStepComponentProps) {
   const flaggedRows = rows.filter((r) => r.flagged);
   const otherRows = rows.filter((r) => !r.flagged);
 
+  const employerBlockingCount = flaggedRows.filter((r) => r.stopped && !r.decision).length;
+  const employerResolvedCount = flaggedRows.filter((r) => !!r.decision).length;
+  const employerInfoCount = flaggedRows.filter((r) => !r.stopped && !r.decision).length;
+  const employerActionableTotal = employerBlockingCount + employerResolvedCount;
+  const employerProgressPct =
+    employerActionableTotal > 0
+      ? Math.round((employerResolvedCount / employerActionableTotal) * 100)
+      : 100;
+
+  const visibleFlaggedRows = staff
+    ? flaggedRows
+    : flaggedRows.filter((r) => {
+        if (employerFilter === "blocking") return r.stopped && !r.decision;
+        if (employerFilter === "resolved") return !!r.decision;
+        if (employerFilter === "info") return !r.stopped && !r.decision;
+        return true;
+      });
+
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Verify Workers</CardTitle>
-          <CardDescription>
-            Check every row for a worker who may already be in our records before the upload is processed
-          </CardDescription>
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <CardTitle>Verify Workers</CardTitle>
+                {scan?.workMonth && (
+                  <Badge variant="secondary" className="font-normal">
+                    {scan.workMonth}
+                  </Badge>
+                )}
+              </div>
+              <CardDescription>
+                {staff
+                  ? "Check every row for a worker who may already be in our records before the upload is processed"
+                  : "Review rows that need attention before processing. Fixing your spreadsheet is usually fastest, or resolve eligible rows below."}
+              </CardDescription>
+            </div>
+            {!isScanning && scan && (
+              <div className="flex items-center gap-2 flex-wrap">
+                <Button variant="outline" size="sm" onClick={startScan} disabled={runActive} data-testid="button-rescan">
+                  <Play className="mr-2 h-4 w-4" /> Check again
+                </Button>
+                {!staff && employerBlockingCount > 0 && (
+                  <Button
+                    size="sm"
+                    onClick={() => void returnToUpload()}
+                    disabled={isReturningToUpload}
+                    data-testid="button-upload-corrected-file"
+                  >
+                    <Upload className="mr-2 h-4 w-4" /> Upload corrected file
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
         </CardHeader>
         <CardContent className="space-y-4">
           {error && (
@@ -450,61 +528,136 @@ export function VerifyNewWorkers({ wizardId, step }: WizardStepComponentProps) {
                   </Badge>
                 )}
               </div>
-              <Button variant="outline" size="sm" onClick={startScan} disabled={runActive} data-testid="button-rescan">
-                <Play className="mr-2 h-4 w-4" /> Check again
-              </Button>
+            </div>
+          )}
+
+          {!isScanning && scan && !staff && mode === "stop_and_resolve" && employerActionableTotal > 0 && (
+            <div className="space-y-2 pt-1" data-testid="employer-progress-bar">
+              <div className="flex items-center justify-between text-sm flex-wrap gap-2">
+                <span className="font-medium flex items-center gap-2">
+                  {employerBlockingCount === 0 ? (
+                    <>
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                      <span className="text-emerald-700 dark:text-emerald-400">
+                        All blocking rows resolved — ready to continue
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertTriangle className="h-4 w-4 text-amber-600" />
+                      <span>
+                        {employerResolvedCount} of {employerActionableTotal} blocking row{employerActionableTotal === 1 ? "" : "s"} resolved
+                      </span>
+                    </>
+                  )}
+                </span>
+              </div>
+              <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-300 ${employerBlockingCount === 0 ? "bg-emerald-500" : "bg-primary"}`}
+                  style={{ width: `${employerProgressPct}%` }}
+                />
+              </div>
             </div>
           )}
 
           {!isScanning && scan && stepData?.summary && flaggedRows.length > 0 && (
             <SummaryBar summary={stepData.summary} mode={mode} />
           )}
+
+          {!isScanning && scan && !staff && flaggedRows.length > 1 && (
+            <div className="flex items-center gap-2 flex-wrap pt-1" data-testid="employer-filter-tabs">
+              {(
+                [
+                  { id: "all", label: `All flagged (${flaggedRows.length})` },
+                  { id: "blocking", label: `Needs action (${employerBlockingCount})` },
+                  { id: "resolved", label: `Resolved (${employerResolvedCount})` },
+                  ...(employerInfoCount > 0 ? [{ id: "info" as const, label: `Info only (${employerInfoCount})` }] : []),
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setEmployerFilter(tab.id)}
+                  data-testid={`filter-verify-${tab.id}`}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition-colors border ${
+                    employerFilter === tab.id
+                      ? "bg-foreground text-background border-foreground"
+                      : "bg-background text-muted-foreground border-border hover:bg-muted"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 
-      {!isScanning && scan && flaggedRows.map((row) => (
+      {!isScanning && scan && visibleFlaggedRows.map((row) => (
         <RowPanel
           key={row.rowIndex}
           row={row}
           staff={staff}
           mode={mode}
           busy={busyRow === row.rowIndex}
+          returningToUpload={isReturningToUpload}
           rowError={rowErrors[row.rowIndex] ?? null}
           fundContact={stepData?.fundContact ?? { phone: null, email: null }}
           onAct={act}
           onUpload={uploadDocument}
+          onReturnToUpload={() => void returnToUpload()}
         />
       ))}
 
       {!isScanning && scan && otherRows.length > 0 && (
         <Card data-testid="card-automatic-matches">
-          <CardHeader>
-            <CardTitle className="text-base">Matched automatically</CardTitle>
-            <CardDescription>
-              These rows match a worker through an ID or name already on file. They post to that worker with no follow-up.
-            </CardDescription>
+          <CardHeader className="pb-3">
+            <button
+              type="button"
+              onClick={() => setAutoExpanded((prev) => !prev)}
+              className="w-full flex items-center justify-between text-left gap-2"
+              data-testid="toggle-automatic-matches"
+            >
+              <div>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                  Matched automatically ({otherRows.length})
+                </CardTitle>
+                <CardDescription>
+                  These rows match a worker through an ID or name already on file. They post to that worker with no follow-up.
+                </CardDescription>
+              </div>
+              {autoExpanded ? (
+                <ChevronUp className="h-4 w-4 text-muted-foreground shrink-0" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+              )}
+            </button>
           </CardHeader>
-          <CardContent className="space-y-1 text-sm">
-            {otherRows.map((r) => {
-              const uploadedName = [r.firstName, r.lastName].filter(Boolean).join(" ");
-              return (
-                <div key={r.rowIndex} data-testid={`row-automatic-${r.rowIndex}`}>
-                  {r.rowReference}: {uploadedName ? <PersonalText kind="name">{uploadedName}</PersonalText> : ""} (
-                  <PersonalText kind="ssn">{r.ssnMasked}</PersonalText>) —{" "}
-                  {r.impact.workerRecordParts ? (
-                    r.impact.workerRecordParts.map((parts, idx) => (
-                      <Fragment key={idx}>
-                        {idx > 0 ? "; " : null}
-                        <DisplayParts parts={parts} />
-                      </Fragment>
-                    ))
-                  ) : (
-                    r.impact.workerRecord.join("; ")
-                  )}
-                </div>
-              );
-            })}
-          </CardContent>
+          {autoExpanded && (
+            <CardContent className="space-y-1 text-sm">
+              {otherRows.map((r) => {
+                const uploadedName = [r.firstName, r.lastName].filter(Boolean).join(" ");
+                return (
+                  <div key={r.rowIndex} data-testid={`row-automatic-${r.rowIndex}`}>
+                    {r.rowReference}: {uploadedName ? <PersonalText kind="name">{uploadedName}</PersonalText> : ""} (
+                    <PersonalText kind="ssn">{r.ssnMasked}</PersonalText>) —{" "}
+                    {r.impact.workerRecordParts ? (
+                      r.impact.workerRecordParts.map((parts, idx) => (
+                        <Fragment key={idx}>
+                          {idx > 0 ? "; " : null}
+                          <DisplayParts parts={parts} />
+                        </Fragment>
+                      ))
+                    ) : (
+                      r.impact.workerRecord.join("; ")
+                    )}
+                  </div>
+                );
+              })}
+            </CardContent>
+          )}
         </Card>
       )}
     </div>
@@ -539,16 +692,18 @@ function SummaryBar({ summary, mode }: { summary: NonNullable<VerifyData["summar
 }
 
 function RowPanel({
-  row, staff, mode, busy, rowError, fundContact, onAct, onUpload,
+  row, staff, mode, busy, returningToUpload, rowError, fundContact, onAct, onUpload, onReturnToUpload,
 }: {
   row: RowView;
   staff: boolean;
   mode: Mode;
   busy: boolean;
+  returningToUpload: boolean;
   rowError: { message: string; mergeUrl?: string } | null;
   fundContact: { phone: string | null; email: string | null };
   onAct: (rowIndex: number, action: string, workerId?: string | null) => void;
   onUpload: (rowIndex: number, file: File, workerId?: string | null) => void;
+  onReturnToUpload: () => void;
 }) {
   const [otherWorkerId, setOtherWorkerId] = useState("");
   const [showOtherOptions, setShowOtherOptions] = useState(false);
@@ -562,12 +717,27 @@ function RowPanel({
   const uploadedSsnLast4 = row.ssnMasked.slice(-4);
   const id = row.rowIndex;
   const minimalEmployer = !staff && !!row.minimalEmployerPanel;
+  const employerResolved = !staff && !row.stopped && !!row.decision;
   const candidateWorkers = row.target && !row.workers.some((w) => w.workerId === row.target!.workerId)
     ? [...row.workers, row.target]
     : row.workers;
+  const ssnDiffers = !!row.target?.ssnLast4 && row.target.ssnLast4 !== uploadedSsnLast4;
+  const nameDiffers = !!row.target?.name && !!uploadedName && row.target.name.toLowerCase() !== uploadedName.toLowerCase();
+
+  const cardClassName = !staff
+    ? employerResolved
+      ? "border-emerald-200 bg-emerald-50/30 dark:border-emerald-900/60 dark:bg-emerald-950/20"
+      : row.stopped
+        ? row.hardReject
+          ? "border-l-4 border-l-destructive"
+          : "border-l-4 border-l-amber-500"
+        : undefined
+    : row.stopped
+      ? "border-destructive"
+      : undefined;
 
   return (
-    <Card data-testid={`card-verify-row-${id}`} className={row.stopped ? "border-destructive" : undefined}>
+    <Card data-testid={`card-verify-row-${id}`} className={cardClassName}>
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-2 flex-wrap">
           <div>
@@ -586,9 +756,25 @@ function RowPanel({
           </div>
           {!minimalEmployer && (
             <div className="flex items-center gap-2 flex-wrap">
-              <Badge variant={row.stopped ? "destructive" : "secondary"} data-testid={`badge-scenario-${id}`}>
-                {row.scenarioLabel}
-              </Badge>
+              {!staff ? (
+                <Badge
+                  variant={row.hardReject ? "destructive" : "outline"}
+                  className={
+                    row.hardReject
+                      ? undefined
+                      : employerResolved
+                        ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
+                        : "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+                  }
+                  data-testid={`badge-scenario-${id}`}
+                >
+                  {getEmployerIssueTag(row)}
+                </Badge>
+              ) : (
+                <Badge variant={row.stopped ? "destructive" : "secondary"} data-testid={`badge-scenario-${id}`}>
+                  {row.scenarioLabel}
+                </Badge>
+              )}
               {row.stopped && <Badge variant="destructive" data-testid={`badge-stopped-${id}`}>Stops the upload</Badge>}
               {row.decision && (
                 <Badge variant="outline" data-testid={`badge-decided-${id}`}>
@@ -632,9 +818,74 @@ function RowPanel({
           </Alert>
         )}
 
+        {/* Employer side-by-side comparison when a matched worker on file is visible. */}
+        {!staff && !minimalEmployer && row.target && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3" data-testid={`comparison-${id}`}>
+            <div className="rounded-lg border bg-muted/30 p-3 space-y-1.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Your spreadsheet ({row.rowReference})
+              </p>
+              <div className="grid grid-cols-[5.5rem_1fr] gap-y-1 text-sm">
+                <span className="text-muted-foreground">Name</span>
+                <span className={nameDiffers ? "font-semibold text-amber-900 dark:text-amber-200" : "font-medium"}>
+                  {uploadedName ? <PersonalText kind="name">{uploadedName}</PersonalText> : "(no name)"}
+                </span>
+                <span className="text-muted-foreground">SSN</span>
+                <span
+                  className={`font-mono ${
+                    ssnDiffers
+                      ? "font-semibold text-rose-700 bg-rose-50 dark:text-rose-200 dark:bg-rose-950/60 px-1.5 py-0.5 rounded w-fit"
+                      : ""
+                  }`}
+                >
+                  <PersonalText kind="ssn">{row.ssnMasked}</PersonalText>
+                </span>
+                {row.dateOfBirth && (
+                  <>
+                    <span className="text-muted-foreground">Birth date</span>
+                    <span><PersonalText kind="dob">{row.dateOfBirth}</PersonalText></span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-lg border bg-card p-3 space-y-1.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Worker on file
+              </p>
+              <div className="grid grid-cols-[5.5rem_1fr] gap-y-1 text-sm">
+                <span className="text-muted-foreground">Name</span>
+                <span className="font-medium">
+                  {row.target.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "Unnamed worker"}
+                </span>
+                {row.target.ssnLast4 && (
+                  <>
+                    <span className="text-muted-foreground">SSN ending</span>
+                    <span
+                      className={`font-mono ${
+                        ssnDiffers
+                          ? "font-semibold bg-muted px-1.5 py-0.5 rounded w-fit"
+                          : ""
+                      }`}
+                    >
+                      <PersonalText kind="ssn">{row.target.ssnLast4}</PersonalText>
+                    </span>
+                  </>
+                )}
+                {row.target.birthDate && (
+                  <>
+                    <span className="text-muted-foreground">Birth date</span>
+                    <span><PersonalText kind="dob">{row.target.birthDate}</PersonalText></span>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         {!minimalEmployer && (
-          <dl className="grid grid-cols-1 md:grid-cols-[10rem_1fr] gap-x-4 gap-y-1" data-testid={`impact-${id}`}>
-            {row.impact.scenario && (<><dt className="font-medium">Scenario</dt><dd>{row.impact.scenario}</dd></>)}
+          <dl className="grid grid-cols-1 md:grid-cols-[10rem_1fr] gap-x-4 gap-y-1 rounded-md bg-muted/20 p-3 border" data-testid={`impact-${id}`}>
+            {staff && row.impact.scenario && (<><dt className="font-medium">Scenario</dt><dd>{row.impact.scenario}</dd></>)}
             <dt className="font-medium">Worker record</dt>
             <dd data-testid={`impact-record-${id}`}>
               {row.impact.workerRecordParts ? (
@@ -678,19 +929,30 @@ function RowPanel({
 
         {/* Employer: fix-file primary action, with other options collapsed by default. */}
         {!staff && row.stopped && (
-          <div className="rounded-md border p-3 space-y-3" data-testid={`options-${id}`}>
-            <p className="font-medium" data-testid={`employer-headline-${id}`}>
-              We think you need to fix your file and upload it again.
-            </p>
-            <div className="space-y-1" data-testid={`option-fix-file-${id}`}>
-              <p className="font-medium">Fix file and re-upload</p>
-              <p className="text-muted-foreground">
-                Correct this row in your spreadsheet and return to the Upload step to upload the corrected file.
-                {row.impact.stop?.reason ? ` ${row.impact.stop.reason}` : ""}
-              </p>
+          <div className="rounded-lg border bg-muted/25 p-3.5 space-y-3" data-testid={`options-${id}`}>
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <div className="space-y-1 flex-1 min-w-[220px]" data-testid={`option-fix-file-${id}`}>
+                <p className="font-medium" data-testid={`employer-headline-${id}`}>
+                  We think you need to fix your file and upload it again.
+                </p>
+                <p className="text-muted-foreground text-xs leading-relaxed">
+                  Correct this row in your spreadsheet and return to the Upload step to upload the corrected file.
+                  {row.impact.stop?.reason ? ` ${row.impact.stop.reason}` : ""}
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant={row.hardReject ? "default" : "outline"}
+                disabled={busy || returningToUpload}
+                onClick={onReturnToUpload}
+                data-testid={`button-return-upload-${id}`}
+              >
+                <Upload className="mr-1.5 h-3.5 w-3.5" /> Return to Upload
+              </Button>
             </div>
             {canExpandOtherOptions && (
-              <div className="border-t pt-2 space-y-3">
+              <div className="border-t pt-2.5 space-y-3">
                 <Button
                   type="button"
                   size="sm"
@@ -707,9 +969,9 @@ function RowPanel({
                   See other ways to resolve this
                 </Button>
                 {showOtherOptions && (
-                  <div className="space-y-4 pl-2 border-l-2" data-testid={`other-options-panel-${id}`}>
+                  <div className="space-y-3" data-testid={`other-options-panel-${id}`}>
                     {has("ssn_changed") && (
-                      <div className="space-y-2" data-testid={`option-ssn-changed-${id}`}>
+                      <div className="rounded-lg border bg-background p-3 space-y-2" data-testid={`option-ssn-changed-${id}`}>
                         <p className="font-medium">This is the same worker, and the SSN changed</p>
                         <p className="text-muted-foreground">
                           Posts these hours to {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}, saves the uploaded SSN (<PersonalText kind="ssn">{row.ssnMasked}</PersonalText>) as unconfirmed, and sends the change to the fund for review. This does not replace the worker's SSN on file until the fund confirms it.
@@ -762,7 +1024,7 @@ function RowPanel({
                     )}
 
                     {has("create_new_b") && (
-                      <div className="space-y-2" data-testid={`option-create-new-b-${id}`}>
+                      <div className="rounded-lg border bg-background p-3 space-y-2" data-testid={`option-create-new-b-${id}`}>
                         <p className="font-medium">This is a different person, create a new worker</p>
                         <p className="text-muted-foreground">
                           Creates a new worker with the uploaded SSN (<PersonalText kind="ssn">{row.ssnMasked}</PersonalText>) and records that they are not a duplicate of {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "the matched worker"}.
@@ -780,7 +1042,7 @@ function RowPanel({
                     )}
 
                     {has("create_new_possible_dup") && (
-                      <div className="space-y-2" data-testid={`option-create-new-possible-dup-${id}`}>
+                      <div className="rounded-lg border bg-background p-3 space-y-2" data-testid={`option-create-new-possible-dup-${id}`}>
                         <p className="font-medium">This is a new worker</p>
                         <p className="text-muted-foreground">
                           Creates a new worker with the uploaded SSN (<PersonalText kind="ssn">{row.ssnMasked}</PersonalText>).
@@ -798,7 +1060,7 @@ function RowPanel({
                     )}
 
                     {has("acknowledge_a") && (
-                      <div className="space-y-2" data-testid={`option-acknowledge-a-${id}`}>
+                      <div className="rounded-lg border bg-background p-3 space-y-2" data-testid={`option-acknowledge-a-${id}`}>
                         <p className="font-medium">
                           The SSN on file for {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}
                           {row.target?.ssnLast4 ? (
