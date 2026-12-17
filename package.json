@@ -21,6 +21,7 @@
     "test": "vitest run",
     "test:browser:postal-templates": "node components/bulk/tests/postal-templates/browser.mjs",
     "test:browser:mask-mode": "node --import tsx tests/privacy/browser.mjs",
+    "test:browser:bao-privacy": "node --import tsx components/sitespecific.bao/tests/privacy/browser.mjs",
     "test:browser:message-defaults": "node --import tsx --import ./tests/comm/fixtures/postal-runtime-register.mjs tests/message-defaults/browser.mts",
     "test:browser:config-navigation": "node tests/config-navigation/browser.mjs",
     "test:browser:top-navigation": "node tests/top-navigation/browser.mjs",

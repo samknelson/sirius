@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getApiErrorMessage } from "@/lib/queryClient";
+import { usePersonalDisplay } from "@/privacy/MaskMode";
 
 type Status = "paid_covered" | "partially_paid" | "unpaid_not_covered" | "confirmed_no_charge" | "unavailable_not_covered";
 
@@ -72,6 +73,7 @@ type DuplicateRow = {
  * review each one; nothing here reverses a charge.
  */
 function S1DuplicatesCard() {
+  const personal = usePersonalDisplay();
   const { data, isLoading, error } = useQuery<{ configured: boolean; data: DuplicateRow[] }>({
     queryKey: ["/api/sitespecific/bao/dp-report/s1-duplicates"],
   });
@@ -96,7 +98,7 @@ function S1DuplicatesCard() {
             <TableHeader><TableRow><TableHead>Subscriber</TableHead><TableHead>Month</TableHead><TableHead>S2 charge</TableHead><TableHead>S1 charge</TableHead></TableRow></TableHeader>
             <TableBody>{data.data.map((row) => (
               <TableRow key={`${row.workerId}-${row.month}`} data-testid={`row-bao-dp-s1-duplicate-${row.workerId}-${row.month}`}>
-                <TableCell><Link className="text-primary hover:underline" href={`/workers/${row.workerId}/sitespecific/bao/dp`}>{row.workerName}</Link></TableCell>
+                <TableCell><Link className="text-primary hover:underline" href={`/workers/${row.workerId}/sitespecific/bao/dp`}>{personal(row.workerName)}</Link></TableCell>
                 <TableCell>{row.month}</TableCell>
                 <TableCell>{money(row.nativeCharge)}</TableCell>
                 <TableCell>{money(row.importedCharge)}</TableCell>
@@ -115,6 +117,7 @@ function money(value: string | number) {
 }
 
 export default function BaoDpWorkersPage() {
+  const personal = usePersonalDisplay();
   const [location, navigate] = useLocation();
   const initialStatus = new URLSearchParams(location.split("?")[1] ?? "").get("status");
   const [status, setStatus] = useState<Status | "all">(
@@ -166,8 +169,8 @@ export default function BaoDpWorkersPage() {
                   <TableHeader><TableRow><TableHead>Subscriber</TableHead><TableHead>Domestic partner</TableHead><TableHead>Coverage month</TableHead><TableHead>Charge</TableHead><TableHead>Paid</TableHead><TableHead>Balance</TableHead><TableHead>Status</TableHead><TableHead>Reason</TableHead></TableRow></TableHeader>
                   <TableBody>{data.data.map((row) => (
                     <TableRow key={`${row.electionId}-${row.relationshipId}`} data-testid={`row-bao-dp-worker-${row.workerId}`}>
-                      <TableCell><Link className="text-primary hover:underline" href={`/workers/${row.workerId}/sitespecific/bao/dp`}>{row.workerName}</Link></TableCell>
-                      <TableCell><Link className="text-primary hover:underline" href={`/workers/${row.partnerWorkerId}/sitespecific/bao/dp`}>{row.partnerName}</Link></TableCell>
+                      <TableCell><Link className="text-primary hover:underline" href={`/workers/${row.workerId}/sitespecific/bao/dp`}>{personal(row.workerName)}</Link></TableCell>
+                      <TableCell><Link className="text-primary hover:underline" href={`/workers/${row.partnerWorkerId}/sitespecific/bao/dp`}>{personal(row.partnerName)}</Link></TableCell>
                       <TableCell>{row.coverageMonth}</TableCell>
                       <TableCell>{money(row.charge)}</TableCell><TableCell>{money(row.paidAmount)}</TableCell><TableCell>{money(row.balance)}</TableCell>
                       <TableCell>

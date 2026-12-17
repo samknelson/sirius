@@ -9,14 +9,14 @@ import puppeteer from "puppeteer-core";
 import { startPrivacyFixture } from "../../../../tests/privacy/fixture.ts";
 import { until, toggle } from "../../../../tests/privacy/browser-helpers.mjs";
 import { personalDisplaysPlugin } from "../../../../scripts/build/personal-displays.ts";
-import { registerCaseFixture, verifyCaseScreens } from "./case-browser.mjs";
+import { registerCaseFixture, verifyCaseScreens, verifyDpWorkersScreen } from "./case-browser.mjs";
 
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 await mkdir("scratch/verification", { recursive: true });
 const output = await mkdtemp(path.join("scratch/verification", "sirius-case-privacy-"));
 console.log(`Case privacy verification output: ${output}`);
 const fixture = await startPrivacyFixture();
-registerCaseFixture(fixture.app);
+const { requests: dpRequests } = registerCaseFixture(fixture.app);
 fixture.app.get("/api/auth/user", (_req, res) => res.json({
   user: { id: "fixture-admin", email: null, firstName: "Fixture", lastName: "User", isActive: true },
   permissions: ["staff", "admin"], components: ["sitespecific.bao"],
@@ -43,7 +43,7 @@ const vite = await createServer({
   appType: "custom", server: { middlewareMode: true, hmr: false,
     watch: { ignored: ["**/.local/**", "**/artifacts/**", "**/generated-artifacts/**", "**/scratch/**"] } },
 });
-for (const route of ["/cobra/cases", "/cobra/cases/:id", "/bao/cases", "/bao/cases/:id", "/shared-cases"]) {
+for (const route of ["/cobra/cases", "/cobra/cases/:id", "/bao/cases", "/bao/cases/:id", "/bao/dp/workers", "/shared-cases"]) {
   fixture.app.get(route, async (_req, res) => res.type("html")
     .send(await vite.transformIndexHtml(route, readFileSync(html, "utf8"))));
 }
@@ -63,9 +63,10 @@ try {
   await until(page, '[data-testid="text-case-covered-cobra-fixture"]', "Casey Lancaster");
   await toggle(page);
   await verifyCaseScreens({ page, fixture });
+  await verifyDpWorkersScreen({ page, fixture, requests: dpRequests });
   assert.deepEqual(errors, []);
-  await page.screenshot({ path: path.join(output, "case-privacy.png"), fullPage: true });
-  console.log("PASS owned case names, titles, links, missing identities, free text and disabled-mode restoration.");
+  await page.screenshot({ path: path.join(output, "bao-personal-displays.png"), fullPage: true });
+  console.log("PASS owned case and Domestic Partner names, links, billing details, filtering and disabled-mode restoration.");
 } catch (error) {
   await page?.screenshot({ path: path.join(output, "failure.png") }).catch(() => undefined);
   console.error("Case fixture page:", await page?.evaluate(() => document.body.innerText.slice(0, 2500)).catch(() => ""));
