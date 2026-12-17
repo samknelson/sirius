@@ -45,7 +45,7 @@ vi.mock("../../../../server/storage/transaction-context", () => ({
 }));
 vi.mock("../../../../server/storage/index.js", () => ({ get storage() { return fx.storage; } }));
 
-import { buildVerifyStep } from "../../server/plugins/wizards/plugins/bao-verify-step";
+import { buildVerifyStep, employerOptions } from "../../server/plugins/wizards/plugins/bao-verify-step";
 import { planRow, verifyProcessBlocker } from "../../server/plugins/wizards/engine/types/bao-verify-workers";
 import { applyVerifySideEffects } from "../../server/plugins/wizards/engine/types/bao-verify-effects";
 import { normalizeIdentity, scoreWorkerMatch } from "../../../worker.duplicates/server/services/worker-match";
@@ -209,8 +209,9 @@ describe("stop_and_resolve", () => {
     expect(verifyProcessBlocker(data, "stop_and_resolve")).toMatch(/stopped in Verify Workers/);
     expect(planRow(data, 0)).toMatchObject({ action: "block" });
     const view = (await step.getData!(ctxFor(storage, data))) as any;
-    // Not reported: fix the file or contact the fund only.
-    expect(view.rows[0].options).toEqual(["fix_file", "contact_fund"]);
+    // Not reported: fix the file only (no contact_fund option).
+    expect(view.rows[0].options).toEqual(["fix_file"]);
+    expect(view.rows[0].impact.stop?.resolve).toBe("Fix the file and upload it again.");
     expect(view.fundContact).toEqual({ phone: "555-0100", email: "fund@example.org" });
     await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "attach", workerId: MICHAEL.id })))
       .rejects.toMatchObject({ status: 403 });
@@ -218,13 +219,14 @@ describe("stop_and_resolve", () => {
       .rejects.toMatchObject({ status: 403, message: expect.stringContaining("Only the fund can create") });
   });
 
-  it("Scenario A strong (worker at employer): offers contact_fund + acknowledge_a with earlier uploads, records actor+timestamp on review item and worker log, opens Which SSN is right?", async () => {
+  it("Scenario A strong (worker at employer): offers acknowledge_a with earlier uploads (no contact_fund), records actor+timestamp on review item and worker log, opens Which SSN is right?", async () => {
     const storage = makeStorage();
     fx.storage = storage;
     storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([MICHAEL.id]));
     const { step, data } = await scan(storage);
     const view = (await step.getData!(ctxFor(storage, data))) as any;
-    expect(view.rows[0].options).toEqual(["fix_file", "contact_fund", "acknowledge_a"]);
+    expect(view.rows[0].options).toEqual(["fix_file", "acknowledge_a"]);
+    expect(view.rows[0].impact.stop?.resolve).toBe("Fix the file and upload it again, or open other ways to resolve this.");
     expect(view.rows[0].workers[0]).toEqual({ workerId: MICHAEL.id, name: "Michael Alvarez", ssnLast4: "1112" });
     expect(view.rows[0].earlierUploads).toEqual([
       expect.objectContaining({ wizardId: "wiz-prev-1", monthLabel: "Oct 2026", href: "/wizards/wiz-prev-1" }),
@@ -277,7 +279,7 @@ describe("stop_and_resolve", () => {
     }));
   });
 
-  it("Scenario A medium: offers contact_fund only (no pick-worker or acknowledge_a)", async () => {
+  it("Scenario A medium: offers fix_file only (no pick-worker, contact_fund, or acknowledge_a)", async () => {
     const storage = makeStorage();
     storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([MICHAEL.id]));
     // Near SSN + exact name + different DOB scores medium in Scenario A.
@@ -286,7 +288,8 @@ describe("stop_and_resolve", () => {
     const { step, data } = await scan(storage);
     data.verifyNewWorkers.rows[0].level = "medium";
     const view = (await step.getData!(ctxFor(storage, data))) as any;
-    expect(view.rows[0].options).toEqual(["fix_file", "contact_fund"]);
+    expect(view.rows[0].options).toEqual(["fix_file"]);
+    expect(view.rows[0].impact.stop?.resolve).toBe("Fix the file and upload it again.");
     await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "acknowledge_a" })))
       .rejects.toMatchObject({ status: 403 });
     await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "attach", workerId: MICHAEL.id })))
@@ -300,7 +303,7 @@ describe("stop_and_resolve", () => {
     const diffSsnRow = { ...keyingRow, ssn: "534-12-9876" };
     const { step, data } = await scan(storage, [diffSsnRow]);
     const view = (await step.getData!(ctxFor(storage, data))) as any;
-    expect(view.rows[0].options).toEqual(["fix_file", "ssn_changed", "create_new_b", "contact_fund"]);
+    expect(view.rows[0].options).toEqual(["fix_file", "ssn_changed", "create_new_b"]);
 
     // 1. With optional document uploaded: still NEVER sets replaceSsn: true!
     await step.submit!(ctxFor(storage, data, {}, {
@@ -392,16 +395,102 @@ describe("stop_and_resolve", () => {
     );
   });
 
-  it("New worker with a medium possible duplicate offers 'This is a new worker' and 'Contact the fund'", async () => {
-    const storage = makeStorage();
-    const mediumDupRow = { ...keyingRow, firstName: "M", ssn: "534-12-9876" };
-    const { step, data } = await scan(storage, [mediumDupRow]);
-    // Simulate stopLevels including medium so the row stops in stop_and_resolve.
-    data.verifyNewWorkers.rows[0].stops = true;
-    const view = (await step.getData!(ctxFor(storage, data))) as any;
-    expect(view.rows[0].options).toEqual(["fix_file", "create_new_possible_dup", "contact_fund"]);
-    await step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" }));
-    expect(planRow(saved(storage), 0)).toMatchObject({ action: "create", withoutSsn: false });
+  it("E4–E7 medium name matches with an unrelated SSN offer fix_file + 'This is a new worker' (never contact_fund)", async () => {
+    const cases = [
+      { label: "E4 (initial + exact DOB)", row: { ...keyingRow, firstName: "M", ssn: "534-12-9876" } },
+      { label: "E5 (close name + exact DOB)", row: { ...keyingRow, firstName: "Micheal", ssn: "534-12-9876" } },
+      { label: "E6 (exact name + swapped DOB)", row: { ...keyingRow, ssn: "534-12-9876", dateOfBirth: "1985-02-03" } },
+      { label: "E7 (exact name + one-digit-off DOB)", row: { ...keyingRow, ssn: "534-12-9876", dateOfBirth: "1986-03-02" } },
+    ];
+    for (const { row } of cases) {
+      const storage = makeStorage();
+      const { step, data } = await scan(storage, [row]);
+      expect(data.verifyNewWorkers.rows[0]).toMatchObject({ scenario: "new_worker", level: "medium" });
+      expect(data.verifyNewWorkers.rows[0].nearSsnMatch).toBeUndefined();
+      // Simulate stopLevels including medium so the row stops in stop_and_resolve.
+      data.verifyNewWorkers.rows[0].stops = true;
+      const view = (await step.getData!(ctxFor(storage, data))) as any;
+      expect(view.rows[0].options).toEqual(["fix_file", "create_new_possible_dup"]);
+      expect(view.rows[0].options).not.toContain("contact_fund");
+      expect(view.rows[0].impact.stop?.resolve).toBe("Fix the file and upload it again, or open other ways to resolve this.");
+      await step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" }));
+      expect(planRow(saved(storage), 0)).toMatchObject({ action: "create", withoutSsn: false });
+    }
+  });
+
+  it("A6 (near SSN + one-digit-off DOB) and A7 (near SSN + different DOB) return fix_file only and refuse employer create", async () => {
+    const cases = [
+      { label: "A6 (one-digit-off SSN + one-digit-off DOB)", row: { ...keyingRow, ssn: "199-11-1113", dateOfBirth: "1986-03-02" }, level: "strong" },
+      { label: "A7 (one-digit-off SSN + different DOB)", row: { ...keyingRow, ssn: "199-11-1113", dateOfBirth: "1972-11-19" }, level: "medium" },
+      { label: "A7 transposed (transposed SSN + different DOB)", row: { ...keyingRow, ssn: "199-11-1121", dateOfBirth: "1972-11-19" }, level: "medium" },
+    ];
+    for (const { row, level } of cases) {
+      const storage = makeStorage();
+      storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([MICHAEL.id]));
+      const { step, data } = await scan(storage, [row]);
+      expect(data.verifyNewWorkers.rows[0]).toMatchObject({
+        scenario: "new_worker",
+        level,
+        nearSsnMatch: true,
+      });
+      data.verifyNewWorkers.rows[0].stops = true;
+      const view = (await step.getData!(ctxFor(storage, data))) as any;
+      expect(view.rows[0].options).toEqual(["fix_file"]);
+      expect(view.rows[0].options).not.toContain("contact_fund");
+      expect(view.rows[0].options).not.toContain("create_new_possible_dup");
+      expect(view.rows[0].impact.stop?.resolve).toBe("Fix the file and upload it again.");
+      await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" })))
+        .rejects.toMatchObject({ status: 403, message: expect.stringContaining("Only the fund can create") });
+    }
+  });
+
+  it("employerOptions never includes contact_fund for any scenario or flag combination", () => {
+    const baseRow: any = {
+      rowIndex: 0,
+      rowKey: "k",
+      ssnMasked: "***-**-1113",
+      firstName: "Michael",
+      lastName: "Alvarez",
+      dateOfBirth: "1985-03-02",
+      flagged: true,
+      openReview: true,
+      reviewReason: null,
+      stops: true,
+      stopReason: null,
+      candidateIds: [MICHAEL.id],
+      reportedWorkerIds: [],
+      impact: { hours: 0, billed: null, statusName: null, workerDependentCharges: [], benefitMonthYmd: null },
+    };
+    const scenarios = ["A", "B", "C", "D", "exact", "new_worker"] as const;
+    const levels = ["strong", "medium", null] as const;
+    for (const scenario of scenarios) {
+      for (const level of levels) {
+        for (const reported of [false, true]) {
+          for (const nearSsnMatch of [false, true]) {
+            for (const hardReject of [false, true]) {
+              const opts = employerOptions({
+                ...baseRow,
+                scenario,
+                level,
+                hardReject,
+                nearSsnMatch,
+                reportedWorkerIds: reported ? [MICHAEL.id] : [],
+                provisional: {
+                  action: hardReject ? "reject" : scenario === "new_worker" ? "create" : "attach",
+                  workerId: scenario === "new_worker" || hardReject ? null : MICHAEL.id,
+                  recordAlias: false,
+                  recordSystemId: null,
+                  replaceSsn: false,
+                  createWithoutSsn: false,
+                },
+              });
+              expect(opts).not.toContain("contact_fund");
+              expect(opts[0]).toBe("fix_file");
+            }
+          }
+        }
+      }
+    }
   });
 
   it("staff resolving the review item elsewhere unblocks the upload", async () => {

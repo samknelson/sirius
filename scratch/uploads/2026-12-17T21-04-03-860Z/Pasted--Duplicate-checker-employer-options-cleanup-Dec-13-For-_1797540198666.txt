@@ -1,0 +1,37 @@
+# Duplicate checker: employer options cleanup (Dec 13)
+
+For: Replit (S2, bao-stg; checked against 1842f7f38 on Dec 17, verify step unchanged since 8988d95e1). Follows `replit-duplicate-workers-john-dec9.md`. Mitchell's test feedback on the employer view of Verify New Workers. Code: `employerOptions` in `components/sitespecific.bao/server/plugins/wizards/plugins/bao-verify-step.ts` and `VerifyNewWorkers.tsx`. A7 ruling (Mitchell, Dec 17): fix file only, same as A6.
+
+## 1. "Contact the fund" is not an option
+
+Remove `contact_fund` from the option list everywhere. Instead, show one line of text under every flagged row's message (always visible, not inside the expander):
+
+> "Questions? Contact the fund at PHONE / EMAIL and mention Row 10 of this upload."
+
+Use `workerMatch.fundContactPhone` / `fundContactEmail`. If both are empty, say "Contact the fund and mention Row 10 of this upload." Don't repeat it anywhere else on the row.
+
+## 2. Only show "See other ways to resolve this" when there is another way
+
+If the only action is fixing the file, show the message, the detail card and the contact line, with no expander and no option list. Show the expander only when the row has at least one real alternative (acknowledge A, SSN changed, different person, this is a new worker).
+
+## 3. A near-match SSN never offers "This is a new worker"
+
+Any row whose SSN is one digit off or transposed from an existing worker's SSN (scenario A at any level, and rows like A6 and A7 where the DOB is also off) offers no "new worker" option. The SSN being nearly identical means the file is probably wrong, so the employer fixes the file.
+
+| Case | Employer options |
+|---|---|
+| A strong, worker at this employer (SSN near, name and DOB match) | Fix file (main); expander: acknowledge "our SSN on file is wrong" |
+| A6, A7, any other near-SSN row | Fix file only, no expander |
+| B (same or similar name, same DOB, unrelated SSN, worker at this employer) | Fix file (main); expander: SSN changed, different person |
+| Medium name match with an **unrelated** SSN (E4 to E7) | Fix file (main); expander: this is a new worker |
+| Everything else flagged | Fix file only, no expander |
+
+Mitchell saw A6 offer only fix file but A7 offer "this is a new worker". After this change both offer fix file only. Check why they classified differently (the A6 DOB one-digit-off row should be treated the same as A7) and add tests for both.
+
+Staff options are unchanged.
+
+## Tests
+
+- No row's option list contains `contact_fund`. The contact line appears once per flagged row.
+- Rows with only fix file have no expander.
+- A6 and A7 both return fix file only. E4 to E7 return fix file plus "this is a new worker".

@@ -25,8 +25,6 @@ import {
   KeyRound,
   Undo2,
   FileUp,
-  Phone,
-  Mail,
   OctagonAlert,
   Info,
   GitMerge,
@@ -126,6 +124,24 @@ const SCENARIO_SHORT: Record<string, string> = {
   new_worker: "Possible duplicate",
   exact: "Alternate ID match",
 };
+
+const EMPLOYER_ALTERNATIVE_OPTIONS = new Set([
+  "acknowledge_a",
+  "ssn_changed",
+  "create_new_b",
+  "create_new_possible_dup",
+]);
+
+export function formatFundContactLine(
+  fundContact: { phone: string | null; email: string | null },
+  rowReference: string,
+): string {
+  const parts = [fundContact.phone?.trim(), fundContact.email?.trim()].filter(Boolean);
+  if (parts.length > 0) {
+    return `Questions? Contact the fund at ${parts.join(" / ")} and mention ${rowReference} of this upload.`;
+  }
+  return `Contact the fund and mention ${rowReference} of this upload.`;
+}
 
 function workerLabel(w: WorkerView, staff: boolean): string {
   const parts = [w.name ?? "Unnamed worker"];
@@ -484,7 +500,7 @@ function RowPanel({
   const fileRef = useRef<HTMLInputElement>(null);
   const uploadTargetWorkerIdRef = useRef<string | null>(null);
   const has = (o: string) => row.options.includes(o);
-  const expandableEmployerOptions = row.options.filter((o) => o !== "fix_file");
+  const expandableEmployerOptions = row.options.filter((o) => EMPLOYER_ALTERNATIVE_OPTIONS.has(o));
   const canExpandOtherOptions = !row.hardReject && expandableEmployerOptions.length > 0;
   const name = [row.firstName, row.lastName].filter(Boolean).join(" ") || "(no name)";
   const id = row.rowIndex;
@@ -694,22 +710,8 @@ function RowPanel({
                       </div>
                     )}
 
-                    {has("contact_fund") && (
-                      <div className="space-y-1" data-testid={`option-contact-fund-${id}`}>
-                        <p className="font-medium">Contact the fund</p>
-                        <p className="text-muted-foreground">
-                          Contact the fund and give them <strong>{row.rowReference}</strong> of this upload.
-                        </p>
-                        <div className="flex flex-wrap gap-4 mt-1 text-muted-foreground">
-                          {fundContact.phone && <span className="flex items-center gap-1"><Phone className="h-4 w-4" />{fundContact.phone}</span>}
-                          {fundContact.email && <span className="flex items-center gap-1"><Mail className="h-4 w-4" />{fundContact.email}</span>}
-                          {!fundContact.phone && !fundContact.email && <span>Use your usual fund contact.</span>}
-                        </div>
-                      </div>
-                    )}
-
                     {has("acknowledge_a") && (
-                      <div className="space-y-2 border-t pt-3" data-testid={`option-acknowledge-a-${id}`}>
+                      <div className="space-y-2" data-testid={`option-acknowledge-a-${id}`}>
                         <p className="font-medium">
                           The SSN on file for {row.target?.name ?? "this worker"}{row.target?.ssnLast4 ? `, SSN ending ${row.target.ssnLast4}` : ""} is wrong. Use the SSN in this file (ending {row.ssnMasked.slice(-4)}) for this worker from now on.
                         </p>
@@ -749,6 +751,11 @@ function RowPanel({
               </div>
             )}
           </div>
+        )}
+        {!staff && (
+          <p className="text-muted-foreground" data-testid={`fund-contact-${id}`}>
+            {formatFundContactLine(fundContact, row.rowReference)}
+          </p>
         )}
         {!staff && has("clear") && (
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => onAct(id, "clear")} data-testid={`button-clear-${id}`}>

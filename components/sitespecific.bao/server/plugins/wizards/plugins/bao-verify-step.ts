@@ -230,25 +230,25 @@ export async function reconcileResolvedReviews(ctx: Pick<WizardStepContext, "sto
   });
 }
 
-/** What an employer may do on a stopped row, per John's Dec 9 review. */
+/** What an employer may do on a stopped row. */
 export function employerOptions(row: VerifyRow): string[] {
   if (row.hardReject || row.provisional.action === "reject") {
     return ["fix_file"];
   }
   const targetReported = !!row.provisional.workerId && row.reportedWorkerIds.includes(row.provisional.workerId);
   if (row.scenario === "A" && row.level === "strong" && targetReported) {
-    return ["fix_file", "contact_fund", "acknowledge_a"];
+    return ["fix_file", "acknowledge_a"];
   }
-  if (row.scenario === "A" && row.level === "medium") {
-    return ["fix_file", "contact_fund"];
+  if (row.nearSsnMatch) {
+    return ["fix_file"];
   }
   if (row.scenario === "B" && targetReported) {
-    return ["fix_file", "ssn_changed", "create_new_b", "contact_fund"];
+    return ["fix_file", "ssn_changed", "create_new_b"];
   }
   if (row.scenario === "new_worker" && row.level === "medium") {
-    return ["fix_file", "create_new_possible_dup", "contact_fund"];
+    return ["fix_file", "create_new_possible_dup"];
   }
-  return ["fix_file", "contact_fund"];
+  return ["fix_file"];
 }
 
 export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandler {
@@ -375,7 +375,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
           ...(employerId ? { reportedByEmployer: knownReported.get(c.workerId) ?? false } : {}),
         }));
       };
-      const cache = new Map<string, ReturnType<typeof classifyUploadRowScenario> & { candidateIds: string[] }>();
+      const cache = new Map<string, ReturnType<typeof classifyUploadRowScenario> & { candidateIds: string[]; nearSsnMatch: boolean }>();
       for (let n = 0; n < parsed.length; n++) {
         const p = parsed[n];
         if (n % 50 === 0) void ctx.reportProgress(Math.min(80, Math.round((n / Math.max(1, parsed.length)) * 80)));
@@ -387,8 +387,11 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
           const rawCandidates = await scoreRow(ctx, p, holderId);
           const candidates = await enrichCandidates(rawCandidates);
           const r = classifyUploadRowScenario({ row: p.identity, candidates, settings: classifierSettings(settings) });
+          const nearSsnMatch = candidates.some(
+            (c) => c.score.level !== "none" && (c.score.ssn === "one_digit" || c.score.ssn === "transposed"),
+          );
           result = { ...r, candidateIds: candidates
-            .filter((c) => c.score.level !== "none" || c.workerId === holderId).map((c) => c.workerId) };
+            .filter((c) => c.score.level !== "none" || c.workerId === holderId).map((c) => c.workerId), nearSsnMatch };
           cache.set(cacheKey, result);
         }
         const flagged = result.scenario !== "exact" && result.scenario !== "new_worker" || result.openReview;
@@ -412,6 +415,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
           stops: result.stops,
           stopReason: result.stopReason,
           ...(result.hardReject ? { hardReject: true } : {}),
+          ...(result.nearSsnMatch ? { nearSsnMatch: true } : {}),
           provisional: storedDecision(result.decision),
           candidateIds: result.candidateIds,
           reportedWorkerIds: [],
@@ -652,6 +656,11 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
               ? "Matched through an alternate ID"
               : "Possible existing worker";
         const review = row.reviewItemId ? staffReviews.get(row.reviewItemId) : undefined;
+        const rowOptions = staff
+          ? (scan.mode === null ? [] : ["attach", "create", "ssn_changed", ...(d && d.kind !== "review_resolved" ? ["clear"] : [])])
+          : stopped ? employerOptions(row)
+            : scan.mode === "stop_and_resolve" && d && !d.byStaff && d.kind !== "review_resolved" ? ["clear"] : [];
+        const hasAlternativeEmployerOptions = !staff && stopped && !isHardReject && rowOptions.some((o) => o !== "fix_file");
         return {
           rowIndex: row.rowIndex,
           rowReference: `Row ${row.rowIndex + 1}`,
@@ -676,7 +685,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
             stop: stopped
               ? {
                 reason: row.stopReason,
-                resolve: isHardReject
+                resolve: isHardReject || (!staff && !hasAlternativeEmployerOptions)
                   ? "Fix the file and upload it again."
                   : "Fix the file and upload it again, or open other ways to resolve this.",
               }
@@ -697,10 +706,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
           workers: (staff ? [...new Set([...row.candidateIds, ...(row.ssnWorkerId ? [row.ssnWorkerId] : [])])] : row.reportedWorkerIds)
             .map((id) => visibleWorker(row, id)).filter(Boolean),
           stopped,
-          options: staff
-            ? (scan.mode === null ? [] : ["attach", "create", "ssn_changed", ...(d && d.kind !== "review_resolved" ? ["clear"] : [])])
-            : stopped ? employerOptions(row)
-              : scan.mode === "stop_and_resolve" && d && !d.byStaff && d.kind !== "review_resolved" ? ["clear"] : [],
+          options: rowOptions,
           canUploadDocument: staff ? scan.mode !== null
             : stopped && !isHardReject && row.scenario === "B" && reportedTarget,
           decision: d ? { kind: d.kind, byStaff: d.byStaff, decidedAt: d.decidedAt } : null,
@@ -825,8 +831,8 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         };
       } else if (input.action === "create") {
         if (!staff) {
-          const allowedB = row.scenario === "B" && targetReported && !row.ssnWorkerId && ssnValid;
-          const allowedMediumDup = row.scenario === "new_worker" && row.level === "medium" && !row.ssnWorkerId && ssnValid;
+          const allowedB = row.scenario === "B" && targetReported && !row.ssnWorkerId && ssnValid && !row.nearSsnMatch;
+          const allowedMediumDup = row.scenario === "new_worker" && row.level === "medium" && !row.ssnWorkerId && ssnValid && !row.nearSsnMatch;
           if (!allowedB && !allowedMediumDup) {
             throw forbidden("Only the fund can create a new worker for a stopped row");
           }
@@ -840,7 +846,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         const workerId = typeof input.workerId === "string" && input.workerId ? input.workerId : row.provisional.workerId;
         if (!workerId) throw refused("Choose the worker whose SSN changed");
         if (!staff) {
-          if (row.scenario !== "B" || workerId !== row.provisional.workerId || !row.reportedWorkerIds.includes(workerId)) {
+          if (row.scenario !== "B" || row.nearSsnMatch || workerId !== row.provisional.workerId || !row.reportedWorkerIds.includes(workerId)) {
             throw forbidden("SSN change can only be reported for a worker you report on a Scenario B row");
           }
         }

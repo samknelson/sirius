@@ -76,6 +76,8 @@ export interface VerifyRow {
   stopReason: string | null;
   /** Hard validation reject (B3/D8) independent of upload mode and stop levels. */
   hardReject?: boolean;
+  /** Whether any matched candidate has a near-match SSN (one digit off or transposed). */
+  nearSsnMatch?: boolean;
   provisional: VerifyRowDecision;
   /** Workers the library matched (ids only). */
   candidateIds: string[];
