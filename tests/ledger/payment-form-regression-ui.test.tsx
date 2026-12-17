@@ -242,6 +242,30 @@ afterEach(() => {
 });
 
 describe("PaymentForm rendered allocation regressions", () => {
+  it.each(["cold", "cached"])("opens and reopens a %s July import without losing its period", async state => {
+    const provenance = { source: "s1-migration", s1Nid: 1001, s1StatementMonth: "2025-07" };
+    const allocation = [{ eaId: "ea-acme", amount: "10.00", statementYmd: "2025-07-01" }];
+    serverPayment = makePayment({ allocated: true, amount: "10.00", details: {
+      ...provenance, proposedAllocation: allocation, s1AllocationSnapshot: allocation,
+    } });
+    if (state === "cached") queryClient.setQueryData(["/api/ledger/payments", "payment-1"], {
+      ...serverPayment, details: provenance,
+    });
+    const open = async () => {
+      renderForm({ mode: "edit", paymentId: "payment-1" });
+      await waitFor(() => {
+        expect(participantCards()[0]?.textContent).toContain("Selected: July 2025");
+        expect(allocationInputs()[0]?.value).toBe("10.00");
+      });
+    };
+    await open();
+    await click(container.querySelector('[data-testid="button-save"]')!);
+    await waitFor(() => expect(apiRequest.mock.calls.find(([method]) => method === "PUT")?.[2].details)
+      .toMatchObject({ ...provenance, proposedAllocation: allocation, s1AllocationSnapshot: allocation }));
+    act(() => root.render(null));
+    await open();
+  });
+
   it.each(["create", "edit", "batch"] as const)(
     "keeps the %s statement header opaque above a long list through selection and split mode",
     async (context) => {

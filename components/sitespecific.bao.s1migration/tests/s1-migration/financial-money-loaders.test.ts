@@ -113,7 +113,7 @@ const coordinate = (eaId: string) => {
   return { entityType, entityId, accountId: "fund" };
 };
 const makeMapping = (id: string) => ({ s2Id: id, consumedFingerprint: "same-source",
-  logicVersion: stream === "payment" ? 5 : 7, stub: false });
+  logicVersion: stream === "payment" ? 6 : 7, stub: false });
 beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
@@ -157,7 +157,8 @@ beforeEach(() => {
     const { sql, params } = dialect.sqlToQuery(query);
     const text = sql.replace(/\s+/g, " ").trim();
     let rows: Row[];
-    if (text.includes("JOIN s1_staging.records r") || text.includes("JOIN s1_staging.raw_ledger_ar r ON")) {
+    if (text.includes("GROUP BY ledger_reference")) rows = [];
+    else if (text.includes("JOIN s1_staging.records r") || text.includes("JOIN s1_staging.raw_ledger_ar r ON")) {
       rows = text.includes("count(*)::int AS n FROM ledger l JOIN s1_staging") ? [{ n: 0 }] : [];
     } else if (text.includes("jsonb_build_object")) {
       rows = [{ nid: 101, fields: { field_sirius_contact: [{ target_id: 11 }] } }];
@@ -182,7 +183,7 @@ beforeEach(() => {
       rows = payments.map(row => ({ id: row.id, nid: String(row.details.s1Nid) }));
     } else if (text.includes('AS "sourceNid"')) {
       rows = payments.map(row => ({ id: row.id, ...coordinate(row.ledgerEaId),
-        ledgerEaId: row.ledgerEaId, source: "s1-migration", sourceNid: String(row.details.s1Nid) }));
+        ledgerEaId: row.ledgerEaId, details: row.details, source: "s1-migration", sourceNid: String(row.details.s1Nid) }));
     } else if (text.includes("SELECT l.id, charge_plugin_key AS key")) {
       rows = entries.map(row => ({
         id: row.id, key: row.chargePluginKey,

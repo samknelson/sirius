@@ -46,6 +46,7 @@ export const KNOWN_FINDING_KINDS = [
   "s2_owned_source_changed",
   // S1 statement month / category (R1–R4): counted per row by T19/T18, never
   // rejected. Daily surfaces them for triage; final-freeze blocks on them.
+  "statement_allocation_conflict",
   "statement_month_invalid", // payment month present but not a valid YYYY-MM
   "category_unknown", // category outside the four known values → stays on EE Contributions
   "category_conflict", // AR stamp disagrees with its referenced payment's category
@@ -285,7 +286,7 @@ export const FLEET: FleetStep[] = [
     id: "payments",
     script: "load-payments.ts",
     loader: "t19-payments",
-    logicVersion: 5,
+    logicVersion: 6,
     supportsForceReconcile: true,
     supportsAllowFindings: true,
     supportsAllowRejects: true,
@@ -491,6 +492,7 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
       "s2_owned_source_changed",
       // R1–R4 (Mitchell, 2026-12-04): counted, surfaced for triage, never rejected.
       "statement_month_invalid",
+      "statement_allocation_conflict",
       "category_unknown",
       "category_conflict",
       "ledger_json_unparsed",
@@ -606,6 +608,7 @@ export const PROFILES: Record<SyncProfileName, SyncProfile> = {
       "s2_owned_source_changed",
       // R1–R4 (Mitchell, 2026-12-04): counted, surfaced for triage, never rejected.
       "statement_month_invalid",
+      "statement_allocation_conflict",
       "category_unknown",
       "category_conflict",
       "ledger_json_unparsed",

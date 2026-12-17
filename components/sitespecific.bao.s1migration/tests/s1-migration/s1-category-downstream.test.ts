@@ -36,7 +36,6 @@ vi.mock("../../../../server/storage/database", () => ({
             .sort((a, b) => a.year - b.year || a.month - b.month);
           return { count: months.length, months };
         }),
-        getCobraLifecycleEvidence: vi.fn(async () => h.cobraEvidence),
       },
     },
     workers: { getWorker: vi.fn(async (id: string) => ({ id, contactId: null })) },
@@ -46,6 +45,7 @@ vi.mock("../../../../server/storage/database", () => ({
       getActiveByWorkerAsOf: vi.fn(),
       listByWorker: vi.fn(async () => h.cobraElections),
     },
+    baoLedger: { getCobraLifecycleEvidence: vi.fn(async () => h.cobraEvidence) },
     baoCobraCases: {
       search: vi.fn(async () => h.cobraCases),
     },
@@ -78,7 +78,10 @@ import { calculateDpPaymentState } from "../../../sitespecific.bao/server/module
 import { evaluateCobraCasePayment, computeCobraCasePaymentState } from "../../../sitespecific.bao/server/modules/sitespecific/bao/cobra-payment-state";
 import { createLedgerStorage } from "../../../../server/storage/ledger";
 
+import { alterHooks } from "@shared/alter";
+import "../../../sitespecific.bao/server/plugins/trust/eligibility/plugins/sitespecific-bao-ee-contributions";
 registerTrustEligibilityKind();
+if (!alterHooks.isClosed()) alterHooks.close({ isKnown: () => true, isEnabled: () => true, isEnabledSync: () => true });
 
 const EE = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 const COBRA = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";

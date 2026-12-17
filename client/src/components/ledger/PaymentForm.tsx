@@ -180,9 +180,13 @@ export function PaymentForm({
   const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
 
   // ---- Edit mode: load payment + derive accountId ----
-  const { data: payment, isLoading: isPaymentLoading } = useQuery<LedgerPayment>({
+  // Imports can change outside this browser while the query is cached forever.
+  // Wait for a fresh record only at session entry, never reset an active draft.
+  const isImported = (row?: LedgerPayment) => (row?.details as PaymentDetails | null)?.source === "s1-migration";
+  const { data: payment, isLoading: isPaymentLoading, isFetchedAfterMount, isError: paymentError } = useQuery<LedgerPayment>({
     queryKey: ["/api/ledger/payments", paymentId],
     enabled: mode === "edit" && !!paymentId,
+    refetchOnMount: query => isImported(query.state.data) ? "always" : true,
   });
 
   const { data: paymentTypes = [] } = useQuery<PaymentTypeWithDirection[]>({
@@ -250,10 +254,13 @@ export function PaymentForm({
       ? [mode, paymentId || "", accountIdProp || "", batchId || ""].join(":")
       : null;
 
+  const awaitingImport = isImported(payment) && !isFetchedAfterMount;
+  const importFailed = isImported(payment) && paymentError && hydratedEditSession !== editSessionKey;
+
   // Hydrate once per explicit edit session. Background query refreshes and the
   // post-save cache write must not replace fields the user is still editing.
   useEffect(() => {
-    if (!payment || !editSessionKey || hydratedEditSessionRef.current === editSessionKey) return;
+    if (awaitingImport || importFailed || !payment || !editSessionKey || hydratedEditSessionRef.current === editSessionKey) return;
     const details = payment.details as PaymentDetails | null;
     const detailsRecord = details as Record<string, unknown> | null;
     const proposedAllocation =
@@ -333,7 +340,7 @@ export function PaymentForm({
     setEffectiveDate(details?.effectiveDate || "");
     hydratedEditSessionRef.current = editSessionKey;
     setHydratedEditSession(editSessionKey);
-  }, [editSessionKey, form, payment]);
+  }, [awaitingImport, importFailed, editSessionKey, form, payment]);
 
   // Default adjustment fields
   useEffect(() => {
@@ -673,6 +680,8 @@ export function PaymentForm({
 
     submitMutation.mutate(submissionData);
   });
+
+  if (mode === "edit" && importFailed) return <p role="alert">Could not refresh this imported payment. Reopen it to retry.</p>;
 
   if (
     mode === "edit" &&

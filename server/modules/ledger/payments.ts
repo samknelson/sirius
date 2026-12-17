@@ -394,6 +394,12 @@ export async function triggerPaymentChargePlugins(
 ): Promise<LedgerNotification[]> {
   const failures = options?.failures;
   try {
+    // Posted import rows are the allocation, not inputs to a second posting.
+    // Prove this from persisted entries, never from editable payment details.
+    const existingEntries = await storage.ledger.entries.getByReference("payment", payment.id);
+    if (existingEntries.some(entry => entry.chargePlugin === "s1-import" && /^ar-\d+$/.test(entry.chargePluginKey ?? ""))) {
+      return [];
+    }
     const allNotifications: LedgerNotification[] = [];
     const expectedSimpleAllocationKeys = new Set<string>();
     const details = (payment.details || {}) as Record<string, unknown>;

@@ -4,7 +4,7 @@ import { getClient } from '../../../../../../../../server/storage/transaction-co
 import { ledgerPayments } from "@shared/schema";
 
 import type { LedgerPayment, InsertLedgerPayment } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { validate } from '../../../../../../../../server/storage/ledger';
 
@@ -18,6 +18,7 @@ export interface S1LedgerPaymentOperations {
   updateForMigration(
     id: string,
     payment: Partial<InsertLedgerPayment> & { dateCreated?: Date },
+    expectedDetails?: Record<string, unknown>,
   ): Promise<LedgerPayment | undefined>;
 }
 
@@ -42,6 +43,7 @@ export function createS1LedgerPaymentOperations(): S1LedgerPaymentOperations {
     async updateForMigration(
       id: string,
       paymentUpdate: Partial<InsertLedgerPayment> & { dateCreated?: Date },
+      expectedDetails?: Record<string, unknown>,
     ): Promise<LedgerPayment | undefined> {
       // Migration-only path (T19 S1-wins sync): identical to update, but the
       // patch type admits dateCreated so a changed S1 payment re-writes its
@@ -53,7 +55,8 @@ export function createS1LedgerPaymentOperations(): S1LedgerPaymentOperations {
       const client = getClient();
       const [payment] = await client.update(ledgerPayments)
         .set(paymentUpdate as any)
-        .where(eq(ledgerPayments.id, id))
+        // Do not overwrite an allocation edited since the page was read.
+        .where(and(eq(ledgerPayments.id, id), expectedDetails && eq(ledgerPayments.details, expectedDetails)))
         .returning();
       return payment || undefined;
     }

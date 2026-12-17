@@ -1592,8 +1592,32 @@ module, `lib/s1-payment-fields.ts`, shared by T19, T18 and balance parity:
   changes `date_received`/`date_cleared`/creation time; T18 never changes
   `ledger.date`. Both verify this.
 
-T19 writes `details.s1StatementMonth` / `s1StatementDefer` / `s1Category`
-(LOGIC_VERSION 5). T18 writes `data.s1StatementMonthSource`
+**T19 logic version 6 — participant statement periods.** T19 keeps
+`details.s1StatementMonth` / `s1StatementDefer` / `s1Category`. A valid month
+also supplies one `proposedAllocation` for the resolved payment EA, the full
+positive amount in exact cents and the first day of that month. No fallback
+from a receipt or clearing date. A matching `s1AllocationSnapshot` identifies
+what T19 can replace or remove. Edits, splits, legacy or upload allocations
+are not adopted. Missing, mixed or conflicting participants on linked cleared
+AR rows prevent automatic assignment. Review `statement_allocation_conflict`
+against staged AR and S2 decisions, including zero amounts and manual clears;
+daily sync reports these findings and final freeze requires resolution.
+
+For a separately authorized rehearsal with writers stopped, use the updated
+migration image and complete verified payment **and raw AR** staging. Run
+`npx tsx components/sitespecific.bao.s1migration/scripts/s1-migration/load-payments.ts --dry-run`
+from the repository root. Inspect `detail.statementAllocations` (added, changed,
+removed, unchanged, absent, preserved; conflicts overlap those counts), reject
+and sweep reports before proceeding. The next approved ordinary sync in fleet
+order rechecks older mappings without `--force-reconcile`. New and updated rows
+advance only after details and payment read-back match. On failure inspect
+`detail.verifyFailureSamples`, resolve the cause and rerun normally. Compare
+linked entry counts, amounts, dates and balances before and after; require a
+second unchanged run with no payment writes. Check Statement, CSV and reopened
+editor against the read-only S1 month. This is not a ledger rebuild: T18 owns
+posting, not the payment editor. A web update alone does not run this backfill.
+
+T18 writes `data.s1StatementMonthSource`
 (`payment`|`ts`), `s1StatementDefer`, `s1Category` and folds the referenced
 payment's month/defer/category into its fingerprint
 (LOGIC_VERSION 6); a re-evaluated mapped row whose desired content already

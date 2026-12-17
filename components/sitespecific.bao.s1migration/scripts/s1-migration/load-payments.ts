@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from "node:util";
+import { reconcileStatementAllocation } from "./lib/payment-statement-allocation";
 import { isImportOnlyCheck } from "./lib/script-bootstrap";
 import { s1Payments } from '../../server/plugins/system/oneoff/plugins/s1-migration/payments';
 /**
@@ -36,9 +38,8 @@ import { s1Payments } from '../../server/plugins/system/oneoff/plugins/s1-migrat
  *
  * SYNC (Task 295 — S1-wins dual-run reconciliation, RUNBOOK §10):
  *   - id_map entity `payment` carries consumed fingerprints (staged
- *     content_hash) at LOGIC_VERSION. Unchanged mapped rows fast-skip —
- *     including the verify pass, which therefore re-checks exactly the rows
- *     each run wrote.
+ *     content_hash) at LOGIC_VERSION. Recheck allocation evidence even for
+ *     matching fingerprints: AR participants and S2 edits can change independently.
  *   - Changed mapped rows are UPDATED in place via updateForMigration with
  *     every migration-owned field (status/allocated/amount/type/EA/details/
  *     dates); memo stays untouched (S2-side annotations survive). Fingerprints
@@ -105,7 +106,7 @@ import {
 const LOADER = "t19-payments";
 const BUNDLE = "sirius_payment";
 const ENTITY = "payment";
-const LOGIC_VERSION = 5; // Remove 2026-11 DP payment routing cutoff: all domestic_partnership payments route to DP account.
+const LOGIC_VERSION = 6; // Native statement allocations, including mapped payments.
 const DRY_RUN = process.argv.includes("--dry-run");
 const FORCE_RECONCILE = parseForceReconcile();
 const ALLOWED_FINDINGS = parseAllowedFindings();
@@ -212,6 +213,19 @@ async function main() {
   let fingerprintsAdvanced = 0;
   const verifySamples: Array<Record<string, unknown>> = [];
   const findings: SyncFinding[] = [];
+  const statementAllocations = { added: 0, changed: 0, removed: 0, unchanged: 0, absent: 0, preserved: 0, conflicts: 0 };
+  // T19 precedes T18. Use staged participants, not possibly stale destination
+  // links. One grouped scan avoids a full raw-table scan per payment page.
+  const participants = new Map<number, number | null>();
+  for (const r of rowsOf<{ nid: string; participant: string | null }>(await db.execute(sql`
+    SELECT ledger_reference AS nid,
+      CASE WHEN count(ledger_participant) = count(*) AND min(ledger_participant) = max(ledger_participant)
+        THEN min(ledger_participant) END AS participant
+    FROM s1_staging.raw_ledger_ar
+    WHERE ledger_reference IS NOT NULL AND lower(trim(ledger_status)) = 'cleared'
+      AND EXISTS (SELECT 1 FROM s1_staging.records p WHERE p.bundle = 'sirius_payment' AND p.nid = ledger_reference)
+    GROUP BY ledger_reference
+  `))) participants.set(Number(r.nid), r.participant == null ? null : Number(r.participant));
   const statementMonths = { withMonth: 0, deferred: 0, neither: 0, invalid: 0 };
   const byCategory: Record<string, number> = {};
   const unknownCategoryValues: Record<string, number> = {};
@@ -224,9 +238,7 @@ async function main() {
 
   // ---- keyset-paged pipeline: classify → resolve → write → verify →
   // advance per page. Staged rows, id_map lookups and verification reads are
-  // page-bounded so memory stays flat at production volume. Unchanged mapped
-  // rows fast-skip everything (resolution, writes AND verify) — the verify
-  // pass therefore re-checks exactly the rows this run wrote.
+  // page-bounded. Unchanged mapped rows skip writes but still verify.
   for await (const staged of pagedStaged(BUNDLE)) {
     pages++;
     progress.phase(null);
@@ -239,6 +251,8 @@ async function main() {
       if (t != null) typeTids.push(t);
       const p = targetNidOf(s.fields, "field_sirius_payer");
       if (p != null) payerNids.push(p);
+      const linked = participants.get(s.nid);
+      if (linked != null) payerNids.push(linked);
     }
     const [termMap, paymentMap] = await Promise.all([
       getMappings("term", typeTids),
@@ -246,10 +260,10 @@ async function main() {
     ]);
     const resolveEntity = await buildEntityResolver(payerNids, financialSource);
     const targetIds = [...new Set(staged.map((s) => paymentMap.get(s.nid)?.s2Id ?? provenanceByNid.get(s.nid)).filter((v): v is string => !!v))];
-    const currentTargets = new Map<string, { id: string; entityType: string; entityId: string; accountId: string; ledgerEaId: string; source: string; sourceNid: string }>();
+    const currentTargets = new Map<string, { id: string; entityType: string; entityId: string; accountId: string; ledgerEaId: string; source: string; sourceNid: string; details: Record<string, unknown> }>();
     for (const batch of chunk(targetIds, 500)) {
-      for (const row of rowsOf<{ id: string; entityType: string; entityId: string; accountId: string; ledgerEaId: string; source: string; sourceNid: string }>(await db.execute(sql`
-        SELECT p.id, ea.entity_type AS "entityType", ea.entity_id AS "entityId",
+      for (const row of rowsOf<{ id: string; entityType: string; entityId: string; accountId: string; ledgerEaId: string; source: string; sourceNid: string; details: Record<string, unknown> }>(await db.execute(sql`
+        SELECT p.id, p.details, ea.entity_type AS "entityType", ea.entity_id AS "entityId",
           ea.account_id AS "accountId", p.ledger_ea_id AS "ledgerEaId",
           p.details->>'source' AS source, p.details->>'s1Nid' AS "sourceNid"
         FROM ledger_payments p LEFT JOIN ledger_ea ea ON ea.id = p.ledger_ea_id
@@ -264,7 +278,7 @@ async function main() {
       status: S2PaymentStatus;
       allocated: boolean;
       ledgerEaId: string;
-      details: { s1StatementMonth?: string; s1StatementDefer?: true; s1Category?: string };
+      details: Record<string, unknown>;
       dateCreated: Date;
       dateReceived: Date | null;
       dateCleared: Date | null;
@@ -428,11 +442,37 @@ async function main() {
         detail: { fromEmployer: current.entityId, toEmployer: entity.entityId, amount } });
     }
 
-    if (disposition === "unchanged" && current && !identityDrift) {
+    const linked = participants.get(nid);
+    const participant = linked == null ? null : resolveEntity(linked);
+    const ambiguous = !!stmt.month && linked !== undefined && (!participant ||
+      participant.entityType !== entity.entityType || participant.entityId !== entity.entityId);
+    const plan = (eaId: string) => {
+      const result = reconcileStatementAllocation(current?.details ?? {}, stmt.month, amount, eaId, ambiguous);
+      const { details } = result;
+      Object.assign(details, { source: "s1-migration", s1Nid: nid });
+      const check = strOf(f, "field_sirius_check_number");
+      if (check) details.s1CheckNumber = check;
+      const merchant = strOf(f, "field_sirius_merchant_name");
+      if (merchant) details.s1MerchantName = merchant;
+      const alloc = strOf(f, "field_sirius_ledger_allocated");
+      if (alloc) details.s1LedgerAllocated = alloc;
+      if (isNegative) details.s1NegativeAmount = true;
+      Object.assign(details, expectedDetails);
+
+      return result;
+    };
+    // New and moving EAs need no database write for dry-run classification.
+    const preview = plan(current && !identityDrift ? current.ledgerEaId : "");
+    statementAllocations[preview.action]++;
+    if (preview.conflict) {
+      statementAllocations.conflicts++;
+      findings.push({ kind: "statement_allocation_conflict", entity: ENTITY, s1Id: nid, s2Id: current?.id });
+    }
+    if (disposition === "unchanged" && current && !identityDrift && isDeepStrictEqual(current.details, preview.details)) {
       summary.unchanged++;
       expectations.push({ nid, s2Id: current.id, amount, status: mapped.status,
         allocated: mapped.status === "cleared", ledgerEaId: current.ledgerEaId,
-        details: expectedDetails, ...expectedDates });
+        details: preview.details, ...expectedDates });
       continue;
     }
 
@@ -464,16 +504,8 @@ async function main() {
         eaId = ea.id;
         eaCache.set(eaKey, ea.id);
       }
-      const details: Record<string, unknown> = { source: "s1-migration", s1Nid: nid };
-      const check = strOf(f, "field_sirius_check_number");
-      if (check) details.s1CheckNumber = check;
-      const merchant = strOf(f, "field_sirius_merchant_name");
-      if (merchant) details.s1MerchantName = merchant;
-      const alloc = strOf(f, "field_sirius_ledger_allocated");
-      if (alloc) details.s1LedgerAllocated = alloc;
-      if (isNegative) details.s1NegativeAmount = true;
-      Object.assign(details, expectedDetails);
-
+      const details = current?.ledgerEaId === eaId && !identityDrift ? preview.details : plan(eaId).details;
+      const verificationDetails = structuredClone(details);
       const allocated = mapped.status === "cleared";
 
       if (targetId) {
@@ -486,7 +518,10 @@ async function main() {
         // which follows the same correction on its run.
         const oldEaId = employerPayerMove && current ? current.ledgerEaId : null;
         const write = async () => {
-          const updated = await s1Payments.updateForMigration(targetId!, {
+          // A changed allocation decision alone does not authorize rewriting
+          // other S2 payment fields on an otherwise unchanged source row.
+          const onlyDetails = disposition === "unchanged" && current && !identityDrift;
+          const updated = await s1Payments.updateForMigration(targetId!, onlyDetails ? { details } : {
             status: mapped.status,
             allocated,
             amount,
@@ -494,7 +529,7 @@ async function main() {
             ledgerEaId: eaId!,
             details,
             ...expectedDates,
-          });
+          }, current?.details);
           if (updated && oldEaId && oldEaId !== eaId) {
             const created = rowsOf<{ id: string }>(await getClient().execute(sql`
               SELECT id FROM ledger
@@ -521,7 +556,7 @@ async function main() {
         }
         summary.updated++;
         expectations.push({ nid, s2Id: row.id, amount, status: mapped.status, allocated, ledgerEaId: eaId!,
-          details: expectedDetails, ...expectedDates });
+          details: verificationDetails, ...expectedDates });
         pendingAdvance.push({ s1Id: nid, fingerprint: s.contentHash ?? null });
         if (viaProvenance) { /* counted above */ }
         continue;
@@ -544,12 +579,11 @@ async function main() {
       const winner = await putMapping(ENTITY, nid, row.id, {
         stub: false,
         loader: LOADER,
-        fingerprint: s.contentHash ?? null,
-        logicVersion: LOGIC_VERSION,
       });
+      pendingAdvance.push({ s1Id: nid, fingerprint: s.contentHash ?? null });
       summary.created++;
-      expectations.push({ nid, s2Id: winner, amount, status: mapped.status, allocated, ledgerEaId: row.ledgerEaId,
-        details: expectedDetails, ...expectedDates });
+      expectations.push({ nid, s2Id: winner, amount, status: mapped.status, allocated, ledgerEaId: eaId,
+        details: verificationDetails, ...expectedDates });
     } catch {
       rejects.add(targetId ? "payment_update_failed" : "payment_create_failed", { nid }, nid);
     }
@@ -574,9 +608,7 @@ async function main() {
           if (row.allocated !== ex.allocated) mismatches.push("allocated");
           if (row.ledgerEaId !== ex.ledgerEaId) mismatches.push("ledgerEaId");
           const d = (row.details ?? {}) as Record<string, unknown>;
-          if ((d.s1StatementMonth ?? undefined) !== ex.details.s1StatementMonth) mismatches.push("s1StatementMonth");
-          if ((d.s1StatementDefer ?? undefined) !== ex.details.s1StatementDefer) mismatches.push("s1StatementDefer");
-          if ((d.s1Category ?? undefined) !== ex.details.s1Category) mismatches.push("s1Category");
+          if (!isDeepStrictEqual(d, ex.details)) mismatches.push("details");
           // R1: the statement month never reaches a date column (creation
           // time lives in record history, not a ledger_payments column).
           const sameInstant = (a: unknown, b: Date | null) =>
@@ -592,8 +624,7 @@ async function main() {
       }
     }
 
-    // ---- advance fingerprints for verified updated rows (created rows were
-    // stamped at putMapping insert; failed rows stay retryable) ----
+    // ---- advance fingerprints for verified creates and updates only ----
     if (!DRY_RUN) {
       const ok = pendingAdvance.filter((p) => !failedNids.has(p.s1Id));
       if (ok.length > 0) {
@@ -663,6 +694,7 @@ async function main() {
   detail.payerContactEAs = payerContactEAs;
   detail.staleFingerprintRows = staleFingerprintRows;
   detail.fingerprintsAdvanced = fingerprintsAdvanced;
+  detail.statementAllocations = statementAllocations;
   detail.statementMonths = statementMonths;
   detail.byCategory = byCategory;
   detail.unknownCategoryValues = unknownCategoryValues;

@@ -22,6 +22,7 @@ let paymentFields: Record<string, unknown>;
 let rawRows: RawRow[];
 let paymentAccountNid: number;
 let payerNid: number;
+let linkedParticipant: number | null | undefined;
 const originalArgv = process.argv;
 const dialect = new PgDialect();
 const MONTH = "field_sirius_statement_month";
@@ -142,6 +143,7 @@ beforeEach(() => {
   paymentFields = {};
   paymentAccountNid = 301;
   payerNid = 11;
+  linkedParticipant = undefined;
   rawRows = [
     // Allocation of payment 1001, and a charge stamped by the ECHP plugin.
     { ledgerId: 1, account: 301, amount: "-10.00", ts: TS, reference: 1001, json: null },
@@ -165,7 +167,10 @@ beforeEach(() => {
   const mapping = (id: string, fingerprint: string) => ({
     s2Id: id, consumedFingerprint: fingerprint, logicVersion: stream === "payment" ? 5 : 7, stub: false,
   });
-  io.put.mockImplementation(async (kind, nid, id, fingerprint) => { maps[kind as "payment"].set(nid, mapping(id, fingerprint)); return id; });
+  io.put.mockImplementation(async (kind, nid, id, opts) => {
+    maps[kind as "payment"].set(nid, { s2Id: id, consumedFingerprint: opts.fingerprint, logicVersion: opts.logicVersion });
+    return id;
+  });
   io.putMany.mockImplementation(async (kind, rows) => {
     for (const row of rows) maps[kind as "payment"].set(row.s1Id, mapping(row.s2Id, row.fingerprint));
   });
@@ -181,7 +186,9 @@ beforeEach(() => {
     const { sql, params } = dialect.sqlToQuery(query);
     const text = sql.replace(/\s+/g, " ").trim();
     let rows: Row[] = [];
-    if (text.includes("JOIN s1_staging.records r")) {
+    if (text.includes("GROUP BY ledger_reference")) {
+      rows = [{ nid: 1001, participant: linkedParticipant === undefined ? payerNid : linkedParticipant }];
+    } else if (text.includes("JOIN s1_staging.records r")) {
       // T18 verify: rows referencing a payment whose month field is present.
       rows = MONTH in paymentFields ? entries.filter(e => e.data?.s1ReferenceNid === 1001)
         .map(e => ({ id: e.id, statement_ymd: e.statementYmd, month: paymentFields[MONTH] })) : [];
@@ -217,7 +224,7 @@ beforeEach(() => {
       rows = payments.map(row => ({ id: row.id, nid: String(row.details.s1Nid) }));
     } else if (text.includes('AS "sourceNid"')) {
       rows = payments.map(row => ({ id: row.id, ...coordinate(row.ledgerEaId), ledgerEaId: row.ledgerEaId,
-        source: "s1-migration", sourceNid: String(row.details.s1Nid) }));
+        details: row.details, source: "s1-migration", sourceNid: String(row.details.s1Nid) }));
     } else if (text.includes("SELECT l.id, charge_plugin_key AS key")) {
       rows = entries.map(row => ({
         id: row.id, key: row.chargePluginKey,
@@ -319,6 +326,74 @@ describe("T18 statement month change detection (spec 5, 6, 7)", () => {
 });
 
 describe("T19 payments carry the S1 fields without touching dates (spec 7, 8)", () => {
+  it("imports July, backfills v5 without changing history, then tracks corrections and removal", async () => {
+    paymentFields = { [MONTH]: "2025-07-01", [DEFER]: "Yes" };
+    const july = [{ eaId: "worker:w1:ee", amount: "10.00", statementYmd: "2025-07-01" }];
+    expect((await load("payment")).verify.status).toBe("pass");
+    const payment = payments[0];
+    expect(payment.details).toMatchObject({ s1StatementMonth: "2025-07", proposedAllocation: july });
+    await load("ar");
+    const history = structuredClone(entries);
+    delete payment.details.proposedAllocation;
+    delete payment.details.s1AllocationSnapshot;
+    payment.details.extra = { kept: true };
+    maps.payment.get(1001)!.logicVersion = 5;
+    expect((await load("payment", ["--dry-run"])).detail.statementAllocations.added).toBe(1);
+    expect(payment.details.proposedAllocation).toBeUndefined();
+    expect((await load("payment")).summary.updated).toBe(1);
+    expect(payment.details).toMatchObject({ proposedAllocation: july, extra: { kept: true } });
+    expect((await load("payment")).summary.unchanged).toBe(1);
+    expect(io.updatePayment).not.toHaveBeenCalled();
+    await load("ar");
+    expect(entries).toEqual(history);
+    paymentFields = { [MONTH]: "2025-08", field_sirius_dollar_amt: "-0010.5", [CATEGORY]: "cobra" };
+    await load("payment");
+    expect(payment.details.proposedAllocation).toEqual([{ eaId: "worker:w1:cobra", amount: "10.50", statementYmd: "2025-08-01" }]);
+    for (const fields of [{ [DEFER]: "Yes" }, { [MONTH]: "2025-13" }, {}]) {
+      paymentFields = fields;
+      await load("payment");
+      expect(payment.details.proposedAllocation).toBeUndefined();
+      expect(payment.details.s1AllocationSnapshot).toBeUndefined();
+    }
+  });
+
+  it("keeps S2 splits, manual clears and legacy allocations even on force", async () => {
+    paymentFields = { [MONTH]: "2025-07" };
+    await load("payment");
+    const split = ["08", "09"].map(m => ({ eaId: "worker:w1:ee", amount: "5.00", statementYmd: `2025-${m}-01` }));
+    payments[0].details.proposedAllocation = split;
+    paymentFields = { [MONTH]: "2025-10" };
+    expect(findingCount(await load("payment"), "statement_allocation_conflict")).toBe(1);
+    expect(payments[0].details.proposedAllocation).toEqual(split);
+    delete payments[0].details.proposedAllocation;
+    await load("payment", ["--force-reconcile"]);
+    expect(payments[0].details.proposedAllocation).toBeUndefined();
+    payments[0].details = { source: "s1-migration", s1Nid: 1001, statementAllocations: [{ month: 1, year: 2025 }] };
+    await load("payment", ["--force-reconcile"]);
+    expect(payments[0].details.proposedAllocation).toBeUndefined();
+  });
+
+  it("refuses an ambiguous AR participant and rechecks on unchanged source", async () => {
+    linkedParticipant = null;
+    paymentFields = { [MONTH]: "2025-07" };
+    expect((await load("payment")).detail.statementAllocations.conflicts).toBe(1);
+    expect(payments[0].details.proposedAllocation).toBeUndefined();
+    linkedParticipant = payerNid;
+    expect((await load("payment")).detail.statementAllocations.added).toBe(1);
+  });
+
+  it("does not consume a fingerprint when read-back lost the allocation", async () => {
+    paymentFields = { [MONTH]: "2025-07" };
+    io.createPayment.mockImplementationOnce(async patch => {
+      const row = { id: "pay-s2", ...structuredClone(patch) };
+      delete row.details.proposedAllocation;
+      payments.push(row);
+      return row;
+    });
+    expect((await load("payment")).verify.status).toBe("fail");
+    expect(maps.payment.get(1001)?.consumedFingerprint).toBeUndefined();
+  });
+
   it("writes details keys, routes COBRA, and leaves dates unchanged on a month move", async () => {
     paymentFields = { [CATEGORY]: [{ value: "cobra" }], [DEFER]: [{ value: "Yes" }] };
     const first = await load("payment");
@@ -630,6 +705,7 @@ describe("employer payer corrections follow S1 automatically (2026-12-09 ruling)
     payerNid = 21;
     await load("payment");
     payerNid = 11;
+  linkedParticipant = undefined;
     const dry = await load("payment", ["--dry-run"]);
     expect(rejectCount(dry, "historical_identity_repair_required")).toBe(1);
     expect(dry.rejectGate.status).toBe("fail");

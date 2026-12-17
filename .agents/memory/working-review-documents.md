@@ -47,3 +47,7 @@ never evidence of a clean scan.
 **How to apply:** Use local callback variables, immediately write the minimal
 complete evidence needed, and checkpoint it. Do not rely on notebook state as
 the only copy during long reviews.
+
+**Empty upload intake:** A fresh task workspace can contain an empty platform upload directory even without any chat attachments.
+**Why:** The working-files gate reports new uploads on directory presence alone; Git status cannot show an empty directory.
+**How to apply:** Check for hidden entries too. Run the project's normal upload retention command even for an empty intake; in that case there is nothing to stage.
