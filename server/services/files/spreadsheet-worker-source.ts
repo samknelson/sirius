@@ -1,8 +1,10 @@
+import { decodeCsvBytesWorkerSource } from "./csv-encoding";
+
 /**
  * Plain JS, like format-verifier: works in tsx and bundled native ESM without
  * shipping a TS loader or a second build entry. No application/storage imports.
  */
-export const spreadsheetWorkerSource = String.raw`
+export const spreadsheetWorkerSource = decodeCsvBytesWorkerSource + "\n" + String.raw`
 const { parentPort, workerData } = require("node:worker_threads");
 const { inflateRawSync, crc32 } = require("node:zlib");
 const fail = message => { throw new Error(message); };
@@ -70,7 +72,7 @@ try {
   let bytes = Buffer.from(workerData.bytes), rows;
   if (mime === "text/csv") {
     const { parse } = require(workerData.csv);
-    rows = parse(bytes, {
+    rows = parse(decodeCsvBytes(bytes), {
       relax_column_count: true, skip_empty_lines: !options.keepCsvEmptyLines,
       bom: !!options.bom, max_record_size: 1024 * 1024,
       on_record(record, context) {

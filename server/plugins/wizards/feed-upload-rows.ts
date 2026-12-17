@@ -1,5 +1,6 @@
 import { parse as parseCSV } from "csv-parse/sync";
 import * as XLSX from "xlsx";
+import { decodeCsvBytes } from "../../services/files/csv-encoding";
 
 /**
  * Parsing of a feed upload file into the Map step's metadata. A leaf (no
@@ -25,7 +26,7 @@ function filterEmptyColumns(rows: any[][]): any[][] {
 export function parseFileToRows(buffer: Buffer, mimeType: string): any[][] {
   let rows: any[][] = [];
   if (mimeType === "text/csv") {
-    rows = parseCSV(buffer, {
+    rows = parseCSV(decodeCsvBytes(buffer), {
       relax_column_count: true,
       skip_empty_lines: true,
     });
