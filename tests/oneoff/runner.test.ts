@@ -1,53 +1,88 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { state, db, columns } = vi.hoisted(() => {
-  const columns = {
-    id: { name: "id" },
-    configurationId: { name: "configurationId" },
-    pluginKind: { name: "pluginKind" },
-    pluginId: { name: "pluginId" },
-    operation: { name: "operation" },
-    status: { name: "status" },
-    mode: { name: "mode" },
-    input: { name: "input" },
-    triggeredBy: { name: "triggeredBy" },
-    heartbeatAt: { name: "heartbeatAt" },
-    startedAt: { name: "startedAt" },
-    completedAt: { name: "completedAt" },
-    output: { name: "output" },
-    confirmationHash: { name: "confirmationHash" },
-    confirmationUsedAt: { name: "confirmationUsedAt" },
-    cancelRequested: { name: "cancelRequested" },
-    progress: { name: "progress" },
-    checkpoint: { name: "checkpoint" },
-    error: { name: "error" },
+const { state, db, jobRunColumns, oneoffStateColumns } = vi.hoisted(() => {
+  const jobRunColumns = {
+    __table: "jobRuns",
+    id: { table: "jobRuns", name: "id" },
+    processId: { table: "jobRuns", name: "processId" },
+    kind: { table: "jobRuns", name: "kind" },
+    title: { table: "jobRuns", name: "title" },
+    configurationId: { table: "jobRuns", name: "configurationId" },
+    pluginKind: { table: "jobRuns", name: "pluginKind" },
+    pluginId: { table: "jobRuns", name: "pluginId" },
+    operation: { table: "jobRuns", name: "operation" },
+    status: { table: "jobRuns", name: "status" },
+    mode: { table: "jobRuns", name: "mode" },
+    triggeredBy: { table: "jobRuns", name: "triggeredBy" },
+    startedAt: { table: "jobRuns", name: "startedAt" },
+    updatedAt: { table: "jobRuns", name: "updatedAt" },
+    completedAt: { table: "jobRuns", name: "completedAt" },
+    output: { table: "jobRuns", name: "output" },
+    error: { table: "jobRuns", name: "error" },
+    statusNote: { table: "jobRuns", name: "statusNote" },
+    cancelRequested: { table: "jobRuns", name: "cancelRequested" },
+  };
+  const oneoffStateColumns = {
+    __table: "oneoffRunState",
+    runId: { table: "oneoffRunState", name: "runId" },
+    configurationId: { table: "oneoffRunState", name: "configurationId" },
+    pluginId: { table: "oneoffRunState", name: "pluginId" },
+    operation: { table: "oneoffRunState", name: "operation" },
+    input: { table: "oneoffRunState", name: "input" },
+    progress: { table: "oneoffRunState", name: "progress" },
+    checkpoint: { table: "oneoffRunState", name: "checkpoint" },
+    confirmationHash: { table: "oneoffRunState", name: "confirmationHash" },
+    confirmationUsedAt: { table: "oneoffRunState", name: "confirmationUsedAt" },
   };
   const state: {
     runs: any[];
+    states: any[];
     lockCalls: any[];
     nextId: number;
     beforeUpdate?: (values: any, condition: any) => void;
   } = {
     runs: [],
+    states: [],
     lockCalls: [],
     nextId: 1,
   };
+  function tableRows(table: any): any[] {
+    return table?.__table === "oneoffRunState" ? state.states : state.runs;
+  }
   const db: any = {
     execute: vi.fn(async (query: any) => {
       state.lockCalls.push(query);
       return {};
     }),
     select: vi.fn((projection?: any) => {
-      let rows = state.runs;
+      let rows: any[] = [];
+      let joined = false;
       const builder: any = {
-        from: () => builder,
+        from: (table: any) => {
+          rows = tableRows(table).map((r) => ({ [table.__table]: r, ...r }));
+          return builder;
+        },
+        innerJoin: (table: any) => {
+          joined = true;
+          const other = tableRows(table);
+          rows = rows.flatMap((row) => {
+            const match = table.__table === "jobRuns"
+              ? other.find((r) => r.id === row.oneoffRunState?.runId)
+              : other.find((r) => r.runId === row.jobRuns?.id);
+            return match ? [{ ...row, [table.__table]: match }] : [];
+          });
+          return builder;
+        },
         where: (condition: any) => {
-          rows = rows.filter((row) => matches(row, condition));
+          rows = rows.filter((row) => matches(row, condition, joined));
           return builder;
         },
         mapRows: (selected: any[]) => selected.map((row) => {
-          if (!projection) return row;
-          return Object.fromEntries(Object.entries(projection).map(([key, column]: any) => [key, row[column.name]]));
+          if (!projection) return joined ? row : (row.jobRuns ?? row.oneoffRunState ?? row);
+          return Object.fromEntries(Object.entries(projection).map(([key, column]: any) => {
+            const source = row[column.table] ?? row;
+            return [key, source[column.name]];
+          }));
         }),
         limit: async (count: number) => builder.mapRows(rows.slice(0, count)),
         then: (resolve: (value: any) => unknown, reject: (reason: unknown) => unknown) =>
@@ -55,24 +90,43 @@ const { state, db, columns } = vi.hoisted(() => {
       };
       return builder;
     }),
-    insert: vi.fn(() => ({
-      values: (values: any) => ({
-        returning: async () => {
-          const run = {
-            id: `oneoff-run-${state.nextId++}`,
-            startedAt: new Date(),
-            completedAt: null,
+    insert: vi.fn((table: any) => ({
+      values: (values: any) => {
+        if (table?.__table === "oneoffRunState") {
+          const entry = {
             confirmationUsedAt: null,
-            cancelRequested: false,
+            confirmationHash: null,
+            checkpoint: null,
+            progress: null,
             ...values,
           };
-          state.runs.push(run);
-          return [run];
-        },
-      }),
+          state.states.push(entry);
+          return {
+            returning: async () => [entry],
+            then: (resolve: (value: any) => unknown, reject: (reason: unknown) => unknown) =>
+              Promise.resolve([entry]).then(resolve, reject),
+          };
+        }
+        const now = values.startedAt ?? new Date();
+        const run = {
+          id: `oneoff-run-${state.nextId++}`,
+          startedAt: now,
+          updatedAt: values.updatedAt ?? now,
+          completedAt: null,
+          cancelRequested: false,
+          ...values,
+        };
+        state.runs.push(run);
+        return {
+          returning: async () => [run],
+          then: (resolve: (value: any) => unknown, reject: (reason: unknown) => unknown) =>
+            Promise.resolve([run]).then(resolve, reject),
+        };
+      },
     })),
-    update: vi.fn(() => ({
+    update: vi.fn((table: any) => ({
       set: (values: any) => {
+        const targetRows = tableRows(table);
         const builder: any = {
           returning: async (projection: any) => {
             const updated = builder.updated;
@@ -80,11 +134,13 @@ const { state, db, columns } = vi.hoisted(() => {
               Object.entries(projection).map(([key, column]: any) => [key, row[column.name]]),
             ));
           },
+          then: (resolve: (value: any) => unknown, reject: (reason: unknown) => unknown) =>
+            Promise.resolve(builder.updated).then(resolve, reject),
         };
         builder.where = (condition: any) => {
           builder.condition = condition;
           state.beforeUpdate?.(values, condition);
-          const updated = state.runs.filter((row) => matches(row, condition));
+          const updated = targetRows.filter((row) => matches(row, condition, false));
           builder.updated = updated;
           updated.forEach((row) => Object.assign(row, values));
           return builder;
@@ -93,28 +149,23 @@ const { state, db, columns } = vi.hoisted(() => {
       },
     })),
   };
-  function matches(row: any, condition: any): boolean {
+  function matches(row: any, condition: any, joined: boolean): boolean {
     if (!condition) return true;
-    if (condition.kind === "and") return condition.parts.every((part: any) => matches(row, part));
-    if (condition.kind === "or") return condition.parts.some((part: any) => matches(row, part));
-    const actual = row[condition.column.name];
+    if (condition.kind === "and") return condition.parts.every((part: any) => matches(row, part, joined));
+    if (condition.kind === "or") return condition.parts.some((part: any) => matches(row, part, joined));
+    const source = joined ? row[condition.column.table] : (row[condition.column.table] ?? row);
+    const actual = source?.[condition.column.name];
     if (condition.kind === "eq") return actual === condition.value;
     if (condition.kind === "isNull") return actual == null;
     if (condition.kind === "lt") return actual != null && actual < condition.value;
-    if (condition.kind === "gte") {
-      // The SQL compares raw wall-clock timestamps in the database session,
-      // not the Date object Drizzle returned after interpreting them as UTC.
-      if (!condition.value.strings.join("").includes("LOCALTIMESTAMP - INTERVAL '10 minutes'")) {
-        throw new Error("Confirmation freshness must be checked in the database session");
-      }
-      return (row.databaseStartedAt ?? actual) >= new Date(Date.now() - 10 * 60_000);
-    }
+    if (condition.kind === "gte") return actual != null && actual >= condition.value;
+    if (condition.kind === "inArray") return Array.isArray(condition.value) && condition.value.includes(actual);
     return false;
   }
-  return { state, db, columns };
+  return { state, db, jobRunColumns, oneoffStateColumns };
 });
 
-vi.mock("@shared/schema", () => ({ jobRuns: columns }));
+vi.mock("@shared/schema", () => ({ jobRuns: jobRunColumns, oneoffRunState: oneoffStateColumns }));
 vi.mock("../../server/storage/db", () => ({ db }));
 vi.mock("../../server/storage/transaction-context", async () => (await import("../storage/fixtures/storage-mocks")).createTransactionContextMock({
   getClient: () => db,
@@ -124,54 +175,46 @@ vi.mock("../../server/storage/transaction-context", async () => (await import(".
 vi.mock("../../server/middleware/request-context", () => ({
   requestContext: { run: (_context: unknown, fn: () => unknown) => fn() },
 }));
-const asyncTaskMocks = vi.hoisted(() => ({
-  startCalls: [] as Array<{ options: any; taskId: string; controller: AbortController; progressUpdates: any[] }>,
+const jobRunMocks = vi.hoisted(() => ({
+  startCalls: [] as Array<{ options: any; runId: string; controller: AbortController; progressUpdates: any[] }>,
   cancelLocalCalls: [] as string[],
-  requestCancelCalls: [] as string[],
 }));
-vi.mock("../../server/storage/registry", () => ({
-  getStorage: () => ({
-    requestCancel: async (id: string) => { asyncTaskMocks.requestCancelCalls.push(id); return null; },
-    getLatestByEntity: async () => null,
-  }),
-}));
-vi.mock("../../server/storage/system/async-tasks", () => ({
-  asyncTasksStorage: {},
-}));
-vi.mock("../../server/services/async-tasks", () => {
-  class AsyncTaskCanceledError extends Error {
-    readonly code = "ASYNC_TASK_CANCELED";
-    constructor(message = "Async task was canceled") { super(message); this.name = "AsyncTaskCanceledError"; }
+vi.mock("../../server/services/job-runs", () => {
+  class JobRunCancelledError extends Error {
+    readonly code = "JOB_RUN_CANCELLED";
+    constructor(message = "Job run was cancelled") { super(message); this.name = "JobRunCancelledError"; }
   }
   return {
-    AsyncTaskCanceledError,
-    cancelLocalAsyncTask: (taskId: string) => {
-      asyncTaskMocks.cancelLocalCalls.push(taskId);
-      const entry = asyncTaskMocks.startCalls.find((c) => c.taskId === taskId);
+    JobRunCancelledError,
+    ensureLocalProcessId: async () => "00000000-0000-4000-8000-000000000001",
+    cancelLocalJobRun: (runId: string) => {
+      jobRunMocks.cancelLocalCalls.push(runId);
+      const entry = jobRunMocks.startCalls.find((c) => c.runId === runId);
       if (entry && !entry.controller.signal.aborted) {
-        entry.controller.abort(new AsyncTaskCanceledError());
+        entry.controller.abort(new JobRunCancelledError());
         return true;
       }
       return false;
     },
-    startAsyncTask: async (options: any, fn: (ctx: any) => Promise<unknown>) => {
-      const taskId = `async-task-${asyncTaskMocks.startCalls.length + 1}`;
+    startJobRun: async (options: any, fn: (ctx: any) => Promise<unknown>) => {
+      const runId = options.existingRunId ?? `job-run-${jobRunMocks.startCalls.length + 1}`;
       const controller = new AbortController();
       const progressUpdates: any[] = [];
-      asyncTaskMocks.startCalls.push({ options, taskId, controller, progressUpdates });
+      jobRunMocks.startCalls.push({ options, runId, controller, progressUpdates });
       const ctx = {
-        taskId,
+        runId,
         signal: controller.signal,
-        isCanceled: () => controller.signal.aborted,
-        checkCanceled: () => { if (controller.signal.aborted) throw new AsyncTaskCanceledError(); },
+        isCancelled: () => controller.signal.aborted,
+        checkCancelled: () => { if (controller.signal.aborted) throw new JobRunCancelledError(); },
         progress: (u: any) => { progressUpdates.push(u); },
+        setOutput: () => {},
       };
       const promise = new Promise<void>((resolve) => {
         setImmediate(() => {
           void Promise.resolve(fn(ctx)).catch(() => {}).finally(() => resolve());
         });
       });
-      return { taskId, promise };
+      return { runId, promise };
     },
   };
 });
@@ -180,6 +223,7 @@ vi.mock("drizzle-orm", () => ({
   or: (...parts: any[]) => ({ kind: "or", parts }),
   eq: (column: any, value: any) => ({ kind: "eq", column, value }),
   gte: (column: any, value: any) => ({ kind: "gte", column, value }),
+  inArray: (column: any, value: any[]) => ({ kind: "inArray", column, value }),
   isNull: (column: any) => ({ kind: "isNull", column }),
   lt: (column: any, value: any) => ({ kind: "lt", column, value }),
   sql: Object.assign((strings: TemplateStringsArray, ...values: any[]) => ({ strings, values }), {
@@ -222,9 +266,12 @@ function plugin(overrides: Partial<OneoffPlugin> = {}): OneoffPlugin {
 
 beforeEach(() => {
   state.runs.length = 0;
+  state.states.length = 0;
   state.lockCalls.length = 0;
   state.nextId = 1;
   state.beforeUpdate = undefined;
+  jobRunMocks.startCalls.length = 0;
+  jobRunMocks.cancelLocalCalls.length = 0;
   vi.clearAllMocks();
 });
 
@@ -286,28 +333,20 @@ describe("Oneoff runner authorization and lifecycle", () => {
     expect(state.lockCalls.length).toBeGreaterThan(0);
   });
 
-  it("accepts a fresh site-local timestamp even when Drizzle reads it seven hours old", async () => {
+  it("accepts a fresh confirmation and rejects one older than ten minutes", async () => {
     const registered = plugin();
-    const approved = await preflightOneoff(config, registered, "inspect", {}, "actor");
-    const preflight = state.runs.find((run) => run.id === approved.runId);
-    // PostgreSQL's local timestamp still represents a fresh row to its own
-    // session; the app receives a Date shifted by the site's UTC offset.
-    preflight.databaseStartedAt = new Date();
-    preflight.startedAt = new Date(Date.now() - 7 * 60 * 60_000);
-    await startOneoff(config, registered, "inspect", {}, approved.confirmationToken, "actor");
+    const fresh = await preflightOneoff(config, registered, "inspect", {}, "actor");
+    await startOneoff(config, registered, "inspect", {}, fresh.confirmationToken, "actor");
     await waitFor(() => state.runs.at(-1)?.status !== "running");
     expect(state.runs.at(-1)?.status).toBe("success");
-  });
 
-  it("still rejects a confirmation after ten minutes in the database clock", async () => {
-    const registered = plugin();
-    const approved = await preflightOneoff(config, registered, "inspect", {}, "actor");
-    const preflight = state.runs.find((run) => run.id === approved.runId);
-    preflight.startedAt = new Date(Date.now() - 7 * 60 * 60_000);
-    preflight.databaseStartedAt = new Date(Date.now() - 10 * 60_000 - 1000);
-    await expect(startOneoff(config, registered, "inspect", {}, approved.confirmationToken, "actor"))
+    const stale = await preflightOneoff(config, registered, "inspect", {}, "actor");
+    const preflight = state.runs.find((run) => run.id === stale.runId);
+    const preflightState = state.states.find((s) => s.runId === stale.runId);
+    preflight.startedAt = new Date(Date.now() - 10 * 60_000 - 1000);
+    await expect(startOneoff(config, registered, "inspect", {}, stale.confirmationToken, "actor"))
       .rejects.toMatchObject({ statusCode: 409 });
-    expect(preflight.confirmationUsedAt).toBeNull();
+    expect(preflightState.confirmationUsedAt).toBeNull();
   });
 
   it("invalidates an older approval when a second preflight has the same row count", async () => {
@@ -445,10 +484,10 @@ describe("Oneoff runner authorization and lifecycle", () => {
     const pending = preflightOneoff(config, registered, "inspect", {}, "actor");
     await hasEntered;
     const claim = state.runs[0];
-    const initialHeartbeat = claim.heartbeatAt.getTime();
+    const initialHeartbeat = claim.updatedAt.getTime();
     try {
       await vi.advanceTimersByTimeAsync(65_000);
-      expect(claim.heartbeatAt.getTime()).toBeGreaterThan(initialHeartbeat);
+      expect(claim.updatedAt.getTime()).toBeGreaterThan(initialHeartbeat);
       await expect(preflightOneoff(config, registered, "inspect", {}, "second-actor"))
         .rejects.toMatchObject({ statusCode: 409, message: "Another run for this plugin is active" });
       expect(claim.status).toBe("running");
@@ -464,8 +503,8 @@ describe("Oneoff runner authorization and lifecycle", () => {
     const checked = await preflightOneoff(
       config, registered, "inspect", { z: { beta: 2, alpha: 1 }, a: 3 }, "actor",
     );
-    const preflight = state.runs.find((run) => run.id === checked.runId);
-    preflight.input = { input: { a: 3, z: { alpha: 1, beta: 2 } }, action: "inspect" };
+    const preflightState = state.states.find((s) => s.runId === checked.runId);
+    preflightState.input = { input: { a: 3, z: { alpha: 1, beta: 2 } }, action: "inspect" };
     await startOneoff(
       config, registered, "inspect", { z: { beta: 2, alpha: 1 }, a: 3 },
       checked.confirmationToken, "actor",
@@ -477,7 +516,7 @@ describe("Oneoff runner authorization and lifecycle", () => {
   it("serializes claims and refuses another active plugin run", async () => {
     state.runs.push({
       id: "active-run", pluginKind: "oneoff", pluginId: "test-plugin", status: "running",
-      startedAt: new Date(), heartbeatAt: new Date(),
+      startedAt: new Date(), updatedAt: new Date(),
     });
     await expect(preflightOneoff(config, plugin(), "inspect", {}, "actor"))
       .rejects.toBeInstanceOf(OneoffRefusal);
@@ -509,7 +548,7 @@ describe("Oneoff runner authorization and lifecycle", () => {
   it("interrupts stale runs and sanitizes execution failures", async () => {
     const stale: any = {
       id: "stale-run", pluginKind: "oneoff", pluginId: "test-plugin", status: "running",
-      startedAt: new Date(Date.now() - 120_000), heartbeatAt: new Date(Date.now() - 120_000),
+      startedAt: new Date(Date.now() - 120_000), updatedAt: new Date(Date.now() - 120_000),
     };
     state.runs.push(stale);
     await interruptStaleOneoffRuns();
@@ -532,8 +571,8 @@ describe("Oneoff runner authorization and lifecycle", () => {
     expect(await oneoffActiveRun("test-plugin")).toBeUndefined();
   });
 
-  it("bridges oneoff progress and harness-initiated cancellation through async tasks", async () => {
-    asyncTaskMocks.startCalls.length = 0;
+  it("attaches oneoff progress and harness-initiated cancellation onto the same job_runs row", async () => {
+    jobRunMocks.startCalls.length = 0;
     let resume!: () => void;
     const waiting = new Promise<void>((resolve) => { resume = resolve; });
     const registered = plugin({
@@ -554,17 +593,15 @@ describe("Oneoff runner authorization and lifecycle", () => {
     });
     const preflight = await preflightOneoff(config, registered, "batch", {}, "actor");
     const run = await startOneoff(config, registered, "batch", {}, preflight.confirmationToken, "actor");
-    expect(run.asyncTaskId).toBe("async-task-1");
     await waiting;
-    const taskCall = asyncTaskMocks.startCalls[0];
-    expect(taskCall.options.entityType).toBe("oneoff_run");
-    expect(taskCall.options.entityId).toBe(run.id);
+    const taskCall = jobRunMocks.startCalls[0];
+    expect(taskCall.options.existingRunId).toBe(run.id);
     expect(taskCall.progressUpdates).toContainEqual({
       totalCount: 10,
       completeCount: 3,
       statusNote: "processing (3/10)",
     });
-    // Simulate cancellation initiated from /config/async-tasks via the harness AbortSignal
+    // Simulate cancellation initiated from /config/job-runs via the harness AbortSignal
     taskCall.controller.abort();
     await new Promise((r) => setTimeout(r, 20));
     const stored = state.runs.find((item) => item.id === run.id)!;

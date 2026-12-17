@@ -3,7 +3,7 @@ import { storage } from "../../../../../../server/storage";
 import { fileSystemService } from "../../../../../../server/services/files";
 import { insertFileSchema } from "@shared/schema";
 import { logger } from "../../../../../../server/logger";
-import { AsyncTaskCanceledError, startAsyncTask } from "../../../../../../server/services/async-tasks";
+import { JobRunCancelledError, startJobRun } from "../../../../../../server/services/job-runs";
 import { sendInapp } from "../../../../../../server/services/comm/senders/inapp";
 import { sendEmail } from "../../../../../../server/services/comm/senders/email";
 import { isMaintenanceModeError } from "../../../../../../server/services/maintenance-flag";
@@ -129,13 +129,13 @@ export function registerBtuScraperImportRoutes(
           },
         });
 
-        const { taskId } = await startAsyncTask(
+        const { runId } = await startJobRun(
           {
             kind: "btu.scraper-import",
             title: `BTU Cardcheck Scraper Import (${pendingCardchecks.length} records)`,
             entityType: "wizard",
             entityId: wizardId,
-            createdByUserId: (req as any).user?.dbUser?.id ?? null,
+            triggeredBy: (req as any).user?.dbUser?.id ?? null,
             totalCount: pendingCardchecks.length,
             statusNote: "Starting...",
           },
@@ -161,7 +161,7 @@ export function registerBtuScraperImportRoutes(
             };
 
             for (let i = 0; i < pendingCardchecks.length; i++) {
-              taskCtx.checkCanceled();
+              taskCtx.checkCancelled();
               taskCtx.progress({
                 totalCount: pendingCardchecks.length,
                 completeCount: i,
@@ -382,7 +382,7 @@ export function registerBtuScraperImportRoutes(
             } catch (clearErr) {
               logger.warn('Failed to update wizard error state', { error: clearErr });
             }
-            if (error instanceof AsyncTaskCanceledError) throw error;
+            if (error instanceof JobRunCancelledError) throw error;
             throw error;
           } finally {
             if (sessionId) {
@@ -395,7 +395,7 @@ export function registerBtuScraperImportRoutes(
           message: "Processing started in background",
           status: "processing",
           total: pendingCardchecks.length,
-          asyncTaskId: taskId,
+          jobRunId: runId,
         });
       } catch (error) {
         logger.error('Scraper process endpoint error', { error });

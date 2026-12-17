@@ -3,7 +3,7 @@ import type { Wizard } from "@shared/schema";
 import { storage } from "../../storage";
 import { logger } from "../../logger";
 import { acquireWizardProcessLock, withWizardProcessWrite } from "../../storage/wizard-process-lock";
-import { AsyncTaskCanceledError, startAsyncTask } from "../../services/async-tasks";
+import { JobRunCancelledError, startJobRun } from "../../services/job-runs";
 import type { WizardStepContext, WizardStepHandler } from "./types";
 import { validationProgressWriter } from "./validation-run";
 
@@ -39,9 +39,9 @@ export async function startProcessRun(
     }, true, {}, undefined, lease.backendPid, wizard.type, "process-once"));
     if (!started) { await lease.release(); return false; }
     unsaved.delete(wizard.id);
-    let taskId: string;
+    let jobRunId: string;
     try {
-      const startedTask = await startAsyncTask(
+      const startedRun = await startJobRun(
       {
         kind: `wizard.process.${wizard.type}`,
         title: `${wizard.type}: ${step.name}`,
@@ -60,7 +60,7 @@ export async function startProcessRun(
         let outcome = "unsaved";
         const assertOwned = () => {
           if (ownershipLost || !lease.isHeld?.()) throw new Error("Process ownership lost");
-          taskCtx.checkCanceled();
+          taskCtx.checkCancelled();
         };
         const writer = validationProgressWriter(async patch => {
           if (ownershipLost || !lease.isHeld?.()) throw new Error("Process ownership lost");
@@ -109,7 +109,7 @@ export async function startProcessRun(
         try {
           const ctx = makeContext(started, runId);
           ctx.signal = taskCtx.signal;
-          ctx.asyncTaskId = taskCtx.taskId;
+          ctx.asyncTaskId = taskCtx.runId;
           ctx.processRun = {
             runId, assertOwned,
             phase(next) {
@@ -127,7 +127,7 @@ export async function startProcessRun(
               taskCtx.progress({ totalCount: 100, completeCount: Math.round(percentComplete), statusNote: phase });
             }
           };
-          logger.info("Process admitted", { service: SERVICE, wizardId: wizard.id, runId, protocol, asyncTaskId: taskCtx.taskId });
+          logger.info("Process admitted", { service: SERVICE, wizardId: wizard.id, runId, protocol, jobRunId: taskCtx.runId });
           const out = await step.run!(ctx);
           finished = true;
           writer.stop();
@@ -144,7 +144,7 @@ export async function startProcessRun(
           });
         } catch (err) {
           writer.stop();
-          const canceled = err instanceof AsyncTaskCanceledError || taskCtx.isCanceled();
+          const canceled = err instanceof JobRunCancelledError || taskCtx.isCancelled();
           logger.error("Process execution or persistence failed", { service: SERVICE, wizardId: wizard.id, runId,
             protocol, phase, processed, total, executionFinished: finished, canceled });
           const message = canceled
@@ -160,7 +160,7 @@ export async function startProcessRun(
             if (unsaved.size > 100) unsaved.delete(unsaved.keys().next().value!);
             logger.error("Process terminal status unsaved", { service: SERVICE, wizardId: wizard.id, runId, protocol, phase });
           }
-          throw canceled ? new AsyncTaskCanceledError("Processing canceled") : err;
+          throw canceled ? new JobRunCancelledError("Processing cancelled") : err;
         } finally {
           writer.stop();
           clearInterval(heartbeat);
@@ -172,7 +172,7 @@ export async function startProcessRun(
         }
       },
       );
-      taskId = startedTask.taskId;
+      jobRunId = startedRun.runId;
     } catch (startErr) {
       await withWizardProcessWrite(() =>
         storage.wizards.writeStepProgress(wizard.id, step.id, runId, {
@@ -186,7 +186,7 @@ export async function startProcessRun(
       throw startErr;
     }
     await withWizardProcessWrite(() =>
-      storage.wizards.writeStepProgress(wizard.id, step.id, runId, { asyncTaskId: taskId }, false, {}, undefined, lease.backendPid),
+      storage.wizards.writeStepProgress(wizard.id, step.id, runId, { asyncTaskId: jobRunId }, false, {}, undefined, lease.backendPid),
     ).catch(() => {});
     return true;
   } catch (error) {

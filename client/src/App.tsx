@@ -249,9 +249,9 @@ const DefaultPolicyPage = lazy(() => import("@/pages/config/default-policy"));
 const LogsPage = lazy(() => import("@/pages/config/logs"));
 const LogRetentionPage = lazy(() => import("@/pages/config/log-retention"));
 const ProcessesPage = lazy(() => import("@/pages/config/processes"));
-const AsyncTasksPage = lazy(() => import("@/pages/config/async-tasks"));
-const AsyncTasksHistoryPage = lazy(() =>
-  import("@/pages/config/async-tasks").then((m) => ({ default: m.AsyncTasksHistoryPage }))
+const JobRunsPage = lazy(() => import("@/pages/config/job-runs"));
+const JobRunsHistoryPage = lazy(() =>
+  import("@/pages/config/job-runs").then((m) => ({ default: m.JobRunsHistoryPage }))
 );
 const ComponentsConfigPage = lazy(() => import("@/pages/config/components"));
 const LedgerSettingsPage = lazy(() => import("@/pages/config/ledger/settings"));
@@ -2417,41 +2417,61 @@ function Router() {
         </ProtectedRoute>
       </Route>
 
-      <Route path="/config/async-tasks">
+      <Route path="/config/job-runs">
         <ProtectedRoute permission="admin">
           <AuthenticatedLayout>
             <ConfigurationLayout>
-              <AsyncTasksPage />
+              <JobRunsPage />
             </ConfigurationLayout>
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
 
-      <Route path="/config/async-tasks/error">
+      <Route path="/config/job-runs/error">
         <ProtectedRoute permission="admin">
           <AuthenticatedLayout>
             <ConfigurationLayout>
-              <AsyncTasksHistoryPage status="error" />
+              <JobRunsHistoryPage status="error" />
             </ConfigurationLayout>
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
 
-      <Route path="/config/async-tasks/canceled">
+      <Route path="/config/job-runs/interrupted">
         <ProtectedRoute permission="admin">
           <AuthenticatedLayout>
             <ConfigurationLayout>
-              <AsyncTasksHistoryPage status="canceled" />
+              <JobRunsHistoryPage status="interrupted" />
             </ConfigurationLayout>
           </AuthenticatedLayout>
         </ProtectedRoute>
       </Route>
 
-      <Route path="/config/async-tasks/complete">
+      <Route path="/config/job-runs/cancelled">
         <ProtectedRoute permission="admin">
           <AuthenticatedLayout>
             <ConfigurationLayout>
-              <AsyncTasksHistoryPage status="complete" />
+              <JobRunsHistoryPage status="cancelled" />
+            </ConfigurationLayout>
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/config/job-runs/skipped">
+        <ProtectedRoute permission="admin">
+          <AuthenticatedLayout>
+            <ConfigurationLayout>
+              <JobRunsHistoryPage status="skipped" />
+            </ConfigurationLayout>
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/config/job-runs/success">
+        <ProtectedRoute permission="admin">
+          <AuthenticatedLayout>
+            <ConfigurationLayout>
+              <JobRunsHistoryPage status="success" />
             </ConfigurationLayout>
           </AuthenticatedLayout>
         </ProtectedRoute>

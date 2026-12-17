@@ -1,7 +1,7 @@
 import type { Wizard } from "@shared/schema";
 import { storage } from "../../storage";
 import { acquireWizardValidationLock, withWizardValidationWrite } from "../../storage/wizard-validation-lock";
-import { AsyncTaskCanceledError, startAsyncTask } from "../../services/async-tasks";
+import { JobRunCancelledError, startJobRun } from "../../services/job-runs";
 import { logger } from "../../logger";
 import { randomUUID } from "node:crypto";
 import type { WizardStepContext, WizardStepHandler } from "./types";
@@ -69,9 +69,9 @@ export async function startValidationRun(
     }, true, {}, undefined, undefined, wizard.type, "validation-lease"));
     if (!started) { await lease.release(); return false; }
     unsaved.delete(wizard.id);
-    let taskId: string;
+    let jobRunId: string;
     try {
-      const startedTask = await startAsyncTask(
+      const startedRun = await startJobRun(
       {
         kind: `wizard.validate.${wizard.type}`,
         title: `${wizard.type}: ${step.name}`,
@@ -113,7 +113,7 @@ export async function startValidationRun(
         try {
           const ctx = makeContext(started, runId);
           ctx.signal = taskCtx.signal;
-          ctx.asyncTaskId = taskCtx.taskId;
+          ctx.asyncTaskId = taskCtx.runId;
           ctx.reportProgress = async (percentComplete, details) => {
             writer.report({ percentComplete, ...details });
             if (details?.total && details.total > 0) {
@@ -137,7 +137,7 @@ export async function startValidationRun(
           taskCtx.progress({ totalCount: 100, completeCount: 100, statusNote: "Validation complete" });
         } catch (error) {
           writer.stop();
-          const canceled = error instanceof AsyncTaskCanceledError || taskCtx.isCanceled();
+          const canceled = error instanceof JobRunCancelledError || taskCtx.isCancelled();
           if (error instanceof ValidationPhaseError) failingPhase = error.phase;
           // Never log row validation messages or underlying transport errors:
           // these may contain sensitive row values or connection credentials.
@@ -158,7 +158,7 @@ export async function startValidationRun(
             if (unsaved.size > 100) unsaved.delete(unsaved.keys().next().value!);
             logger.error("Validation terminal status could not be saved after retries", { service: SERVICE, wizardId: wizard.id, runId });
           }
-          throw canceled ? new AsyncTaskCanceledError("Validation canceled") : error;
+          throw canceled ? new JobRunCancelledError("Validation cancelled") : error;
         } finally {
           writer.stop();
           clearInterval(heartbeat);
@@ -167,7 +167,7 @@ export async function startValidationRun(
         }
       },
       );
-      taskId = startedTask.taskId;
+      jobRunId = startedRun.runId;
     } catch (startErr) {
       await withWizardValidationWrite(() =>
         storage.wizards.writeStepProgress(wizard.id, step.id, runId, {
@@ -179,7 +179,7 @@ export async function startValidationRun(
       throw startErr;
     }
     await withWizardValidationWrite(() =>
-      storage.wizards.writeStepProgress(wizard.id, step.id, runId, { asyncTaskId: taskId }),
+      storage.wizards.writeStepProgress(wizard.id, step.id, runId, { asyncTaskId: jobRunId }),
     ).catch(() => {});
     return true;
   } catch (error) {

@@ -44,7 +44,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { oneoffInputRenderers } from "./oneoff-input-registry";
 import { oneoffDashboards } from "./oneoff-dashboard-registry";
-import { AsyncTaskProgress } from "@/components/async-tasks/AsyncTaskProgress";
+import { JobRunProgress } from "@/components/job-runs/JobRunProgress";
 
 type OneoffConfig = { id: string; pluginId: string; enabled: boolean; name: string };
 type OneoffAction = {
@@ -64,7 +64,7 @@ type OneoffRun = {
   error: string | null;
   progress: unknown;
   input: unknown;
-  asyncTaskId?: string;
+  jobRunId?: string;
 };
 type StatusResponse = {
   rowCount: number;
@@ -142,7 +142,6 @@ export default function OneoffAdminPage({ initialPluginId }: { initialPluginId?:
   const [prepared, setPrepared] = useState<PreparedRun | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [selectedRun, setSelectedRun] = useState<string | null>(null);
-  const [selectedAsyncTaskId, setSelectedAsyncTaskId] = useState<string | null>(null);
   const [jsonInput, setJsonInput] = useState("{}");
   const submittingRef = useRef(false);
 
@@ -208,12 +207,6 @@ export default function OneoffAdminPage({ initialPluginId }: { initialPluginId?:
   });
 
   const activeId = activeRunId(statusQuery.data?.activeRun);
-  const activeRunAsyncTaskId = statusQuery.data?.activeRun &&
-    typeof statusQuery.data.activeRun === "object" &&
-    "asyncTaskId" in statusQuery.data.activeRun &&
-    typeof statusQuery.data.activeRun.asyncTaskId === "string"
-      ? statusQuery.data.activeRun.asyncTaskId
-      : undefined;
   const activeOperation = statusQuery.data?.activeRun &&
     typeof statusQuery.data.activeRun === "object" &&
     "operation" in statusQuery.data.activeRun
@@ -247,12 +240,11 @@ export default function OneoffAdminPage({ initialPluginId }: { initialPluginId?:
         action: variables.actionId,
         input: variables.input,
         ...(variables.result.confirmationToken ? { confirmationToken: variables.result.confirmationToken } : {}),
-      }) as Promise<{ runId: string; asyncTaskId?: string }>;
+      }) as Promise<{ runId: string; jobRunId?: string }>;
     },
-    onSuccess: ({ runId, asyncTaskId }) => {
+    onSuccess: ({ runId }) => {
       submittingRef.current = false;
       setSelectedRun(runId);
-      setSelectedAsyncTaskId(asyncTaskId ?? null);
       setConfirmOpen(false);
       setPrepared(null);
       void historyQuery.refetch();
@@ -275,13 +267,11 @@ export default function OneoffAdminPage({ initialPluginId }: { initialPluginId?:
   });
 
   const currentRun = runQuery.data;
-  const liveAsyncTaskId = activeRunAsyncTaskId ?? currentRun?.asyncTaskId ?? (activeId ? selectedAsyncTaskId ?? undefined : undefined);
   const selectConfig = (value: string) => {
     invalidatePreflight();
     setSelectedId(value);
     setActionId("");
     setSelectedRun(null);
-    setSelectedAsyncTaskId(null);
     setInput({});
     setJsonInput("{}");
   };
@@ -496,9 +486,9 @@ export default function OneoffAdminPage({ initialPluginId }: { initialPluginId?:
                 </div>
                 {activeId ? (
                   <div className="space-y-3 rounded-xl border border-[#ddc5ae] bg-[#fbf6f0] p-4">
-                    {liveAsyncTaskId && activeOperation !== "preflight" ? (
-                      <AsyncTaskProgress
-                        taskId={liveAsyncTaskId}
+                    {activeOperation !== "preflight" ? (
+                      <JobRunProgress
+                        runId={activeId}
                         compact
                         showCancel
                         onCancelRequested={() => {

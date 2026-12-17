@@ -13,7 +13,7 @@ import { CronOwnership } from "./ownership";
 import { CronExecutionLock, CronExecutionLost } from "./execution-lock";
 import { assertCronExecutionAllowed, getCronExecutionPolicy } from "./execution-policy";
 import { tryAcquireAppWriteFence } from "../../../services/app-write-fence";
-import { AsyncTaskCanceledError, runAsyncTask } from "../../../services/async-tasks";
+import { ensureLocalProcessId, JobRunCancelledError, runJobRun } from "../../../services/job-runs";
 
 /**
  * Normalized view of a cron job the scheduler operates on, projected from a
@@ -250,13 +250,20 @@ export class CronScheduler {
     // manual runs and direct callers all refuse before any side effect.
     assertCronExecutionAllowed();
     const startedAt = new Date();
+    const plugin = cronPluginRegistry.get(job.name);
+    const processId = await ensureLocalProcessId().catch(() => null);
     const runDetails = {
+      processId,
+      kind: `cron.${job.name}`,
+      title: plugin?.metadata.name ?? job.name,
       configurationId: job.configurationId,
       pluginKind: "cron" as const,
       pluginId: job.name,
       operation: "execute",
       mode,
       triggeredBy: triggeredBy || null,
+      startedAt,
+      statusNote: mode === "test" ? "Running (test mode)" : "Running",
     };
 
     // Taken before the execution lock or any "running" record. The skipped
@@ -266,6 +273,7 @@ export class CronScheduler {
     if (!fenceLease) {
       const run = await storage.jobRuns.create({
         ...runDetails, status: "skipped", completedAt: new Date(),
+        statusNote: "Deferred: S1 sync write fence is active",
         output: JSON.stringify({ message: "Deferred: S1 sync write fence is active", reason: "s1-sync-deferred" }),
       });
       logger.info(`Job deferred by S1 sync: ${job.name}`, {
@@ -289,6 +297,7 @@ export class CronScheduler {
         })
         : await storage.jobRuns.create({
           ...runDetails, status: "skipped", completedAt: new Date(),
+          statusNote: "Skipped: job already running.",
           output: JSON.stringify({ message: "Skipped: job already running." }),
         });
       runId = run.id;
@@ -304,6 +313,7 @@ export class CronScheduler {
         if (isManual || authorized()) return false;
         await executionLock!.whileOwned(owner => storage.jobRuns.update(run.id, {
           status: "skipped", completedAt: new Date(),
+          statusNote: "Skipped: automatic scheduling authority changed before execution.",
           output: JSON.stringify({ message: "Skipped: automatic scheduling authority changed before execution." }),
         }, owner));
         return true;
@@ -312,8 +322,6 @@ export class CronScheduler {
         await skipLostOwnership();
         return runId;
       }
-      // Get the plugin to access default settings + component gating
-      const plugin = cronPluginRegistry.get(job.name);
 
       // Check if job requires a component that is disabled
       const requiredComponent = plugin?.metadata.requiredComponent;
@@ -332,6 +340,7 @@ export class CronScheduler {
           await executionLock.whileOwned(owner => storage.jobRuns.update(run.id, {
             status: 'skipped',
             completedAt: new Date(),
+            statusNote: skipMessage,
             output: JSON.stringify({ message: skipMessage, requiredComponent }),
           }, owner));
 
@@ -356,14 +365,13 @@ export class CronScheduler {
         await skipLostOwnership();
         return runId;
       }
-      const { result: summary } = await runAsyncTask(
+      const { result: summary } = await runJobRun(
         {
-          kind: `cron.${job.name}`,
-          title: plugin?.metadata.name ?? job.name,
-          entityType: "cron_job_run",
-          entityId: run.id,
-          createdByUserId: triggeredBy ?? null,
-          statusNote: mode === "test" ? "Running (test mode)" : "Running",
+          existingRunId: run.id,
+          manageTerminal: false,
+          kind: runDetails.kind,
+          title: runDetails.title,
+          statusNote: runDetails.statusNote,
         },
         async (taskCtx) => {
           const pluginResult = await Promise.race([
@@ -379,7 +387,7 @@ export class CronScheduler {
                 settings: mergedSettings,
                 signal: taskCtx.signal,
                 reportProgress: taskCtx.progress,
-                asyncTaskId: taskCtx.taskId,
+                jobRunId: taskCtx.runId,
                 execution: {
                   assertOwned: () => lock.assertOwned(),
                   inTransaction: (work) =>
@@ -411,12 +419,18 @@ export class CronScheduler {
         summary,
       };
 
-      // Update run as successful
-      await lock.whileOwned(owner => storage.jobRuns.update(run.id, {
-        status: 'success',
-        completedAt: new Date(),
-        output: JSON.stringify(outputData),
-      }, owner));
+      // Update run as successful and advance the dedicated scheduler watermark
+      await lock.whileOwned(async owner => {
+        await storage.jobRuns.update(run.id, {
+          status: 'success',
+          completedAt: new Date(),
+          statusNote: summary.message ?? null,
+          output: JSON.stringify(outputData),
+        }, owner);
+        if (mode === "live") {
+          await storage.jobRuns.recordCronLiveSuccess(job.configurationId, startedAt, owner);
+        }
+      });
       lock.assertOwned();
 
       logger.info(`Job completed successfully: ${job.name}`, {
@@ -432,14 +446,16 @@ export class CronScheduler {
       const errorMessage = error instanceof Error ? error.message : String(error);
 
       const failure = {
-        status:
+        status: (
           error instanceof CronExecutionLost
             ? "interrupted"
-            : error instanceof AsyncTaskCanceledError
+            : error instanceof JobRunCancelledError
               ? "cancelled"
-              : "error",
+              : "error"
+        ) as "interrupted" | "cancelled" | "error",
         completedAt: new Date(),
         error: errorMessage,
+        statusNote: errorMessage.slice(0, 500),
       };
       let interrupted = error instanceof CronExecutionLost;
       if (runId) {

@@ -2,8 +2,8 @@
 /**
  * Check Async Task Harness Usage
  *
- * Detached background work in Sirius must run through the shared async-task
- * harness (`startAsyncTask` / `runAsyncTask` in `server/services/async-tasks`)
+ * Detached background work in Sirius must run through the shared job-runs
+ * harness (`startJobRun` / `runJobRun` in `server/services/job-runs`)
  * or a registered cron plugin (`server/plugins/system/cron/`) so every long-
  * running job has database-backed visibility, heartbeats, orphan recovery, and
  * cooperative cancellation.
@@ -47,8 +47,8 @@ const CRON_ALLOWLIST = new Set<string>([
  */
 const INTERVAL_ALLOWLIST = new Map<string, string>([
   [
-    "server/services/async-tasks/harness.ts",
-    "async-task harness itself: heartbeat and cooperative cancel poller",
+    "server/services/job-runs/harness.ts",
+    "job-runs harness itself: heartbeat and cooperative cancel poller",
   ],
   [
     "server/services/websocket.ts",
@@ -64,19 +64,19 @@ const INTERVAL_ALLOWLIST = new Map<string, string>([
   ],
   [
     "server/plugins/system/oneoff/runner.ts",
-    "oneoff job_runs heartbeat/cancel bridge alongside startAsyncTask",
+    "oneoff synchronous preflight heartbeat alongside startJobRun",
   ],
   [
     "server/plugins/wizards/dispatcher.ts",
-    "wizard step progress heartbeat bridge alongside startAsyncTask",
+    "wizard step progress heartbeat bridge alongside startJobRun",
   ],
   [
     "server/plugins/wizards/validation-run.ts",
-    "wizard validation heartbeat bridge alongside startAsyncTask",
+    "wizard validation heartbeat bridge alongside startJobRun",
   ],
   [
     "server/plugins/wizards/process-run.ts",
-    "wizard process heartbeat bridge alongside startAsyncTask",
+    "wizard process heartbeat bridge alongside startJobRun",
   ],
   [
     "components/sitespecific.freeman.edls_migrate/server/modules/sitespecific/freeman/edls-migrate/import.ts",
@@ -146,8 +146,8 @@ const SELF_RESCHEDULING_TIMEOUT_ALLOWLIST = new Map<string, string>([
     "cron scheduler leadership acquisition retry loop (CronOwnership)",
   ],
   [
-    "server/services/async-tasks/harness.ts",
-    "async-task harness itself: coalesced progress flush reschedule",
+    "server/services/job-runs/harness.ts",
+    "job-runs harness itself: coalesced progress flush reschedule",
   ],
 ]);
 
@@ -866,7 +866,7 @@ function main(): void {
   }
   console.error(
     `\nHow to fix:\n` +
-      `  • For detached background tasks, use startAsyncTask(...) or runAsyncTask(...) from server/services/async-tasks.\n` +
+      `  • For detached background tasks, use startJobRun(...) or runJobRun(...) from server/services/job-runs.\n` +
       `  • For recurring scheduled work, register a cron plugin under server/plugins/system/cron/.\n` +
       `  • For genuine low-level infrastructure timers (heartbeats, cache watchers, keepalives), document and add the file to the allowlist in scripts/dev/check-async-task-harness.ts.\n`,
   );

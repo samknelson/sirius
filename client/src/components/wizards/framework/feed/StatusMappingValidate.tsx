@@ -30,7 +30,7 @@ import {
   Save,
 } from "lucide-react";
 import type { WizardStepComponentProps } from "@/components/wizards/framework/types";
-import { AsyncTaskProgress } from "@/components/async-tasks/AsyncTaskProgress";
+import { JobRunProgress } from "@/components/job-runs/JobRunProgress";
 
 interface ValidationError {
   rowIndex: number;
@@ -308,8 +308,8 @@ export function StatusMappingValidate({ wizardId, step }: WizardStepComponentPro
           {isValidating && (
             <div className="space-y-4">
               {progress?.status === "in_progress" && progress?.asyncTaskId ? (
-                <AsyncTaskProgress
-                  taskId={progress.asyncTaskId}
+                <JobRunProgress
+                  runId={progress.asyncTaskId}
                   compact
                   showCancel
                   onTerminal={() => {

@@ -137,7 +137,8 @@ are listed here so the inventory is complete.
 | `event_occurrences` | `created_at` | Event emission time. | yes |
 | `event_participants` | `registered_at` | When a participant registered: business data about the registration. | no |
 | `ebs_status` | `created_at`, `purge_after` | Event-bus scheduling state: read by the pump and the retention purge. | `created_at` |
-| `async_tasks` | `updated_at` | Operational heartbeat/liveness clock read by orphan reconciliation to detect stalled or crashed background tasks. | yes |
+| `job_runs` | `updated_at` | Operational heartbeat/liveness clock read by orphan and stale-run reconciliation to detect stalled or crashed jobs. | yes |
+| `cron_schedule_state` | `updated_at` | Operational scheduler watermark update timestamp decoupled from job-run history retention. | yes |
 | `user_roles` | `assigned_at` | Join table with no record id of its own, so provenance cannot key it at all. | yes |
 | `role_permissions` | `assigned_at` | Join table with no record id of its own. | yes |
 | `worker_wsh`, `worker_msh` | `date` | The status's EFFECTIVE date — which day the worker held that status — not when the row was written. | no |

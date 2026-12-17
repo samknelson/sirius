@@ -76,42 +76,43 @@ vi.mock("../../server/plugins/wizards/registry", () => ({
   },
 }));
 
-vi.mock("../../server/services/async-tasks", () => {
-  class AsyncTaskCanceledError extends Error {
-    readonly code = "ASYNC_TASK_CANCELED";
-    constructor(message = "Async task was canceled") {
+vi.mock("../../server/services/job-runs", () => {
+  class JobRunCancelledError extends Error {
+    readonly code = "JOB_RUN_CANCELLED";
+    constructor(message = "Job run was cancelled") {
       super(message);
-      this.name = "AsyncTaskCanceledError";
+      this.name = "JobRunCancelledError";
     }
   }
   return {
-    AsyncTaskCanceledError,
-    registerAsyncTaskAccessChecker: (entityType: string, checker: (task: any, req: any) => Promise<boolean> | boolean) => {
+    JobRunCancelledError,
+    registerJobRunAccessChecker: (entityType: string, checker: (task: any, req: any) => Promise<boolean> | boolean) => {
       mocks.accessCheckers.set(entityType, checker);
     },
-    startAsyncTask: async (options: any, fn: (ctx: any) => Promise<unknown>) => {
-      const taskId = `async-wiz-${mocks.startCalls.length + 1}`;
+    startJobRun: async (options: any, fn: (ctx: any) => Promise<unknown>) => {
+      const runId = `async-wiz-${mocks.startCalls.length + 1}`;
       const controller = new AbortController();
       const progressUpdates: any[] = [];
-      const entry: (typeof mocks.startCalls)[number] = { options, taskId, controller, progressUpdates };
+      const entry: (typeof mocks.startCalls)[number] = { options, taskId: runId, controller, progressUpdates };
       mocks.startCalls.push(entry);
       const ctx = {
-        taskId,
+        runId,
         signal: controller.signal,
-        isCanceled: () => controller.signal.aborted,
-        checkCanceled: () => {
-          if (controller.signal.aborted) throw new AsyncTaskCanceledError();
+        isCancelled: () => controller.signal.aborted,
+        checkCancelled: () => {
+          if (controller.signal.aborted) throw new JobRunCancelledError();
         },
         progress: (u: any) => {
           progressUpdates.push(u);
         },
+        setOutput: () => {},
       };
       entry.promise = new Promise<void>((resolve) => {
         setImmediate(() => {
           void Promise.resolve(fn(ctx)).catch(() => {}).finally(() => resolve());
         });
       });
-      return { taskId, promise: entry.promise };
+      return { runId, promise: entry.promise };
     },
   };
 });

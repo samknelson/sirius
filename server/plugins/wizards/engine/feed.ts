@@ -1,6 +1,6 @@
 import { BaseWizard, WizardStep, WizardStatus, createStandardStatuses } from './base.js';
 import { storage } from '../../../storage/index.js';
-import { AsyncTaskCanceledError } from '../../../services/async-tasks';
+import { JobRunCancelledError } from '../../../services/job-runs';
 import type { InsertFile, File } from '@shared/schema';
 import { stringify as stringifyCSV } from 'csv-stringify/sync';
 import { readSpreadsheetRows } from "../../../services/files/spreadsheet-reader";
@@ -441,7 +441,7 @@ export abstract class FeedWizard extends BaseWizard {
 
     for (let i = 0; i < totalRows; i += batchSize) {
       if (signal?.aborted) {
-        throw new AsyncTaskCanceledError("Validation was canceled");
+        throw new JobRunCancelledError("Validation was cancelled");
       }
       const batch = mappedRows.slice(i, Math.min(i + batchSize, totalRows));
       

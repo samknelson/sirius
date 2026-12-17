@@ -53,6 +53,7 @@ vi.mock("../../server/plugins/system/oneoff/runner", () => ({
   startOneoff,
   cancelOneoff: vi.fn(),
   oneoffActiveRun,
+  loadOneoffStates: vi.fn(async () => new Map()),
 }));
 
 import { registerOneoffRoutes } from "../../server/modules/system/oneoff";

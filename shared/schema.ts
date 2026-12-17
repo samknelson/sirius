@@ -1,17 +1,11 @@
 import { sql, relations } from "drizzle-orm";
-import { foreignKey, pgTable, pgEnum, text, varchar, boolean, timestamp, date, primaryKey, jsonb, doublePrecision, integer, unique, serial, bigserial, bigint, index, uniqueIndex, numeric, check } from "drizzle-orm/pg-core";
+import { foreignKey, pgTable, pgEnum, text, varchar, uuid, boolean, timestamp, date, primaryKey, jsonb, doublePrecision, integer, unique, serial, bigserial, bigint, index, uniqueIndex, numeric, check } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { onlinePaymentSettingsSchema } from "./ledger/online-payments";
 import { isValidYmd, type Ymd } from "./utils/date";
+import { processes } from "./schema/system/processes-schema";
 export { processes, type ProcessRecord } from "./schema/system/processes-schema";
-export {
-  asyncTasks,
-  ASYNC_TASK_STATUSES,
-  type AsyncTaskStatus,
-  type AsyncTaskRecord,
-  type InsertAsyncTask,
-} from "./schema/system/async-tasks-schema";
 export { semaphores } from "./schema/system/semaphores-schema";
 
 export {
@@ -2258,40 +2252,89 @@ export const createRateHistorySchema = (minEntries = 1) => {
   return z.array(baseRateHistoryEntrySchema).min(minEntries, `At least ${minEntries} rate entry is required`);
 };
 
-// Shared run history for configured jobs. Snapshots remain after a configuration
-// is deleted, while the nullable FK identifies the exact configuration when it
-// still exists. Cron runs use operation='execute'; Oneoffs can also use preflight.
+export const JOB_RUN_STATUSES = [
+  "running",
+  "success",
+  "error",
+  "cancelled",
+  "skipped",
+  "interrupted",
+] as const;
+export type JobRunStatus = (typeof JOB_RUN_STATUSES)[number];
+
+// Dedicated scheduler watermark for cron jobs. Kept out of job_runs so deleting
+// run history never changes which periodic ticks are due.
+export const cronScheduleState = pgTable("cron_schedule_state", {
+  configurationId: varchar("configuration_id").primaryKey().references(() => pluginConfigs.id, { onDelete: "cascade" }),
+  lastLiveSuccessAt: timestamp("last_live_success_at").notNull(),
+  updatedAt: timestamp("updated_at").notNull(),
+});
+
+export type CronScheduleState = typeof cronScheduleState.$inferSelect;
+export type InsertCronScheduleState = typeof cronScheduleState.$inferInsert;
+
+// Unified run tracking for all long-running jobs: cron jobs, one-off jobs,
+// wizards, dispatch backfills, and component imports. Timestamps are naive
+// (timestamp without time zone) supplied by the application, matching every
+// other core table.
 export const jobRuns = pgTable("job_runs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  processId: uuid("process_id").references(() => processes.id, { onDelete: "set null" }),
+  kind: text("kind").notNull(),
+  title: text("title").notNull(),
+  entityType: text("entity_type"),
+  entityId: text("entity_id"),
   configurationId: varchar("configuration_id").references(() => pluginConfigs.id, { onDelete: "set null" }),
-  pluginKind: varchar("plugin_kind").notNull(),
-  pluginId: text("plugin_id").notNull(),
-  operation: varchar("operation").notNull().default("execute"),
-  status: varchar("status").notNull(), // 'running', 'success', 'error'
+  pluginKind: varchar("plugin_kind"),
+  pluginId: text("plugin_id"),
+  operation: varchar("operation"),
+  status: varchar("status").$type<JobRunStatus>().notNull().default("running"),
   mode: varchar("mode").notNull().default("live"), // 'live' or 'test'
   output: text("output"),
   error: text("error"),
-  input: jsonb("input"),
-  progress: jsonb("progress"),
-  checkpoint: jsonb("checkpoint"),
-  heartbeatAt: timestamp("heartbeat_at"),
+  statusNote: text("status_note"),
+  totalCount: integer("total_count"),
+  completeCount: integer("complete_count").notNull().default(0),
+  errorCount: integer("error_count").notNull().default(0),
   cancelRequested: boolean("cancel_requested").notNull().default(false),
-  confirmationHash: text("confirmation_hash"),
-  confirmationUsedAt: timestamp("confirmation_used_at"),
-  startedAt: timestamp("started_at").default(sql`now()`).notNull(),
+  startedAt: timestamp("started_at").notNull(),
+  updatedAt: timestamp("updated_at").notNull(),
   completedAt: timestamp("completed_at"),
   triggeredBy: varchar("triggered_by"), // 'scheduler' or user id
 }, (table) => [
   index("job_runs_configuration_started_idx").on(table.configurationId, table.startedAt),
   index("job_runs_kind_plugin_started_idx").on(table.pluginKind, table.pluginId, table.startedAt),
+  index("job_runs_active_started_idx").on(table.startedAt, table.id).where(sql`${table.completedAt} IS NULL`),
+  index("job_runs_completed_idx").on(table.completedAt, table.id).where(sql`${table.completedAt} IS NOT NULL`),
+  index("job_runs_entity_idx").on(table.entityType, table.entityId, table.startedAt),
+  index("job_runs_process_idx").on(table.processId),
 ]);
+
+// One-off feature state (declared input, progress snapshot, resume checkpoint,
+// and single-use preflight confirmation token hash), keyed by job_runs.id.
+export const oneoffRunState = pgTable("oneoff_run_state", {
+  runId: varchar("run_id").primaryKey().references(() => jobRuns.id, { onDelete: "cascade" }),
+  configurationId: varchar("configuration_id").references(() => pluginConfigs.id, { onDelete: "set null" }),
+  pluginId: text("plugin_id").notNull(),
+  operation: varchar("operation").notNull(),
+  input: jsonb("input"),
+  progress: jsonb("progress"),
+  checkpoint: jsonb("checkpoint"),
+  confirmationHash: text("confirmation_hash"),
+  confirmationUsedAt: timestamp("confirmation_used_at"),
+}, (table) => [
+  index("oneoff_run_state_plugin_op_idx").on(table.pluginId, table.operation),
+  index("oneoff_run_state_confirmation_idx").on(table.confirmationHash),
+]);
+
+export type OneoffRunState = typeof oneoffRunState.$inferSelect;
+export type InsertOneoffRunState = typeof oneoffRunState.$inferInsert;
 
 export const insertJobRunSchema = createInsertSchema(jobRuns).omit({
   id: true,
-  startedAt: true,
 });
 
-export type InsertJobRun = z.infer<typeof insertJobRunSchema>;
+export type InsertJobRun = typeof jobRuns.$inferInsert;
 export type JobRun = typeof jobRuns.$inferSelect;
 
 /**

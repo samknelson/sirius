@@ -289,8 +289,16 @@ it("keeps effective-actor attribution and detaches worker units from request tra
 });
 
 it("preserves old T631 history and checks maintenance/components at worker boundaries", async () => {
+  const now = new Date();
   const [old] = await db.insert(jobRuns).values({
-    pluginKind: "t631-sync", pluginId: "sitespecific-t631-worker-fetch", status: "success", output: "old result",
+    kind: "t631-sync.sitespecific-t631-worker-fetch",
+    title: "sitespecific-t631-worker-fetch",
+    pluginKind: "t631-sync",
+    pluginId: "sitespecific-t631-worker-fetch",
+    status: "success",
+    output: "old result",
+    startedAt: now,
+    updatedAt: now,
   }).returning();
   fixture.sync.mockImplementationOnce(async (_data, _dry, unit) => {
     setMaintenanceActive(true); await unit(async () => { throw new Error("must not run"); }); return result;

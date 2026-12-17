@@ -23,10 +23,10 @@ import { withWizardValidationWrite } from "../../storage/wizard-validation-lock"
 import { startProcessRun } from "./process-run";
 import { getWizardMutationRefusal } from "../../storage/wizard-mutation-policy";
 import {
-  AsyncTaskCanceledError,
-  registerAsyncTaskAccessChecker,
-  startAsyncTask,
-} from "../../services/async-tasks";
+  JobRunCancelledError,
+  registerJobRunAccessChecker,
+  startJobRun,
+} from "../../services/job-runs";
 
 type AuthMiddleware = (
   req: Request,
@@ -199,9 +199,9 @@ export function registerWizardDispatcherRoutes(
   app: Express,
   requireAuth: AuthMiddleware,
 ): void {
-  // Allow users authorized to view/run a wizard to poll and cancel its async task
-  // via /api/async-tasks/:id without requiring full admin permissions.
-  registerAsyncTaskAccessChecker("wizard", async (task, req) => {
+  // Allow users authorized to view/run a wizard to poll and cancel its job run
+  // via /api/job-runs/:id without requiring full admin permissions.
+  registerJobRunAccessChecker("wizard", async (task, req) => {
     if (!task.entityId) return false;
     const wizard = await storage.wizards.getById(task.entityId);
     if (!wizard) return false;
@@ -459,13 +459,13 @@ export function registerWizardDispatcherRoutes(
 
       let asyncTaskId: string | undefined;
       try {
-        const startedTask = await startAsyncTask(
+        const startedTask = await startJobRun(
           {
             kind: `wizard.${loaded.plugin.id}.${step.id}`,
             title: `${loaded.plugin.name}: ${step.name}`,
             entityType: "wizard",
             entityId: loaded.wizard.id,
-            createdByUserId: (req as any).user?.dbUser?.id ?? null,
+            triggeredBy: (req as any).user?.dbUser?.id ?? null,
             statusNote: "Starting",
           },
           async (taskCtx) => {
@@ -487,7 +487,7 @@ export function registerWizardDispatcherRoutes(
               if (!fresh) return;
               const ctx = buildStepContext(fresh, step.id, input, req, undefined, runId);
               ctx.signal = taskCtx.signal;
-              ctx.asyncTaskId = taskCtx.taskId;
+              ctx.asyncTaskId = taskCtx.runId;
               const forwardProgress = (percentComplete: number | null, details?: { phase?: string; processed?: number; total?: number }) => {
                 if (details?.total && details.total > 0) {
                   taskCtx.progress({
@@ -508,14 +508,14 @@ export function registerWizardDispatcherRoutes(
               if (loaded.plugin.bufferedRunProgress) {
                 ctx.reportProgress = async (percentComplete, details) => {
                   if (ownershipLost) throw new Error("This operation no longer owns the wizard.");
-                  taskCtx.checkCanceled();
+                  taskCtx.checkCancelled();
                   writer.report({ percentComplete, ...details });
                   forwardProgress(percentComplete, details);
                 };
               } else {
                 const baseReport = ctx.reportProgress;
                 ctx.reportProgress = async (percentComplete, details) => {
-                  taskCtx.checkCanceled();
+                  taskCtx.checkCancelled();
                   forwardProgress(percentComplete, details);
                   await baseReport(percentComplete, details);
                 };
@@ -541,7 +541,7 @@ export function registerWizardDispatcherRoutes(
               notifyPersisted(persisted, "completed");
             } catch (error) {
               writer.stop();
-              const canceled = error instanceof AsyncTaskCanceledError || taskCtx.isCanceled();
+              const canceled = error instanceof JobRunCancelledError || taskCtx.isCancelled();
               logger.error("Wizard dispatch run failed", {
                 service: SERVICE,
                 wizardId: loaded.wizard.id,
@@ -559,14 +559,14 @@ export function registerWizardDispatcherRoutes(
                   : error instanceof Error ? error.message : "Run failed",
               }, false, {}, step.failureStatus));
               notifyPersisted(await storage.wizards.getById(loaded.wizard.id), "failed");
-              throw canceled ? new AsyncTaskCanceledError("Wizard run canceled") : error;
+              throw canceled ? new JobRunCancelledError("Wizard run cancelled") : error;
             } finally {
               writer.stop();
               clearInterval(heartbeat);
             }
           },
         );
-        asyncTaskId = startedTask.taskId;
+        asyncTaskId = startedTask.runId;
         await boundedWrite(() =>
           storage.wizards.writeStepProgress(loaded.wizard.id, step.id, runId, { asyncTaskId }),
         ).catch(() => {});

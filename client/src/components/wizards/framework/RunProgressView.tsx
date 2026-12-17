@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { WizardProgress } from "./WizardProgress";
-import { AsyncTaskProgress } from "@/components/async-tasks/AsyncTaskProgress";
+import { JobRunProgress } from "@/components/job-runs/JobRunProgress";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Play, CheckCircle2, AlertCircle, Loader2, RefreshCw } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -126,8 +126,8 @@ export function RunProgressView({ wizardId, wizardType, step, data }: WizardStep
         {running && !tracked.isError && (
           <div data-testid="run-progress">
             {progress?.asyncTaskId ? (
-              <AsyncTaskProgress
-                taskId={progress.asyncTaskId}
+              <JobRunProgress
+                runId={progress.asyncTaskId}
                 compact
                 showCancel
                 onTerminal={() => {

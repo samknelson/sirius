@@ -130,7 +130,8 @@ const ALLOWLIST: Record<string, string> = {
   "ebs_status.created_at": "KEEP — event-bus scheduling state, not provenance",
   // Async task heartbeat/liveness clock. Read by orphan reconciliation to detect
   // stalled or crashed background tasks, not record history.
-  "async_tasks.updated_at": "KEEP — async task heartbeat/liveness timestamp, not provenance",
+  "job_runs.updated_at": "KEEP — job run heartbeat/liveness timestamp used by orphan/stale reconciliation, not provenance",
+  "cron_schedule_state.updated_at": "KEEP — cron scheduler watermark update timestamp, not provenance",
   // Membership join tables with no id of their own. Provenance is keyed by a
   // record id and these rows do not have one, so the framework cannot answer
   // for them at all.

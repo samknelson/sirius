@@ -36,11 +36,10 @@ registerCronPlugin({
 
   async execute(context: CronJobContext): Promise<CronJobResult> {
     const now = new Date();
-    // The previous LIVE SUCCESS, not simply the previous run: the row for this
-    // run already exists and is still `running`, a test run must not consume a
-    // real tick, and a run that failed did not emit what it was owed.
-    const previous = await storage.jobRuns.getLastSuccessfulLiveRun(context.configurationId);
-    const lastRunAt = previous?.startedAt ?? null;
+    // Read from the dedicated scheduler watermark (cron_schedule_state) rather
+    // than disposable run history, so deleting old job_runs never alters tick
+    // dueness. Only completed live executions advance this watermark.
+    const lastRunAt = await storage.jobRuns.getCronLastLiveSuccessAt(context.configurationId);
     const due = ticksDue(now, lastRunAt);
     const periods = due.map((tick) => tick.spec.period);
 

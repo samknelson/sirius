@@ -66,7 +66,7 @@ import { registerLedgerPaymentAttemptRoutes } from "./modules/ledger/payment-att
 import { registerAccessPolicyRoutes } from "./modules/access-policies";
 import { registerLogRoutes } from "./modules/system/logs";
 import { registerProcessRoutes } from "./modules/system/processes";
-import { registerAsyncTaskRoutes } from "./modules/system/async-tasks";
+import { registerJobRunRoutes } from "./modules/system/job-runs";
 import { registerWorkerWshRoutes } from "./modules/worker-wsh";
 import { registerWorkerMshRoutes } from "./modules/worker-msh";
 import { registerWorkerHoursRoutes } from "./modules/worker-hours";
@@ -408,7 +408,7 @@ export async function registerRoutes(app: Express, existingServer?: Server): Pro
   // Register log management routes
   registerLogRoutes(app, requireAuth, requirePermission, requireAccess);
   registerProcessRoutes(app, requireAccess);
-  registerAsyncTaskRoutes(app, requireAuth, requireAccess);
+  registerJobRunRoutes(app, requireAuth, requireAccess);
   registerWorkerWshRoutes(app, requireAuth, requirePermission, requireAccess, storage.workerWsh);
   registerWorkerMshRoutes(app, requireAuth, requirePermission, requireAccess, storage.workerMsh);
   registerWorkerHoursRoutes(app, requireAuth, requirePermission, requireAccess, storage.workerHours, storage.ledger);

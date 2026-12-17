@@ -3,20 +3,22 @@ import { storage } from "../../../../storage";
 import { registerDataRetentionPlugin } from "../registry";
 import type { DataRetentionPlugin } from "../types";
 
+const DEFAULT_RETENTION_DAYS = 30;
+
 const settingsSchema = z.object({
-  retentionDays: z.number().int().min(1).max(36500).default(3),
+  retentionDays: z.number().int().min(1).max(36500).default(DEFAULT_RETENTION_DAYS),
 });
 
-export const asyncTasksRetentionPlugin: DataRetentionPlugin = {
+export const jobRunsRetentionPlugin: DataRetentionPlugin = {
   metadata: {
-    id: "async-tasks",
-    name: "Async Tasks",
+    id: "job-runs",
+    name: "Job Runs",
     description:
-      "Deletes finished async task records (complete, error, or canceled) older than the retention period. Running tasks are never deleted.",
+      "Deletes finished job run records (cron, one-off, wizard, dispatch, and imports) older than the retention period. Running jobs are never deleted.",
     singleton: true,
   },
   defaultEnabled: true,
-  getDefaultSettings: () => ({ retentionDays: 3 }),
+  getDefaultSettings: () => ({ retentionDays: DEFAULT_RETENTION_DAYS }),
   configSchema: {
     type: "object",
     properties: {
@@ -25,14 +27,14 @@ export const asyncTasksRetentionPlugin: DataRetentionPlugin = {
         title: "Retention period (days)",
         minimum: 1,
         maximum: 36500,
-        default: 3,
+        default: DEFAULT_RETENTION_DAYS,
       },
     },
   },
   async cleanup(mode, settings = {}) {
     const parsed = settingsSchema.safeParse(settings);
     if (!parsed.success) {
-      throw new Error("Async task retention requires whole days between 1 and 36500");
+      throw new Error("Job runs retention requires whole days between 1 and 36500");
     }
     const cutoff = new Date(Date.now() - parsed.data.retentionDays * 86_400_000);
     const limit = 1000;
@@ -42,25 +44,25 @@ export const asyncTasksRetentionPlugin: DataRetentionPlugin = {
       retentionDays: parsed.data.retentionDays,
     };
     if (mode === "test") {
-      const eligibleCount = await storage.asyncTasks.countExpired(cutoff);
+      const eligibleCount = await storage.jobRuns.countExpired(cutoff);
       const count = Math.min(limit, eligibleCount);
       return {
         count,
-        message: `Would delete up to ${count} expired async tasks`,
+        message: `Would delete up to ${count} expired job runs`,
         metadata: { ...metadata, eligibleCount },
       };
     }
-    const ids = await storage.asyncTasks.getExpiredIds(cutoff, limit);
+    const ids = await storage.jobRuns.getExpiredIds(cutoff, limit);
     let count = 0;
     for (const id of ids) {
-      if (await storage.asyncTasks.deleteExpired(id, cutoff)) count++;
+      if (await storage.jobRuns.deleteExpired(id, cutoff)) count++;
     }
     return {
       count,
-      message: `Deleted ${count} expired async tasks`,
+      message: `Deleted ${count} expired job runs`,
       metadata,
     };
   },
 };
 
-registerDataRetentionPlugin(asyncTasksRetentionPlugin);
+registerDataRetentionPlugin(jobRunsRetentionPlugin);

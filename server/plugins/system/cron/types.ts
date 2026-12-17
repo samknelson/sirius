@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { JsonSchema, UiSchema } from "@shared/json-schema-form";
 import type { BasePluginMetadata } from "../../_core";
-import type { AsyncTaskProgressUpdate } from "../../../services/async-tasks";
+import type { JobRunProgressUpdate } from "../../../services/job-runs";
 
 /**
  * Execution context handed to a cron plugin's `execute`. Carries the run
@@ -17,12 +17,12 @@ export interface CronJobContext {
   isManual: boolean;
   mode: "live" | "test";
   settings: Record<string, unknown>;
-  /** Cooperative cancellation signal driven by the async-task harness. */
+  /** Cooperative cancellation signal driven by the job-runs harness. */
   signal?: AbortSignal;
-  /** Report incremental progress to the async-task harness. */
-  reportProgress?: (update: AsyncTaskProgressUpdate) => void;
-  /** ID of the async_tasks record tracking this run, when registered. */
-  asyncTaskId?: string;
+  /** Report incremental progress to the job-runs harness. */
+  reportProgress?: (update: JobRunProgressUpdate) => void;
+  /** ID of the job_runs record tracking this run. */
+  jobRunId?: string;
   /**
    * The existing cron execution's authority, not another lock. Mutation units
    * must supply an ambient business transaction; the guard fences its commit

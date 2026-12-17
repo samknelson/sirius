@@ -140,7 +140,7 @@ describe("async-task-harness architecture lint rule", () => {
     for (const file of [
       "server/services/resource-lease.ts",
       "server/plugins/system/cron/ownership.ts",
-      "server/services/async-tasks/harness.ts",
+      "server/services/job-runs/harness.ts",
     ]) {
       const src = readFileSync(file, "utf8");
       expect(scanSourceForViolations(file, src)).toEqual([]);
@@ -164,7 +164,7 @@ describe("async-task-harness architecture lint rule", () => {
     ).toEqual([]);
     expect(
       scanSourceForViolations(
-        "server/services/async-tasks/harness.ts",
+        "server/services/job-runs/harness.ts",
         `const t = setInterval(() => {}, 5000);`,
       ),
     ).toEqual([]);

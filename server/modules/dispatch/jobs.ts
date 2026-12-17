@@ -9,7 +9,7 @@ import type { DispatchJobFilters } from "../../storage/dispatch/jobs";
 import { dispatchEligPluginRegistry } from "../../plugins/dispatch/eligibility/registry";
 import { getDenormPlugin } from "../../plugins/system/denorm/registry";
 import { backfillAllDenorm } from "../../plugins/system/denorm/backfill";
-import { startAsyncTask } from "../../services/async-tasks";
+import { startJobRun } from "../../services/job-runs";
 import { createDispatchEligibleWorkersStorage } from "../../storage/dispatch/eligible-workers";
 import { runPoll } from "../../services/dispatch/poll";
 import { sendInapp } from "../../services/comm/senders/inapp";
@@ -464,13 +464,13 @@ export function registerDispatchJobsRoutes(
 
         const backfillPluginId = pluginId;
         const backfillPluginName = readPlugin.name;
-        const { taskId } = await startAsyncTask(
+        const { runId } = await startJobRun(
           {
             kind: "dispatch.elig-backfill",
             title: `Backfill eligibility: ${backfillPluginName}`,
             entityType: "dispatch_elig_plugin",
             entityId: backfillPluginId,
-            createdByUserId: userId ?? null,
+            triggeredBy: userId ?? null,
             statusNote: "Starting backfill",
           },
           async (taskCtx) => {
@@ -519,7 +519,7 @@ export function registerDispatchJobsRoutes(
             }
           },
         );
-        res.status(202).json({ message: "Backfill started", asyncTaskId: taskId });
+        res.status(202).json({ message: "Backfill started", jobRunId: runId });
       } catch (error) {
         logger.error(`Failed to initiate backfill for plugin ${req.params.pluginId}`, {
           service: "dispatch-elig-plugins",
