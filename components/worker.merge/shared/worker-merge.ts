@@ -33,10 +33,209 @@ export interface WorkerMergeCompare {
   suggestedKeepId: string;
 }
 
+export interface WorkerMergeBlockerField {
+  label: string;
+  value: string;
+}
+
+export interface WorkerMergeBlockerRecord {
+  id: string;
+  side: "keep" | "remove" | "both";
+  title: string;
+  subtitle?: string;
+  fields: WorkerMergeBlockerField[];
+  link?: string | null;
+}
+
+export interface WorkerMergeElectionRecord {
+  id: string;
+  workerId: string;
+  side: "keep" | "remove";
+  employerName: string | null;
+  startYmd: string;
+  endYmd: string | null;
+  enrollmentType: string | null;
+  benefits: Array<{ id: string; name: string; conflicting: boolean }>;
+  link: string;
+}
+
+export interface WorkerMergeHoursRecord {
+  id: string;
+  workerId: string;
+  side: "keep" | "remove";
+  employerId: string;
+  employerName: string;
+  year: number;
+  month: number;
+  day: number;
+  hours: number | null;
+  employmentStatusName: string | null;
+  home: boolean | null;
+  jobTitle: string | null;
+  link: string;
+}
+
+export interface WorkerMergeMshRecord {
+  id: string;
+  workerId: string;
+  side: "keep" | "remove";
+  date: string | null;
+  msName: string | null;
+  industryName: string | null;
+  link: string;
+}
+
+export interface WorkerMergeTosRecord {
+  id: string;
+  workerId: string;
+  side: "keep" | "remove";
+  startDate: string | null;
+  endDate: string | null;
+  description: string | null;
+  link: string;
+}
+
+export interface WorkerMergeSkillRecord {
+  id: string;
+  workerId: string;
+  side: "keep" | "remove";
+  skillId: string;
+  skillName: string;
+  link: string;
+}
+
+export interface WorkerMergeRatingRecord {
+  id: string;
+  workerId: string;
+  side: "keep" | "remove";
+  ratingId: string;
+  ratingName: string;
+  value: number | null;
+  link: string;
+}
+
+export interface WorkerMergeDispatchRecord {
+  id: string;
+  workerId: string;
+  side: "keep" | "remove";
+  jobId: string | null;
+  jobTitle: string | null;
+  employerName: string | null;
+  status: string;
+  startDate: string | null;
+  endDate: string | null;
+  link: string;
+}
+
+export interface WorkerMergeRelationRecord {
+  id: string;
+  worker1Id: string;
+  worker1Name: string;
+  worker2Id: string;
+  worker2Name: string;
+  relationTypeName: string | null;
+  startYmd: string | null;
+  endYmd: string | null;
+  link: string;
+}
+
+export interface WorkerMergeCobraRecord {
+  id: string;
+  coveredPersonWorkerId: string;
+  coveredPersonName: string;
+  subscriberWorkerId: string;
+  subscriberName: string;
+  statusName: string | null;
+  cobraEffectiveYmd: string | null;
+  source: string | null;
+  link: string;
+}
+
+export interface WorkerMergeContactRoleRecord {
+  id: string;
+  organizationId: string | null;
+  organizationName: string;
+  contactTypeName: string | null;
+  position: string | null;
+  link: string;
+}
+
+export type WorkerMergeBlockerDetail =
+  | {
+      kind: "active-election-conflict";
+      todayYmd: string;
+      sharedBenefitIds: string[];
+      sharedBenefitNames: string[];
+      keep: WorkerMergeElectionRecord;
+      remove: WorkerMergeElectionRecord;
+    }
+  | {
+      kind: "self-relation";
+      records: WorkerMergeRelationRecord[];
+    }
+  | {
+      kind: "self-cobra";
+      records: WorkerMergeCobraRecord[];
+    }
+  | {
+      kind: "hours-collision";
+      keep: WorkerMergeHoursRecord;
+      remove: WorkerMergeHoursRecord;
+    }
+  | {
+      kind: "msh-collision";
+      keep: WorkerMergeMshRecord;
+      remove: WorkerMergeMshRecord;
+    }
+  | {
+      kind: "tos-collision";
+      todayYmd: string;
+      keep: WorkerMergeTosRecord;
+      remove: WorkerMergeTosRecord;
+    }
+  | {
+      kind: "skills-collision";
+      keep: WorkerMergeSkillRecord;
+      remove: WorkerMergeSkillRecord;
+    }
+  | {
+      kind: "ratings-collision";
+      keep: WorkerMergeRatingRecord;
+      remove: WorkerMergeRatingRecord;
+    }
+  | {
+      kind: "dispatch-collision";
+      keep: WorkerMergeDispatchRecord;
+      remove: WorkerMergeDispatchRecord;
+    }
+  | {
+      kind: "employer-contact-role";
+      records: WorkerMergeContactRoleRecord[];
+    }
+  | {
+      kind: "provider-contact-role";
+      records: WorkerMergeContactRoleRecord[];
+    }
+  | {
+      kind: "read-only-collision";
+      keep: WorkerMergeBlockerRecord;
+      remove: WorkerMergeBlockerRecord;
+    }
+  | {
+      kind: "read-only-records";
+      records: WorkerMergeBlockerRecord[];
+      actionLink?: { href: string; label: string };
+    }
+  | {
+      kind: "config";
+      actionLink: { href: string; label: string };
+    };
+
 export interface WorkerMergeMessage {
   code: string;
   message: string;
   table?: string;
+  blocker?: WorkerMergeBlockerDetail;
 }
 
 export interface WorkerMergeMove {

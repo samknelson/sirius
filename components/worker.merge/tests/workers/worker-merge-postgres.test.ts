@@ -500,6 +500,245 @@ describe("worker merge engine against PostgreSQL", () => {
       await pool.query(`ALTER TABLE worker_ids ADD CONSTRAINT worker_ids_type_id_value_unique UNIQUE (type_id, value)`);
     }
   });
+
+  it("returns structured hours-collision blocker details and clears the blocker once resolved", async () => {
+    const [{ id: keepHoursId }] = await hours(keep, empA, 8, 5);
+    const [{ id: dupHoursId }] = await hours(remove, empA, 5, 5);
+
+    const preview = await previewWorkerMerge(keep, remove);
+    expect(preview.canMerge).toBe(false);
+    expect(preview.blocks).toHaveLength(1);
+    expect(preview.blocks[0].blocker).toMatchObject({
+      kind: "hours-collision",
+      keep: {
+        id: keepHoursId,
+        workerId: keep,
+        side: "keep",
+        employerId: empA,
+        employerName: "Acme",
+        year: 2026,
+        month: 3,
+        day: 5,
+        hours: 8,
+        link: `/workers/${keep}/employment/monthly`,
+      },
+      remove: {
+        id: dupHoursId,
+        workerId: remove,
+        side: "remove",
+        employerId: empA,
+        employerName: "Acme",
+        year: 2026,
+        month: 3,
+        day: 5,
+        hours: 5,
+        link: `/workers/${remove}/employment/monthly`,
+      },
+    });
+
+    // Resolve by deleting the duplicate's row (same effect as clicking "Keep kept row")
+    await q(`DELETE FROM worker_hours WHERE id = $1`, [dupHoursId]);
+    const refreshed = await previewWorkerMerge(keep, remove);
+    expect(refreshed.canMerge).toBe(true);
+    expect(refreshed.blocks).toEqual([]);
+    expect(refreshed.fingerprint).not.toBe(preview.fingerprint);
+  });
+
+  it("returns structured active-election-conflict details with conflicting vs non-conflicting benefits", async () => {
+    const benefitsTbl = ["trust", "benefits"].join("_");
+    const electionsTbl = ["worker", "trust", "elections"].join("_");
+    await pool.query(`
+      CREATE TABLE ${benefitsTbl} (id varchar PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL);
+      CREATE TABLE ${electionsTbl} (
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        worker_id varchar NOT NULL REFERENCES workers ON DELETE CASCADE,
+        employer_id varchar,
+        enrollment_type varchar,
+        benefit_ids text[],
+        start_ymd date NOT NULL,
+        end_ymd date
+      );
+    `);
+    try {
+      const [{ id: medId }] = await q(`INSERT INTO ${benefitsTbl} (name) VALUES ('Medical Gold') RETURNING id`);
+      const [{ id: denId }] = await q(`INSERT INTO ${benefitsTbl} (name) VALUES ('Dental Basic') RETURNING id`);
+      const [{ id: keepElId }] = await q(
+        `INSERT INTO ${electionsTbl} (worker_id, employer_id, enrollment_type, benefit_ids, start_ymd, end_ymd)
+         VALUES ($1, $2, 'open_enrollment', ARRAY[$3::text, $4::text], '2025-01-01', NULL) RETURNING id`,
+        [keep, empA, medId, denId],
+      );
+      const [{ id: dupElId }] = await q(
+        `INSERT INTO ${electionsTbl} (worker_id, employer_id, enrollment_type, benefit_ids, start_ymd, end_ymd)
+         VALUES ($1, $2, 'first_time', ARRAY[$3::text], '2025-06-01', NULL) RETURNING id`,
+        [remove, empB, medId],
+      );
+
+      const preview = await previewWorkerMerge(keep, remove);
+      expect(preview.canMerge).toBe(false);
+      expect(preview.blocks).toHaveLength(1);
+      expect(preview.blocks[0].code).toBe("two-active-elections");
+      expect(preview.blocks[0].blocker).toMatchObject({
+        kind: "active-election-conflict",
+        sharedBenefitIds: [medId],
+        sharedBenefitNames: ["Medical Gold"],
+        keep: {
+          id: keepElId,
+          workerId: keep,
+          side: "keep",
+          employerName: "Acme",
+          startYmd: "2025-01-01",
+          endYmd: null,
+          enrollmentType: "open_enrollment",
+          benefits: [
+            { id: medId, name: "Medical Gold", conflicting: true },
+            { id: denId, name: "Dental Basic", conflicting: false },
+          ],
+          link: `/workers/${keep}/elections/list`,
+        },
+        remove: {
+          id: dupElId,
+          workerId: remove,
+          side: "remove",
+          employerName: "Bolt",
+          startYmd: "2025-06-01",
+          endYmd: null,
+          enrollmentType: "first_time",
+          benefits: [{ id: medId, name: "Medical Gold", conflicting: true }],
+          link: `/workers/${remove}/elections/list`,
+        },
+      });
+
+      // Ending the duplicate's election before today clears the blocker
+      await q(`UPDATE ${electionsTbl} SET end_ymd = '2025-12-31' WHERE id = $1`, [dupElId]);
+      const refreshed = await previewWorkerMerge(keep, remove);
+      expect(refreshed.canMerge).toBe(true);
+      expect(refreshed.blocks).toEqual([]);
+    } finally {
+      await pool.query(`DROP TABLE IF EXISTS ${electionsTbl}, ${benefitsTbl} CASCADE`);
+    }
+  });
+
+  it("returns structured details for self-relation, tos-collision, employer-contact-role, ledger, and scan-evidence blockers", async () => {
+    const relTypeTbl = ["options", "worker", "relation", "type"].join("_");
+    const relTbl = ["worker", "relations"].join("_");
+    const tosTbl = ["worker", "tos"].join("_");
+    await pool.query(`
+      CREATE TABLE ${relTypeTbl} (id varchar PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL);
+      CREATE TABLE ${relTbl} (
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        worker_1 varchar NOT NULL REFERENCES workers ON DELETE CASCADE,
+        worker_2 varchar NOT NULL REFERENCES workers ON DELETE CASCADE,
+        relation_type varchar,
+        start_ymd date,
+        end_ymd date
+      );
+      CREATE TABLE ${tosTbl} (
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        worker_id varchar NOT NULL REFERENCES workers ON DELETE CASCADE,
+        start_date timestamp NOT NULL,
+        end_date timestamp,
+        description text
+      );
+      CREATE UNIQUE INDEX worker_tos_one_active_per_worker_idx ON ${tosTbl} (worker_id) WHERE end_date IS NULL;
+      CREATE TABLE employer_contacts (
+        id varchar PRIMARY KEY DEFAULT gen_random_uuid(),
+        employer_id varchar NOT NULL REFERENCES employers ON DELETE CASCADE,
+        contact_id varchar NOT NULL REFERENCES contacts ON DELETE CASCADE,
+        contact_type_id varchar,
+        position text
+      );
+    `);
+    try {
+      const [{ id: relTypeId }] = await q(`INSERT INTO ${relTypeTbl} (name) VALUES ('Spouse') RETURNING id`);
+      const [{ id: relId }] = await q(
+        `INSERT INTO ${relTbl} (worker_1, worker_2, relation_type, start_ymd) VALUES ($1, $2, $3, '2024-01-01') RETURNING id`,
+        [keep, remove, relTypeId],
+      );
+      const [{ id: keepTosId }] = await q(
+        `INSERT INTO ${tosTbl} (worker_id, start_date, description) VALUES ($1, '2026-01-10', 'Leave A') RETURNING id`,
+        [keep],
+      );
+      const [{ id: dupTosId }] = await q(
+        `INSERT INTO ${tosTbl} (worker_id, start_date, description) VALUES ($1, '2026-02-15', 'Leave B') RETURNING id`,
+        [remove],
+      );
+      const [{ id: ecId }] = await q(
+        `INSERT INTO employer_contacts (employer_id, contact_id, position) VALUES ($1, $2, 'Payroll Lead') RETURNING id`,
+        [empA, removeContact],
+      );
+      const [{ id: acctId }] = await q(`INSERT INTO ledger_accounts (name) VALUES ('Worker Dues') RETURNING id`);
+      const [{ id: eaId }] = await q(
+        `INSERT INTO ledger_ea (account_id, entity_type, entity_id) VALUES ($1, 'worker', $2) RETURNING id`,
+        [acctId, remove],
+      );
+      await q(`INSERT INTO ledger (ea_id, amount) VALUES ($1, 125.50)`, [eaId]);
+      await q(
+        `INSERT INTO ${SCAN_QUEUE_TBL} (status_id, worker_id, month, year, status) VALUES ('s-m1', $1, 4, 2026, 'success'), ('s-m1', $2, 4, 2026, 'success')`,
+        [keep, remove],
+      );
+
+      const preview = await previewWorkerMerge(keep, remove);
+      expect(preview.canMerge).toBe(false);
+
+      const relBlock = preview.blocks.find((b) => b.code === "self-relation");
+      expect(relBlock?.blocker).toMatchObject({
+        kind: "self-relation",
+        records: [{
+          id: relId,
+          worker1Id: keep,
+          worker2Id: remove,
+          relationTypeName: "Spouse",
+          startYmd: "2024-01-01",
+          endYmd: null,
+          link: `/workers/${keep}/relations`,
+        }],
+      });
+
+      const tosBlock = preview.blocks.find((b) => b.code === "collision" && b.table === tosTbl);
+      expect(tosBlock?.blocker).toMatchObject({
+        kind: "tos-collision",
+        keep: { id: keepTosId, startDate: "2026-01-10", endDate: null, description: "Leave A" },
+        remove: { id: dupTosId, startDate: "2026-02-15", endDate: null, description: "Leave B" },
+      });
+
+      const ecBlock = preview.blocks.find((b) => b.code === "blocked-reference" && b.table === "employer_contacts");
+      expect(ecBlock?.blocker).toMatchObject({
+        kind: "employer-contact-role",
+        records: [{
+          id: ecId,
+          organizationId: empA,
+          organizationName: "Acme",
+          position: "Payroll Lead",
+          link: `/employer-contacts/${ecId}`,
+        }],
+      });
+
+      const ledgerBlock = preview.blocks.find((b) => b.code === "blocked-reference" && b.table === "ledger_ea");
+      expect(ledgerBlock?.blocker).toMatchObject({
+        kind: "read-only-records",
+        records: [{
+          id: eaId,
+          side: "remove",
+          title: "Worker Dues",
+          fields: [
+            { label: "Balance", value: "$125.50" },
+            { label: "Entries", value: "1" },
+          ],
+          link: `/workers/${remove}/ledger/accounts`,
+        }],
+        actionLink: { href: `/workers/${remove}/ledger/accounts` },
+      });
+
+      const scanBlock = preview.blocks.find((b) => b.code === "scan-evidence");
+      expect(scanBlock?.blocker).toMatchObject({
+        kind: "read-only-collision",
+        keep: { side: "keep", link: `/workers/${keep}/benefits/scan` },
+        remove: { side: "remove", link: `/workers/${remove}/benefits/scan` },
+      });
+    } finally {
+      await pool.query(`DROP TABLE IF EXISTS employer_contacts, ${tosTbl}, ${relTbl}, ${relTypeTbl} CASCADE`);
+    }
+  });
 });
 
 describe("worker merge catalog unique-index coverage", () => {

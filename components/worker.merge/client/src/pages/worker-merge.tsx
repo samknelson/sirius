@@ -19,6 +19,7 @@ import {
   Section,
   WorkerSummaryCard,
 } from "../components/workers/merge/merge-sections";
+import { BlockersSection } from "../components/workers/merge/merge-blockers";
 import type {
   WorkerMergeCompare,
   WorkerMergePreview,
@@ -112,6 +113,7 @@ export default function WorkerMergePage() {
   });
 
   const goPreview = () => { preview.reset(); preview.mutate(); setStep("preview"); };
+  const refreshPreview = () => { preview.mutate(); };
   const p = preview.data;
   const workers = compare.data?.workers ?? [];
   const keepSummary = workers.find((w) => w.id === keepId);
@@ -176,7 +178,14 @@ export default function WorkerMergePage() {
                 <p className="text-sm">
                   Keep <strong>{p.keep.name}</strong> (Sirius ID {p.keep.siriusId ?? "none"}) and remove <strong>{p.remove.name}</strong> (Sirius ID {p.remove.siriusId ?? "none"}).
                 </p>
-                <MessageList title="Fix before merging" items={p.blocks} tone="danger" testId="section-blocks" empty="Nothing blocks this merge." />
+                <BlockersSection
+                  blocks={p.blocks}
+                  keep={p.keep}
+                  remove={p.remove}
+                  refreshing={preview.isPending}
+                  onResolved={refreshPreview}
+                  testId="section-blocks"
+                />
                 <MessageList title="Please review" items={p.warnings} tone="warning" testId="section-warnings" />
                 <MessageList title="What else will happen" items={p.notices} testId="section-notices" />
                 <MovesTable moves={p.moves} keptName={p.keep.name} testId="section-moves" />
@@ -188,8 +197,8 @@ export default function WorkerMergePage() {
             <div className="flex justify-between">
               <Button variant="outline" onClick={() => setStep("pick")}>Back</Button>
               <div className="flex gap-2">
-                <Button variant="outline" onClick={goPreview} disabled={preview.isPending}>Refresh preview</Button>
-                <Button disabled={!p?.canMerge} onClick={() => setStep("confirm")} data-testid="button-next-confirm">Merge…</Button>
+                <Button variant="outline" onClick={refreshPreview} disabled={preview.isPending}>Refresh preview</Button>
+                <Button disabled={!p?.canMerge || preview.isPending} onClick={() => setStep("confirm")} data-testid="button-next-confirm">Merge…</Button>
               </div>
             </div>
           </div>

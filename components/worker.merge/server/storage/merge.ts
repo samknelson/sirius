@@ -37,6 +37,17 @@ import {
   type ReferenceRule,
   type ReferenceTarget,
 } from "./catalog";
+import {
+  buildBlockedFkDetail,
+  buildBlockedPolyDetail,
+  buildCollisionBlockerDetail,
+  buildElectionConflictDetail,
+  buildReadOnlyCollisionDetail,
+  buildSelfCobraDetail,
+  buildSelfRelationDetail,
+  lookupElectionEmployerNames,
+  type BlockerWorkerInfo,
+} from "./blocker-details";
 import type {
   WorkerMergeBalance,
   WorkerMergeCompare,
@@ -309,7 +320,8 @@ async function findCollisions(ref: FkRef, keepValue: string, removeValue: string
            k AS (SELECT t.ctid AS __ctid, to_jsonb(t.*) AS __row, t.* FROM ${ident(ref.table)} t
                  WHERE t.${ident(ref.column)} = ${keepValue} AND ${pred})
       SELECT r.__ctid::text AS rctid, r.__row AS rrow, k.__row AS krow
-      FROM r JOIN k ON ${join}`);
+      FROM r JOIN k ON ${join}
+      ORDER BY r.__ctid, k.__ctid`);
     for (const f of found) {
       out.push({ ref, ctid: f.rctid, removedRow: f.rrow, keptRow: f.krow, index: idx.name });
     }
@@ -411,6 +423,8 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
   const drops: PlannedDrop[] = [];
   const identityReviews: PlannedIdentityReview[] = [];
   const keepName = displayName(keep);
+  const keepInfo: BlockerWorkerInfo = { id: keep.id, contact_id: keep.contact_id, name: keepName };
+  const removeInfo: BlockerWorkerInfo = { id: remove.id, contact_id: remove.contact_id, name: displayName(remove) };
 
   // --- Foreign keys -------------------------------------------------------
   const liveFks = await loadForeignKeys();
@@ -452,7 +466,12 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
     if (ref.removeCount === 0) continue;
     if (ref.target === "contact" && sharedContact) continue;
     if (ref.rule.action === "block") {
-      blocks.push({ code: "blocked-reference", table: ref.table, message: `${ref.rule.blockMessage ?? `${ref.rule.label}: resolve by hand first.`} (${ref.removeCount} record${ref.removeCount === 1 ? "" : "s"})` });
+      blocks.push({
+        code: "blocked-reference",
+        table: ref.table,
+        message: `${ref.rule.blockMessage ?? `${ref.rule.label}: resolve by hand first.`} (${ref.removeCount} record${ref.removeCount === 1 ? "" : "s"})`,
+        blocker: await buildBlockedFkDetail(ref.table, ref.column, ref.target, ref.rule, removeInfo, schema),
+      });
       continue;
     }
     if (ref.rule.action !== "repoint" || ref.keepCount === 0) continue;
@@ -540,8 +559,17 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
           drops.push({ table: ref.table, ctid: c.ctid, row: r,
             reason: `${ref.rule.label}: both workers have a scan for ${r.month}/${r.year}; the duplicate's ${r.status} scan has no result and is removed.` });
         } else {
-          blocks.push({ code: "scan-evidence", table: ref.table,
-            message: `Benefit scan results: both workers have a ${r.status} benefit scan for ${r.month}/${r.year}. Completed scan results are coverage evidence and cannot be combined automatically; review that month's scans before merging.` });
+          blocks.push({
+            code: "scan-evidence",
+            table: ref.table,
+            message: `Benefit scan results: both workers have a ${r.status} benefit scan for ${r.month}/${r.year}. Completed scan results are coverage evidence and cannot be combined automatically; review that month's scans before merging.`,
+            blocker: await buildReadOnlyCollisionDetail(
+              { table: ref.table, rule: ref.rule, index: c.index, keptRow: c.keptRow, removedRow: c.removedRow },
+              keepInfo,
+              removeInfo,
+              schema,
+            ),
+          });
         }
       } else if (policy === "same-day-drop") {
         drops.push({ table: ref.table, ctid: c.ctid, row: c.removedRow,
@@ -552,15 +580,35 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
       } else if (policy === "identical-drop" && sameExcept(c.removedRow, c.keptRow, ["id", ref.column, "created_at", "updated_at"])) {
         identicalCandidates.push(c);
       } else {
-        blocks.push({ code: "collision", table: ref.table, message: await describeCollisionBlock(c) });
+        blocks.push({
+          code: "collision",
+          table: ref.table,
+          message: await describeCollisionBlock(c),
+          blocker: await buildCollisionBlockerDetail(
+            { table: ref.table, rule: ref.rule, index: c.index, keptRow: c.keptRow, removedRow: c.removedRow },
+            keepInfo,
+            removeInfo,
+            schema,
+          ),
+        });
       }
     }
     if (identicalCandidates.length) {
       const charged = await ledgerReferences(identicalCandidates.map((c) => String(c.removedRow.id)), schema);
       for (const c of identicalCandidates) {
         if (charged.has(String(c.removedRow.id))) {
-          blocks.push({ code: "collision-charged", table: ref.table,
-            message: `${ref.rule.label}: the duplicate's record for ${c.removedRow.month ?? "?"}/${c.removedRow.year ?? "?"} at ${await employerName(c.removedRow.employer_id)} matches the kept worker's record but already has ledger entries. A merge never changes the ledger; resolve the duplicate charge by hand first.` });
+          blocks.push({
+            code: "collision-charged",
+            table: ref.table,
+            message: `${ref.rule.label}: the duplicate's record for ${c.removedRow.month ?? "?"}/${c.removedRow.year ?? "?"} at ${await employerName(c.removedRow.employer_id)} matches the kept worker's record but already has ledger entries. A merge never changes the ledger; resolve the duplicate charge by hand first.`,
+            blocker: await buildReadOnlyCollisionDetail(
+              { table: ref.table, rule: ref.rule, index: c.index, keptRow: c.keptRow, removedRow: c.removedRow },
+              keepInfo,
+              removeInfo,
+              schema,
+              "Has ledger entries",
+            ),
+          });
         } else {
           drops.push({ table: ref.table, ctid: c.ctid, row: c.removedRow,
             reason: `${ref.rule.label}: identical record already on the kept worker; the duplicate's copy is removed.` });
@@ -575,7 +623,12 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
       SELECT id FROM ${sql.identifier('worker_relations')}
       WHERE (worker_1 = ${keep.id} AND worker_2 = ${remove.id}) OR (worker_1 = ${remove.id} AND worker_2 = ${keep.id})`);
     if (between.length) {
-      blocks.push({ code: "self-relation", table: "worker_relations", message: `The two workers are recorded as related to each other (${between.length} relationship${between.length === 1 ? "" : "s"}). After a merge that would relate the worker to themselves; remove the relationship first.` });
+      blocks.push({
+        code: "self-relation",
+        table: "worker_relations",
+        message: `The two workers are recorded as related to each other (${between.length} relationship${between.length === 1 ? "" : "s"}). After a merge that would relate the worker to themselves; remove the relationship first.`,
+        blocker: await buildSelfRelationDetail(keepInfo, removeInfo, schema),
+      });
     }
     const sameCounterpart = await rows<{ n: number }>(sql`
       SELECT count(*)::int AS n FROM ${sql.identifier('worker_relations')} r JOIN ${sql.identifier('worker_relations')} k
@@ -593,16 +646,38 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
       WHERE (covered_person_worker_id = ${keep.id} AND subscriber_worker_id = ${remove.id})
          OR (covered_person_worker_id = ${remove.id} AND subscriber_worker_id = ${keep.id})`);
     if (Number(between[0]?.n ?? 0) > 0) {
-      blocks.push({ code: "self-cobra", table: "sitespecific_bao_cobra_cases", message: "A COBRA case names one worker as the subscriber and the other as the covered person. Correct the case first." });
+      blocks.push({
+        code: "self-cobra",
+        table: "sitespecific_bao_cobra_cases",
+        message: "A COBRA case names one worker as the subscriber and the other as the covered person. Correct the case first.",
+        blocker: await buildSelfCobraDetail(keepInfo, removeInfo, schema),
+      });
     }
   }
 
   // --- Benefit elections --------------------------------------------------
   if (await schema.has("worker_trust_elections")) {
-    const elections = await rows<{ id: string; worker_id: string; benefit_ids: string[] | null; start_ymd: string; end_ymd: string | null; active: boolean }>(sql`
-      SELECT id, worker_id, benefit_ids, start_ymd::text, end_ymd::text,
-             (end_ymd IS NULL OR end_ymd >= current_date) AS active
-      FROM ${sql.identifier('worker_trust_elections')} WHERE worker_id IN (${keep.id}, ${remove.id})`);
+    const hasEmployerId = await schema.has("worker_trust_elections", "employer_id");
+    const hasEnrollmentType = await schema.has("worker_trust_elections", "enrollment_type");
+    const elections = await rows<{
+      id: string;
+      worker_id: string;
+      employer_id: string | null;
+      enrollment_type: string | null;
+      benefit_ids: string[] | null;
+      start_ymd: string;
+      end_ymd: string | null;
+      active: boolean;
+      today_ymd: string;
+    }>(sql`
+      SELECT id, worker_id,
+             ${hasEmployerId ? sql`employer_id::text` : sql`NULL::text`} AS employer_id,
+             ${hasEnrollmentType ? sql`enrollment_type::text` : sql`NULL::text`} AS enrollment_type,
+             benefit_ids, start_ymd::text, end_ymd::text,
+             (end_ymd IS NULL OR end_ymd >= current_date) AS active,
+             current_date::text AS today_ymd
+      FROM ${sql.identifier('worker_trust_elections')} WHERE worker_id IN (${keep.id}, ${remove.id})
+      ORDER BY start_ymd DESC, id`);
     const kept = elections.filter((e) => e.worker_id === keep.id);
     const removed = elections.filter((e) => e.worker_id === remove.id);
     const benefitIds = [...new Set(elections.flatMap((e) => e.benefit_ids ?? []))];
@@ -612,16 +687,26 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
         benefitNames.set(b.id, b.name);
       }
     }
+    const electionEmployerNames = await lookupElectionEmployerNames(
+      schema,
+      elections.map((e) => e.employer_id),
+    );
+    const todayYmd = elections[0]?.today_ymd ?? new Date().toISOString().slice(0, 10);
     const reported = new Set<string>();
     for (const r of removed) for (const k of kept) {
       const shared = (r.benefit_ids ?? []).filter((b) => (k.benefit_ids ?? []).includes(b));
       if (!shared.length) continue;
       const names = shared.map((b) => benefitNames.get(b) ?? b).join(", ");
       if (r.active && k.active) {
-        const key = `block:${names}`;
+        const key = `block:${k.id}:${r.id}`;
         if (!reported.has(key)) {
           reported.add(key);
-          blocks.push({ code: "two-active-elections", table: "worker_trust_elections", message: `Both workers have an active election for ${names}. End or remove one election first.` });
+          blocks.push({
+            code: "two-active-elections",
+            table: "worker_trust_elections",
+            message: `Both workers have an active election for ${names}. End or remove one election first.`,
+            blocker: await buildElectionConflictDetail(k, r, shared, benefitNames, electionEmployerNames, todayYmd),
+          });
         }
         continue;
       }
@@ -660,7 +745,12 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
       }
       if (target === "contact" && sharedContact) continue;
       if (ref.action === "block" && entry.removeCount > 0) {
-        blocks.push({ code: "blocked-reference", table: ref.table, message: `${ref.blockMessage ?? `${ref.label}: resolve by hand first.`} (${entry.removeCount} record${entry.removeCount === 1 ? "" : "s"})` });
+        blocks.push({
+          code: "blocked-reference",
+          table: ref.table,
+          message: `${ref.blockMessage ?? `${ref.label}: resolve by hand first.`} (${entry.removeCount} record${entry.removeCount === 1 ? "" : "s"})`,
+          blocker: await buildBlockedPolyDetail(ref, target, removeInfo, schema),
+        });
       }
     }
   }
@@ -725,7 +815,14 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
 
   const noteTypeId = await workerNoteTypeId(schema);
   if (!noteTypeId) {
-    blocks.push({ code: "note-type", message: "No note type applies to worker records, so the merge note cannot be written. Add a worker note type first." });
+    blocks.push({
+      code: "note-type",
+      message: "No note type applies to worker records, so the merge note cannot be written. Add a worker note type first.",
+      blocker: {
+        kind: "config",
+        actionLink: { href: "/config/options/note-type/list", label: "Configure note types" },
+      },
+    });
   }
 
   const employerIds = (await schema.has("worker_hours"))
