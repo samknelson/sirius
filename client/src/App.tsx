@@ -250,6 +250,9 @@ const LogsPage = lazy(() => import("@/pages/config/logs"));
 const LogRetentionPage = lazy(() => import("@/pages/config/log-retention"));
 const ProcessesPage = lazy(() => import("@/pages/config/processes"));
 const AsyncTasksPage = lazy(() => import("@/pages/config/async-tasks"));
+const AsyncTasksHistoryPage = lazy(() =>
+  import("@/pages/config/async-tasks").then((m) => ({ default: m.AsyncTasksHistoryPage }))
+);
 const ComponentsConfigPage = lazy(() => import("@/pages/config/components"));
 const LedgerSettingsPage = lazy(() => import("@/pages/config/ledger/settings"));
 const LedgerPaymentTypesPage = lazy(() => import("@/pages/config/ledger-payment-types"));
@@ -2419,6 +2422,36 @@ function Router() {
           <AuthenticatedLayout>
             <ConfigurationLayout>
               <AsyncTasksPage />
+            </ConfigurationLayout>
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/config/async-tasks/error">
+        <ProtectedRoute permission="admin">
+          <AuthenticatedLayout>
+            <ConfigurationLayout>
+              <AsyncTasksHistoryPage status="error" />
+            </ConfigurationLayout>
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/config/async-tasks/canceled">
+        <ProtectedRoute permission="admin">
+          <AuthenticatedLayout>
+            <ConfigurationLayout>
+              <AsyncTasksHistoryPage status="canceled" />
+            </ConfigurationLayout>
+          </AuthenticatedLayout>
+        </ProtectedRoute>
+      </Route>
+
+      <Route path="/config/async-tasks/complete">
+        <ProtectedRoute permission="admin">
+          <AuthenticatedLayout>
+            <ConfigurationLayout>
+              <AsyncTasksHistoryPage status="complete" />
             </ConfigurationLayout>
           </AuthenticatedLayout>
         </ProtectedRoute>
