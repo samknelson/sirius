@@ -17,9 +17,19 @@ export const jobRunHistoryQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
   status: z.enum(JOB_RUN_TERMINAL_STATUSES).optional(),
   kind: z.string().trim().min(1).max(120).optional(),
+  pluginKind: z.string().trim().min(1).max(120).optional(),
+  pluginId: z.string().trim().min(1).max(120).optional(),
+  configurationId: z.string().trim().min(1).max(128).optional(),
 });
 
 export type JobRunHistoryQuery = z.infer<typeof jobRunHistoryQuerySchema>;
+
+export interface JobRunScopeFilters {
+  kind?: string;
+  pluginKind?: string;
+  pluginId?: string;
+  configurationId?: string;
+}
 
 export interface JobRunView {
   id: string;

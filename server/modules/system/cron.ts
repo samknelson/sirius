@@ -105,44 +105,6 @@ export function registerCronJobRoutes(
     }
   });
 
-  // GET /api/cron-jobs/:name/runs - Get run history for a specific job
-  app.get("/api/cron-jobs/:name/runs", requireAccess('admin'), async (req, res) => {
-    try {
-      const { name } = req.params;
-      const envelope = await resolveCronConfig(name);
-
-      if (!envelope) {
-        return res.status(404).json({ message: "Cron job not found" });
-      }
-
-      // Include orphaned history from a previous incarnation of this singleton.
-      const page = Number(req.query.page ?? 1);
-      if (!Number.isSafeInteger(page) || page < 1 || page > 1000000) {
-        return res.status(400).json({ message: "Invalid history page" });
-      }
-      const pageSize = 25;
-      const runs = await storage.jobRuns.list({
-        pluginKind: "cron", pluginId: name,
-        limit: pageSize + 1, offset: (page - 1) * pageSize, summaryOnly: true,
-      });
-      res.json({ runs: runs.slice(0, pageSize), page, pageSize, hasMore: runs.length > pageSize });
-    } catch (error) {
-      res.status(500).json({ message: "Failed to fetch cron job runs" });
-    }
-  });
-
-  app.get("/api/cron-jobs/:name/runs/:runId", requireAccess('admin'), async (req, res) => {
-    try {
-      const run = await storage.jobRuns.getById(req.params.runId);
-      if (!run || run.pluginKind !== "cron" || run.pluginId !== req.params.name) {
-        return res.status(404).json({ message: "Cron job run not found" });
-      }
-      res.json(run);
-    } catch {
-      res.status(500).json({ message: "Failed to fetch cron job run" });
-    }
-  });
-
   // POST /api/cron-jobs/:name/run - Manually trigger a cron job
   app.post("/api/cron-jobs/:name/run", requireAccess('admin'), async (req, res) => {
     try {

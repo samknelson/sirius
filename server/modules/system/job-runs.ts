@@ -40,8 +40,9 @@ export function registerJobRunRoutes(
     res.set("Cache-Control", "private, no-store");
     try {
       await storage.jobRuns.reconcileOrphaned().catch(() => 0);
+      const { kind, pluginKind, pluginId, configurationId } = query.data;
       const [running, history] = await Promise.all([
-        storage.jobRuns.listRunning(),
+        storage.jobRuns.listRunning({ kind, pluginKind, pluginId, configurationId }),
         storage.jobRuns.listHistory(query.data),
       ]);
       res.json({ running, history });

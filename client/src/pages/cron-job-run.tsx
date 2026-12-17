@@ -69,7 +69,7 @@ function CronJobRunContent() {
 
     const pollInterval = setInterval(async () => {
       try {
-        const response = await fetch(`/api/cron-jobs/${encodeURIComponent(name!)}/runs/${encodeURIComponent(pollingRunId)}`);
+        const response = await fetch(`/api/job-runs/${encodeURIComponent(pollingRunId)}`);
         if (!response.ok) return;
 
         const latestRun = await response.json();
@@ -80,7 +80,7 @@ function CronJobRunContent() {
             setPollingRunId(null);
             setCompletedRun(latestRun);
             queryClient.invalidateQueries({ queryKey: ["/api/cron-jobs", name] });
-            queryClient.invalidateQueries({ queryKey: ["/api/cron-jobs", name, "runs"] });
+            queryClient.invalidateQueries({ queryKey: ["/api/job-runs"] });
 
             toast(outcome);
           }

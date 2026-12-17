@@ -16,6 +16,7 @@ import {
   jobRunHistoryQuerySchema,
   type JobRunHistoryPage,
   type JobRunHistoryQuery,
+  type JobRunScopeFilters,
   type JobRunTerminalStatus,
   type JobRunView,
 } from "@shared/job-runs";
@@ -451,8 +452,14 @@ export function createJobRunStorage() {
       });
     },
 
-    async listRunning(): Promise<JobRunView[]> {
+    async listRunning(filters: JobRunScopeFilters = {}): Promise<JobRunView[]> {
       return runOutsideTransaction(async () => {
+        const conditions = [isNull(jobRuns.completedAt), eq(jobRuns.status, "running")];
+        if (filters.kind) conditions.push(eq(jobRuns.kind, filters.kind));
+        if (filters.pluginKind) conditions.push(eq(jobRuns.pluginKind, filters.pluginKind));
+        if (filters.pluginId) conditions.push(eq(jobRuns.pluginId, filters.pluginId));
+        if (filters.configurationId) conditions.push(eq(jobRuns.configurationId, filters.configurationId));
+
         const rows = await getClient()
           .select({
             run: jobRuns,
@@ -464,18 +471,22 @@ export function createJobRunStorage() {
           .from(jobRuns)
           .leftJoin(processes, eq(jobRuns.processId, processes.id))
           .leftJoin(users, eq(jobRuns.triggeredBy, users.id))
-          .where(and(isNull(jobRuns.completedAt), eq(jobRuns.status, "running")))
+          .where(and(...conditions))
           .orderBy(desc(jobRuns.startedAt), desc(jobRuns.id));
         return rows.map(toView);
       });
     },
 
     async listHistory(rawQuery: Partial<JobRunHistoryQuery> = {}): Promise<JobRunHistoryPage> {
-      const { page, pageSize, status, kind } = jobRunHistoryQuerySchema.parse(rawQuery);
+      const { page, pageSize, status, kind, pluginKind, pluginId, configurationId } =
+        jobRunHistoryQuerySchema.parse(rawQuery);
       return runOutsideTransaction(async () => {
         const conditions = [isNotNull(jobRuns.completedAt)];
         if (status) conditions.push(eq(jobRuns.status, status));
         if (kind) conditions.push(eq(jobRuns.kind, kind));
+        if (pluginKind) conditions.push(eq(jobRuns.pluginKind, pluginKind));
+        if (pluginId) conditions.push(eq(jobRuns.pluginId, pluginId));
+        if (configurationId) conditions.push(eq(jobRuns.configurationId, configurationId));
         const whereClause = and(...conditions);
 
         const [{ total }] = await getClient()
