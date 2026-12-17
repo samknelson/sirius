@@ -33,7 +33,7 @@ import { makeProgressLogger } from "./lib/progress";
 import { fileLoaderLock } from "./lib/file-loader-lock";
 
 const LOADER = "s1-files";
-const LOGIC_VERSION = 3;
+const LOGIC_VERSION = 4;
 const contexts: FileContext[] = ["worker", "employer", "ledger_payment", "wizard"];
 const loaderLock = fileLoaderLock(pool);
 function parseArgs(argv: string[]) {

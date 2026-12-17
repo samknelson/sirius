@@ -4,9 +4,10 @@
  * S1 has written two `field_sirius_json` shapes for worker merges:
  * - Legacy: the merged-away worker node at the top level (`{ nid: <removed>, ... }`).
  * - Snapshot: a structured snapshot containing a `merge` block
- *   (`{ removed_worker_nid, kept_worker_nid }`) and/or a `worker` node
- *   (`{ nid: <removed>, ... }`), either under `json.snapshot` or at the top
- *   level alongside other snapshot keys (such as `contact`).
+ *   (`{ removed_worker_nid | from_worker_nid, kept_worker_nid }`) and/or a
+ *   `worker` or `from_worker_node` node (`{ nid: <removed>, ... }`), either
+ *   under `json.snapshot` or at the top level alongside other snapshot keys
+ *   (such as `contact` or `masquerade`).
  *
  * Only positive safe integer worker NIDs are read. All other snapshot keys
  * (worker/contact PII) are ignored so they can never reach output, rejects,
@@ -72,8 +73,8 @@ function parsePositiveInt(v: unknown): { present: boolean; value: number | null 
  * Parse one S1 `sirius_worker`/`merge` log into its `(keptNid, removedNid)` pair.
  *
  * Priority order for `removedNid`:
- *   1. snapshot merge block (`removed_worker_nid`)
- *   2. snapshot worker node (`worker.nid`)
+ *   1. snapshot merge block (`removed_worker_nid` / `from_worker_nid`)
+ *   2. snapshot worker node (`worker.nid` / `from_worker_node.nid`)
  *   3. legacy top-level (`nid`)
  *
  * Rejects as `merge_log_invalid` on unparseable JSON, non-positive/non-integer
@@ -98,12 +99,17 @@ export function parseWorkerMergeLog(node: MergeLogNode): ParsedWorkerMergeLog {
   if ("snapshot" in json && json.snapshot != null) {
     if (!isPlainObject(json.snapshot)) return { ok: false, reason: "merge_log_invalid" };
     snapshotObj = json.snapshot;
-  } else if (("merge" in json && json.merge != null) || ("worker" in json && json.worker != null)) {
+  } else if (
+    ("merge" in json && json.merge != null) ||
+    ("worker" in json && json.worker != null) ||
+    ("from_worker_node" in json && json.from_worker_node != null)
+  ) {
     snapshotObj = json;
   }
 
   let mergeBlock: Record<string, unknown> | null = null;
   let workerNode: Record<string, unknown> | null = null;
+  let fromWorkerNode: Record<string, unknown> | null = null;
   if (snapshotObj) {
     if ("merge" in snapshotObj && snapshotObj.merge != null) {
       if (!isPlainObject(snapshotObj.merge)) return { ok: false, reason: "merge_log_invalid" };
@@ -113,31 +119,41 @@ export function parseWorkerMergeLog(node: MergeLogNode): ParsedWorkerMergeLog {
       if (!isPlainObject(snapshotObj.worker)) return { ok: false, reason: "merge_log_invalid" };
       workerNode = snapshotObj.worker;
     }
+    if ("from_worker_node" in snapshotObj && snapshotObj.from_worker_node != null) {
+      if (!isPlainObject(snapshotObj.from_worker_node)) return { ok: false, reason: "merge_log_invalid" };
+      fromWorkerNode = snapshotObj.from_worker_node;
+    }
   }
 
   const mergeRemoved = parsePositiveInt(mergeBlock?.removed_worker_nid);
+  const mergeFrom = parsePositiveInt(mergeBlock?.from_worker_nid);
   const workerRemoved = parsePositiveInt(workerNode?.nid);
+  const fromWorkerRemoved = parsePositiveInt(fromWorkerNode?.nid);
   const mergeKept = parsePositiveInt(mergeBlock?.kept_worker_nid);
   const legacyRemoved = parsePositiveInt(json.nid);
 
   if (
     (mergeRemoved.present && mergeRemoved.value === null) ||
+    (mergeFrom.present && mergeFrom.value === null) ||
     (workerRemoved.present && workerRemoved.value === null) ||
+    (fromWorkerRemoved.present && fromWorkerRemoved.value === null) ||
     (mergeKept.present && mergeKept.value === null) ||
     (legacyRemoved.present && legacyRemoved.value === null)
   ) {
     return { ok: false, reason: "merge_log_invalid" };
   }
 
-  // Reject disagreements between snapshot fields or between snapshot and legacy.
-  if (
-    mergeRemoved.value !== null &&
-    workerRemoved.value !== null &&
-    mergeRemoved.value !== workerRemoved.value
-  ) {
+  // Reject disagreements among snapshot removed-worker fields or between snapshot and legacy.
+  const snapshotRemovedValues = [
+    mergeRemoved.value,
+    mergeFrom.value,
+    workerRemoved.value,
+    fromWorkerRemoved.value,
+  ].filter((v): v is number => v !== null);
+  const snapshotRemoved = snapshotRemovedValues[0] ?? null;
+  if (snapshotRemoved !== null && snapshotRemovedValues.some((v) => v !== snapshotRemoved)) {
     return { ok: false, reason: "merge_log_invalid" };
   }
-  const snapshotRemoved = mergeRemoved.value ?? workerRemoved.value;
   if (
     snapshotRemoved !== null &&
     legacyRemoved.value !== null &&

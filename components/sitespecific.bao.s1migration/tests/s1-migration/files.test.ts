@@ -116,21 +116,44 @@ describe("file migration precedence", () => {
       merge: { removed_worker_nid: "10", kept_worker_nid: "1" },
       worker: { nid: 10, title: pii },
     });
+    const wizardInt = mkMerge(305, [1], {
+      masquerade: { uid: 42, name: pii },
+      merge: { from_worker_nid: 11 },
+      from_worker_node: { nid: 11, title: pii },
+    });
+    const wizardStr = mkMerge(306, [11], {
+      masquerade: { uid: "99", mail: "masquerade@example.test" },
+      merge: { from_worker_nid: "12" },
+      from_worker_node: { nid: "12", title: pii },
+    });
+    const wizardNodeOnly = mkMerge(307, [1], {
+      from_worker_node: { nid: "13", title: pii },
+    });
 
     expect(parseWorkerMergeLog(legacy)).toEqual({ ok: true, keptNid: 1, removedNid: 7, format: "legacy" });
     expect(parseWorkerMergeLog(snapMergeAndWorker)).toEqual({ ok: true, keptNid: 1, removedNid: 8, format: "snapshot" });
     expect(parseWorkerMergeLog(snapWorkerOnly)).toEqual({ ok: true, keptNid: 8, removedNid: 9, format: "snapshot" });
     expect(parseWorkerMergeLog(topLevelSnap)).toEqual({ ok: true, keptNid: 1, removedNid: 10, format: "snapshot" });
+    expect(parseWorkerMergeLog(wizardInt)).toEqual({ ok: true, keptNid: 1, removedNid: 11, format: "snapshot" });
+    expect(parseWorkerMergeLog(wizardStr)).toEqual({ ok: true, keptNid: 11, removedNid: 12, format: "snapshot" });
+    expect(parseWorkerMergeLog(wizardNodeOnly)).toEqual({ ok: true, keptNid: 1, removedNid: 13, format: "snapshot" });
 
-    const resolver = mergeResolver([legacy, snapMergeAndWorker, snapWorkerOnly, topLevelSnap]);
+    const resolver = mergeResolver([
+      legacy, snapMergeAndWorker, snapWorkerOnly, topLevelSnap,
+      wizardInt, wizardStr, wizardNodeOnly,
+    ]);
     expect(resolver.invalidLogs).toBe(0);
     expect(resolver(7)).toBe(1);
     expect(resolver(8)).toBe(1);
     expect(resolver(9)).toBe(1); // chain 9 -> 8 -> 1
     expect(resolver(10)).toBe(1);
+    expect(resolver(11)).toBe(1);
+    expect(resolver(12)).toBe(1); // chain 12 -> 11 -> 1
+    expect(resolver(13)).toBe(1);
 
-    const cands = buildCandidates([log("comment", [9], 401)], owner, resolver);
+    const cands = buildCandidates([log("comment", [9], 401), log("comment", [12], 402)], owner, resolver);
     expect(cands[0].ownerId).toBe("worker-a");
+    expect(cands[1].ownerId).toBe("worker-a");
     expect(JSON.stringify(cands)).not.toContain(pii);
   });
 
@@ -157,6 +180,19 @@ describe("file migration precedence", () => {
     const snapVsLegacyMismatch = mkMerge(315, [1], {
       nid: 24, snapshot: { merge: { removed_worker_nid: 25, kept_worker_nid: 1 } },
     });
+    const wizardFromVsNodeMismatch = mkMerge(316, [1], {
+      masquerade: { uid: 42 },
+      merge: { from_worker_nid: 26 },
+      from_worker_node: { nid: 27 },
+    });
+    const wizardFromVsRemovedMismatch = mkMerge(317, [1], {
+      merge: { from_worker_nid: 28, removed_worker_nid: 29 },
+      from_worker_node: { nid: 28 },
+    });
+    const wizardBadFromNode = mkMerge(318, [1], {
+      merge: { from_worker_nid: 30 },
+      from_worker_node: "not-an-object",
+    });
 
     expect(parseWorkerMergeLog(mismatchedRemoved)).toEqual({ ok: false, reason: "merge_log_invalid" });
     expect(parseWorkerMergeLog(mismatchedKept)).toEqual({ ok: false, reason: "merge_log_invalid", removedNid: 22 });
@@ -164,9 +200,15 @@ describe("file migration precedence", () => {
     expect(parseWorkerMergeLog(boolNid)).toEqual({ ok: false, reason: "merge_log_invalid" });
     expect(parseWorkerMergeLog(selfMerge)).toEqual({ ok: false, reason: "merge_log_invalid", removedNid: 23 });
     expect(parseWorkerMergeLog(snapVsLegacyMismatch)).toEqual({ ok: false, reason: "merge_log_invalid" });
+    expect(parseWorkerMergeLog(wizardFromVsNodeMismatch)).toEqual({ ok: false, reason: "merge_log_invalid" });
+    expect(parseWorkerMergeLog(wizardFromVsRemovedMismatch)).toEqual({ ok: false, reason: "merge_log_invalid" });
+    expect(parseWorkerMergeLog(wizardBadFromNode)).toEqual({ ok: false, reason: "merge_log_invalid" });
 
-    const resolver = mergeResolver([mismatchedRemoved, mismatchedKept, badInt, boolNid, selfMerge, snapVsLegacyMismatch]);
-    expect(resolver.invalidLogs).toBe(6);
+    const resolver = mergeResolver([
+      mismatchedRemoved, mismatchedKept, badInt, boolNid, selfMerge, snapVsLegacyMismatch,
+      wizardFromVsNodeMismatch, wizardFromVsRemovedMismatch, wizardBadFromNode,
+    ]);
+    expect(resolver.invalidLogs).toBe(9);
     expect(resolver(22)).toBeUndefined(); // known removedNid tainted on kept_worker_nid mismatch
     expect(resolver(23)).toBeUndefined(); // self-merge tainted
   });

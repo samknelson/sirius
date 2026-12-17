@@ -12,23 +12,23 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
  * DATABASE_URL.
  */
 const state = vi.hoisted(() => ({ db: null as any, als: null as any }));
-vi.mock("../../server/storage/db", () => ({
+vi.mock("../../../../server/storage/db", () => ({
   get db() { return state.db; },
   pool: { end: async () => undefined },
 }));
-vi.mock("../../server/storage/transaction-context", () => ({
+vi.mock("../../../../server/storage/transaction-context", () => ({
   getClient: () => state.als.getStore() ?? state.db,
   runInTransaction: (fn: () => Promise<unknown>) => state.als.getStore() ? fn()
     : state.db.transaction((tx: any) => state.als.run(tx, fn)),
   onAfterCommit: vi.fn(),
 }));
-vi.mock("../../server/storage", () => ({ storage: {} }));
-vi.mock("../../server/storage/middleware/logging", () => ({ setStorageLogSampling: vi.fn() }));
-vi.mock("../../server/logger", () => ({
+vi.mock("../../../../server/storage", () => ({ storage: {} }));
+vi.mock("../../../../server/storage/middleware/logging", () => ({ setStorageLogSampling: vi.fn() }));
+vi.mock("../../../../server/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
   storageLogger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
 }));
-vi.mock("../../server/services/event-bus", () => ({
+vi.mock("../../../../server/services/event-bus", () => ({
   eventBus: { emit: vi.fn(async () => undefined) },
   EventType: { ENTITY_NOTE_SAVE_AFTER: "entity.note.save.after" },
 }));
@@ -365,6 +365,74 @@ describe("S2 follows S1 worker merges", () => {
     expect((run.detail.counts as any).merged).toBe(1);
     expect(await q(`SELECT id FROM workers WHERE id = $1`, [removed])).toEqual([]);
     expect(await q(`SELECT s2_id FROM s1_staging.id_map WHERE entity = 'worker' AND s1_id = 20`)).toEqual([{ s2_id: kept }]);
+    const notes = await q(`SELECT body, data FROM entity_notes`);
+    expect(JSON.stringify({ notes, detail: run.detail, rejects: run.rejects.samples })).not.toContain(piiCanary);
+  });
+
+  it("replays S1 merge wizard logs with from_worker_nid, from_worker_node, and masquerade, and rejects field mismatches", async () => {
+    const kept = await worker(10);
+    const removedInt = await worker(20);
+    const removedStr = await worker(21);
+    await hours(kept, 1);
+    await hours(removedInt, 2);
+    await hours(removedStr, 3);
+    const piiCanary = "CANARY_WIZARD_PII_NAME_888223333";
+
+    await q(`INSERT INTO s1_staging.records (bundle, nid, created, title, fields) VALUES ('sirius_log', 960, 1700000000, 'Merge', $1)`, [
+      JSON.stringify({
+        field_sirius_category: v("sirius_worker"), field_sirius_type: v("merge"),
+        field_sirius_log_handler: [{ target_id: 10 }],
+        field_sirius_summary: v("Wizard merge int"),
+        field_sirius_json: v(JSON.stringify({
+          masquerade: { uid: 7, name: piiCanary },
+          merge: { from_worker_nid: 20 },
+          from_worker_node: { nid: 20, title: piiCanary },
+        })),
+      }),
+    ]);
+    await q(`INSERT INTO s1_staging.records (bundle, nid, created, title, fields) VALUES ('sirius_log', 961, 1700000001, 'Merge', $1)`, [
+      JSON.stringify({
+        field_sirius_category: v("sirius_worker"), field_sirius_type: v("merge"),
+        field_sirius_log_handler: [{ target_id: 10 }],
+        field_sirius_summary: v("Wizard merge str"),
+        field_sirius_json: v(JSON.stringify({
+          masquerade: { uid: "7", mail: "staff@example.test" },
+          merge: { from_worker_nid: "21" },
+          from_worker_node: { nid: "21", title: piiCanary },
+        })),
+      }),
+    ]);
+    // Mismatch between merge.from_worker_nid and from_worker_node.nid.
+    await q(`INSERT INTO s1_staging.records (bundle, nid, created, title, fields) VALUES ('sirius_log', 962, 1700000002, 'Bad', $1)`, [
+      JSON.stringify({
+        field_sirius_category: v("sirius_worker"), field_sirius_type: v("merge"),
+        field_sirius_log_handler: [{ target_id: 10 }],
+        field_sirius_json: v(JSON.stringify({
+          merge: { from_worker_nid: 30 },
+          from_worker_node: { nid: 31, title: piiCanary },
+        })),
+      }),
+    ]);
+    // Mismatch between merge.from_worker_nid and merge.removed_worker_nid.
+    await q(`INSERT INTO s1_staging.records (bundle, nid, created, title, fields) VALUES ('sirius_log', 963, 1700000003, 'Bad', $1)`, [
+      JSON.stringify({
+        field_sirius_category: v("sirius_worker"), field_sirius_type: v("merge"),
+        field_sirius_log_handler: [{ target_id: 10 }],
+        field_sirius_json: v(JSON.stringify({
+          merge: { from_worker_nid: 32, removed_worker_nid: 33 },
+          from_worker_node: { nid: 32, title: piiCanary },
+        })),
+      }),
+    ]);
+    await deletedInS1(20);
+    await deletedInS1(21);
+
+    const run = await live();
+    expect(run.rejects.counts).toEqual({ merge_log_invalid: 2 });
+    expect((run.detail.counts as any).merged).toBe(2);
+    expect(await q(`SELECT id FROM workers WHERE id IN ($1, $2)`, [removedInt, removedStr])).toEqual([]);
+    expect(await q(`SELECT s1_id::int, s2_id FROM s1_staging.id_map WHERE entity = 'worker' AND s1_id IN (20, 21) ORDER BY s1_id`))
+      .toEqual([{ s1_id: 20, s2_id: kept }, { s1_id: 21, s2_id: kept }]);
     const notes = await q(`SELECT body, data FROM entity_notes`);
     expect(JSON.stringify({ notes, detail: run.detail, rejects: run.rejects.samples })).not.toContain(piiCanary);
   });

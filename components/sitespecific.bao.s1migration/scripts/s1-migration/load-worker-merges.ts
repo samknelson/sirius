@@ -23,7 +23,7 @@ import { buildLoaderResult, emitLoaderResult, formatLoaderAbortMessage, loaderEx
 import { replayWorkerMerges, WORKER_MERGES_LOADER as LOADER, WORKER_MERGE_REJECTS } from "./lib/worker-merge-replay";
 
 // Fleet preflight reads this literal without importing executable loaders.
-const LOGIC_VERSION = 1;
+const LOGIC_VERSION = 2;
 let phase = "CLI arguments";
 
 async function main() {
