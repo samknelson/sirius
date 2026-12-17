@@ -195,6 +195,123 @@ describe("registered carrier lifecycle composition", () => {
       }
     }
   });
+  it("sorts Express Scripts family rows by relationship code in processBatch and across wizard readback surfaces", async () => {
+    const plugin = requireEdiPlugin("sitespecific-smf-expressscripts");
+    const makeDeps = (order: Array<[string, string, string]>) =>
+      order.map(([relationId, relationSiriusId, givenName]) => ({
+        ...person,
+        givenName,
+        ssn: "009876543",
+        relationId,
+        relationSiriusId,
+        isCobra: false,
+        coverageStartYmd: "2026-09-01",
+      }));
+
+    // Regardless of dependent record ID / input order, processBatch emits 1, 2, 3, 3, 5, 7, "".
+    const firstOrder = makeDeps([
+      ["rel-9", "C", "ChildB"],
+      ["rel-1", "EX", "ExSpouse"],
+      ["rel-8", "DP", "Partner"],
+      ["rel-3", "C", "ChildA"],
+      ["rel-7", "H", "Handicapped"],
+      ["rel-5", "SP", "Spouse"],
+    ]);
+    const reversedOrder = [...firstOrder].reverse();
+
+    fixture.units[0].dependents = firstOrder;
+    const rowsA = await plugin.processBatch(["active"], context());
+    fixture.units[0].dependents = reversedOrder;
+    const rowsB = await plugin.processBatch(["active"], context());
+
+    expect(rowsA.map(r => r.relationshipCode)).toEqual(["1", "2", "3", "3", "5", "7", ""]);
+    expect(rowsA.map(r => r.pk)).toEqual([
+      "active",
+      "active:rel-5",
+      "active:rel-9",
+      "active:rel-3",
+      "active:rel-7",
+      "active:rel-8",
+      "active:rel-1",
+    ]);
+    expect(rowsB.map(r => r.relationshipCode)).toEqual(["1", "2", "3", "3", "5", "7", ""]);
+    expect(rowsB.map(r => r.pk)).toEqual([
+      "active",
+      "active:rel-5",
+      "active:rel-3",
+      "active:rel-9",
+      "active:rel-7",
+      "active:rel-8",
+      "active:rel-1",
+    ]);
+
+    // Readback through Results preview, Provider download, and Carrier QA CSV
+    // places a terminated spouse (2) before active children (3).
+    const persisted = [
+      {
+        pk: "active",
+        data: {
+          ...rowsA[0],
+          ediSeq: 0,
+          ediFamily: { subscriberWorkerId: "active", benefitId: "benefit", role: "subscriber", dependentWorkerId: null, dependentName: null, termination: false },
+        },
+      },
+      {
+        pk: "active:rel-9",
+        data: {
+          ...rowsA[2],
+          ediSeq: 1,
+          ediFamily: { subscriberWorkerId: "active", benefitId: "benefit", role: "dependent", dependentWorkerId: "child-b", dependentName: "ChildB Person", termination: false },
+        },
+      },
+      {
+        pk: "term:active:rel-5",
+        data: {
+          ...rowsA[1],
+          pk: "term:active:rel-5",
+          coverageEnd: "20261031",
+          ediSeq: 2,
+          ediFamily: { subscriberWorkerId: "active", benefitId: "benefit", role: "dependent", dependentWorkerId: "spouse", dependentName: "Spouse Person", termination: true },
+        },
+      },
+    ];
+    const wizard = {
+      id: "esi-order-test",
+      data: {
+        config: { configId: "esi-cfg", pluginId: "sitespecific-smf-expressscripts", name: "ESI", providerId: null, sftpClientId: null, data: {} },
+        input: { asOfDate: "2026-11-01", mode: "P" },
+        reportMeta: { recordCount: persisted.length, columns: plugin.getColumns() },
+      },
+    };
+    const wizardCtx = {
+      wizardId: "esi-order-test",
+      wizard,
+      storage: {
+        wizards: {
+          getById: async () => wizard,
+          getReportData: async () => [...persisted].reverse(),
+        },
+      },
+    } as any;
+
+    const resultsStep = trustProviderEdiWizardPlugin.steps.find(s => s.id === "results")!;
+    const deliverStep = trustProviderEdiWizardPlugin.steps.find(s => s.id === "deliver")!;
+    const preview = await resultsStep.getData!(wizardCtx);
+    expect((preview.records as Array<Record<string, unknown>>).map(r => r.relationshipCode)).toEqual(["1", "2", "3"]);
+
+    const providerFile = await deliverStep.exportFile!(wizardCtx, "provider");
+    const detailLines = providerFile.content.trim().split("\r\n").slice(1, -1);
+    const relOffset = plugin.ediFields
+      .slice(0, plugin.ediFields.findIndex(f => f.name === "Relationship Code"))
+      .reduce((sum, f) => sum + f.width, 0);
+    expect(detailLines.map(line => line.slice(relOffset, relOffset + 1))).toEqual(["1", "2", "3"]);
+
+    const qaCsv = await deliverStep.exportFile!(wizardCtx, "carrier-csv");
+    const qaRows = (parse(qaCsv.content, { relax_column_count: true }) as string[][])
+      .filter(r => r[0] === "QA-only record kind: detail");
+    const relIndex = plugin.ediFields.findIndex(f => f.name === "Relationship Code") + 1;
+    expect(qaRows.map(r => r[relIndex].trim())).toEqual(["1", "2", "3"]);
+  });
   it("still refuses a missing historical row that the carrier did not intentionally exclude", async () => {
     fixture.units = fixture.units.filter(u => u.wmb.id !== "history");
     const plugin = requireEdiPlugin("sitespecific-smf-carelon");

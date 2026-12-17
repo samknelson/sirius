@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   dependentRowsWithoutSubscriber, familiesWithoutSubscriber, orderEdiFamilies, type EdiFamilyIdentity,
 } from "../../server/plugins/trust/provider-edi/family-order";
+import { compareEsiFamilyDependents } from "../../server/plugins/trust/provider-edi/plugins/sitespecific-smf-expressscripts";
 
 type Row = Record<string, unknown>;
 let seq = 0;
 function row(
   label: string, subscriber: string, role: "subscriber" | "dependent",
-  opts: { dep?: string; term?: boolean; benefit?: string; omitted?: boolean } = {},
+  opts: { dep?: string; term?: boolean; benefit?: string; omitted?: boolean; relationshipCode?: string } = {},
 ): Row {
   const ediFamily: EdiFamilyIdentity = {
     subscriberWorkerId: subscriber, benefitId: opts.benefit ?? "B1", role,
@@ -16,7 +17,12 @@ function row(
     termination: !!opts.term,
     ...(opts.omitted ? { subscriberOmitted: true } : {}),
   };
-  return { pk: label, ediFamily, ediSeq: seq++ };
+  return {
+    pk: label,
+    ediFamily,
+    ediSeq: seq++,
+    ...(opts.relationshipCode !== undefined ? { relationshipCode: opts.relationshipCode } : {}),
+  };
 }
 const labels = (rows: Row[]) => rows.map(r => r.pk);
 
@@ -84,5 +90,64 @@ describe("EDI family ordering", () => {
     // Generation holds back every row of that dependent; QMSCO rows stay.
     expect(dependentRowsWithoutSubscriber([...rows, row("Orphan-2", "x", "dependent", { dep: "o" })]))
       .toEqual(["Orphan", "Orphan-2"]);
+  });
+
+  it("orders dependent groups with an optional comparator, keeping subscribers first, active before term, ties in generation order, and blanks last", () => {
+    seq = 0;
+    const generated = [
+      row("sub", "a", "subscriber", { relationshipCode: "1" }),
+      row("ex-spouse", "a", "dependent", { dep: "ex", relationshipCode: "" }),
+      row("child-first", "a", "dependent", { dep: "c1", relationshipCode: "3" }),
+      row("dp", "a", "dependent", { dep: "dp", relationshipCode: "7" }),
+      row("child-second", "a", "dependent", { dep: "c2", relationshipCode: "3" }),
+      row("handicapped", "a", "dependent", { dep: "h", relationshipCode: "5" }),
+      row("missing-code", "a", "dependent", { dep: "missing" }),
+      // Termination rows generated after all active rows:
+      // - terminated spouse (2) must sort before active children (3)
+      // - child-first's termination must stay immediately after child-first's active row
+      row("spouse-term", "a", "dependent", { dep: "sp", term: true, relationshipCode: "2" }),
+      row("child-first-term", "a", "dependent", { dep: "c1", term: true, relationshipCode: "3" }),
+      row("sub-term", "a", "subscriber", { term: true, relationshipCode: "1" }),
+    ];
+
+    const reversed = [...generated].reverse();
+    const ordered = orderEdiFamilies(reversed, r => r, compareEsiFamilyDependents);
+    expect(labels(ordered)).toEqual([
+      "sub",
+      "sub-term",
+      "spouse-term",
+      "child-first",
+      "child-first-term",
+      "child-second",
+      "handicapped",
+      "dp",
+      "ex-spouse",
+      "missing-code",
+    ]);
+
+    // Without a comparator, existing first-appearance order is preserved unchanged.
+    const defaultOrdered = orderEdiFamilies(reversed, r => r);
+    expect(labels(defaultOrdered)).toEqual([
+      "sub",
+      "sub-term",
+      "ex-spouse",
+      "child-first",
+      "child-first-term",
+      "dp",
+      "child-second",
+      "handicapped",
+      "missing-code",
+      "spouse-term",
+    ]);
+  });
+
+  it("compares Express Scripts relationship codes numerically with blanks last and ties equal", () => {
+    expect(compareEsiFamilyDependents({ relationshipCode: "2" }, { relationshipCode: "3" })).toBeLessThan(0);
+    expect(compareEsiFamilyDependents({ relationshipCode: "3" }, { relationshipCode: "5" })).toBeLessThan(0);
+    expect(compareEsiFamilyDependents({ relationshipCode: "5" }, { relationshipCode: "7" })).toBeLessThan(0);
+    expect(compareEsiFamilyDependents({ relationshipCode: "7" }, { relationshipCode: "10" })).toBeLessThan(0);
+    expect(compareEsiFamilyDependents({ relationshipCode: "7" }, { relationshipCode: "" })).toBeLessThan(0);
+    expect(compareEsiFamilyDependents({ relationshipCode: "" }, { relationshipCode: undefined })).toBe(0);
+    expect(compareEsiFamilyDependents({ relationshipCode: "3" }, { relationshipCode: "3" })).toBe(0);
   });
 });

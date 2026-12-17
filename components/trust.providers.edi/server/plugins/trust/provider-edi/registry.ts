@@ -158,6 +158,12 @@ export interface TrustProviderEdiPlugin extends BasePluginMetadata {
   ): string | string[] | null | undefined;
   /** Serialize one persisted row into one line of the output file (no newline). */
   encodeRow(row: Record<string, unknown>, ctx: TrustProviderEdiContext): string;
+  /**
+   * Optional comparator for ordering dependent groups within each family block
+   * on readback (subscribers stay first, each dependent's active row stays
+   * before their termination row, and ties preserve generation order).
+   */
+  compareFamilyDependents?(a: Record<string, unknown>, b: Record<string, unknown>): number;
   /** Name of the delivered file (e.g. `KAISER_20260801.txt`). */
   buildFilename(ctx: TrustProviderEdiContext): string;
 }

@@ -229,6 +229,29 @@ export function esiRelationshipCode(relationSiriusId: string | null): string {
   return "3";
 }
 
+function esiRelationshipRank(code: unknown): number {
+  const trimmed = String(code ?? "").trim();
+  if (!trimmed) return Number.POSITIVE_INFINITY;
+  if (/^\d+$/.test(trimmed)) return Number(trimmed);
+  return Number.MAX_SAFE_INTEGER;
+}
+
+/**
+ * Order Express Scripts dependent rows by ascending relationship code
+ * (`1` subscriber, `2` spouse, `3` child, `5` handicapped child,
+ * `7` domestic partner), with blank/missing codes last. Ties return `0` so
+ * callers preserve generation order.
+ */
+export function compareEsiFamilyDependents(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+): number {
+  const rankA = esiRelationshipRank(a.relationshipCode);
+  const rankB = esiRelationshipRank(b.relationshipCode);
+  if (rankA === rankB) return 0;
+  return rankA - rankB;
+}
+
 /** Gender option code → ESI code (M/F, else U). */
 function esiGender(code: string | null): string {
   if (code === "M") return "M";
@@ -361,8 +384,15 @@ registerTrustProviderEdiPlugin({
         ctx.excludedMemberKeys?.add(wmb.id);
       }
 
-      // Dependent records, split by the QMSCO feed selector.
-      for (const dep of unit.dependents) {
+      // Dependent records, ordered by relationship code ascending (preserving
+      // buildMemberUnits order on ties) and split by the QMSCO feed selector.
+      const dependents = [...unit.dependents].sort((a, b) =>
+        compareEsiFamilyDependents(
+          { relationshipCode: esiRelationshipCode(a.relationSiriusId) },
+          { relationshipCode: esiRelationshipCode(b.relationSiriusId) },
+        ),
+      );
+      for (const dep of dependents) {
         // RP rides the QMSCO feed too (S1-taxonomy ruling 2026-08-05).
         const isQmsco = isQmscoRelation(dep.relationSiriusId);
         if (isQmsco !== qmscoOnly) {
@@ -407,6 +437,8 @@ registerTrustProviderEdiPlugin({
   encodeRow(row) {
     return encodeEsiRow(row);
   },
+
+  compareFamilyDependents: compareEsiFamilyDependents,
 
   buildFilename() {
     const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");

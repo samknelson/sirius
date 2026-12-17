@@ -111,12 +111,16 @@ async function completedRows(ctx: WizardStepContext) {
 /**
  * The run's exclusion list is saved beside its rows; it is never a file row.
  * File rows come back in file order: generation sequence, then each family
- * kept together subscriber-first. Download, preview, QA CSV and SFTP all
- * read through here, so they agree.
+ * kept together subscriber-first (with any carrier-specific dependent order).
+ * Download, preview, QA CSV and SFTP all read through here, so they agree.
  */
-const fileRows = <T extends { pk: string; data: unknown }>(rows: T[]) => orderEdiFamilies(
+const fileRows = <T extends { pk: string; data: unknown }>(
+  rows: T[],
+  plugin?: Pick<TrustProviderEdiPlugin, "compareFamilyDependents">,
+) => orderEdiFamilies(
   rows.filter(row => !row.pk.startsWith(COVERAGE_ENTRY_PK) && !row.pk.startsWith(COVERAGE_CHOICE_PK)),
   row => (row.data ?? {}) as Record<string, unknown>,
+  plugin?.compareFamilyDependents,
 );
 /** Most family warnings saved with a run; the count is always complete. */
 const FAMILY_WARNING_LIMIT = 200;
@@ -857,7 +861,9 @@ const resultsStep: WizardStepHandler = {
       throw new Error("Complete EDI generation before viewing or exporting Results");
     }
     const reportMeta = (ctx.wizard.data as any).reportMeta;
-    const rows = fileRows(await completedRows(ctx));
+    const selected = readSelectedConfig(ctx.wizard);
+    const plugin = selected ? resolvePlugin(selected.pluginId) : undefined;
+    const rows = fileRows(await completedRows(ctx), plugin);
     return {
       reportMeta, columns: reportMeta.columns ?? [],
       // Family identity and sequence are ordering internals, not preview data.
@@ -878,7 +884,7 @@ async function encodeAllRows(
   plugin: TrustProviderEdiPlugin,
   ediCtx: TrustProviderEdiContext,
 ): Promise<{ content: string; rowCount: number }> {
-  const rows = fileRows(await completedRows(ctx));
+  const rows = fileRows(await completedRows(ctx), plugin);
   const lines = assembleEdiFileLines(
     plugin,
     rows.map((r) => (r.data ?? {}) as Record<string, unknown>),
@@ -927,7 +933,7 @@ const deliverStep: WizardStepHandler = {
         mimeType: "text/csv; charset=utf-8",
       };
     }
-    const rows = fileRows(await completedRows(ctx));
+    const rows = fileRows(await completedRows(ctx), plugin);
     return {
       content: carrierLayoutCsv(plugin, rows.map(r => (r.data ?? {}) as Record<string, unknown>), ediCtx),
       filename: `${filename.replace(/\.[^.]+$/, "")}-carrier-layout-qa.csv`,

@@ -64,6 +64,9 @@ function readSeq(row: Record<string, unknown>): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+/** Comparator for ordering dependent groups within a family block. */
+export type EdiDependentComparator = (a: Record<string, unknown>, b: Record<string, unknown>) => number;
+
 /**
  * Put saved rows into file order. Only reorders: never adds or drops a row.
  *
@@ -71,11 +74,16 @@ function readSeq(row: Record<string, unknown>): number | null {
  *    the order given (older runs keep their saved order).
  * 2. Each subscriber+benefit family becomes one contiguous block, placed
  *    where the family first appears. Inside it: the subscriber's rows
- *    (active before termination), then each dependent's rows in order of
- *    first appearance (active before termination).
+ *    (active before termination), then each dependent's rows (active before
+ *    termination), ordered by `compareDependents` when supplied (preserving
+ *    generation order on ties) or by first appearance otherwise.
  * 3. Rows without family identity stay where they are, as their own block.
  */
-export function orderEdiFamilies<T>(items: readonly T[], rowOf: (item: T) => Record<string, unknown>): T[] {
+export function orderEdiFamilies<T>(
+  items: readonly T[],
+  rowOf: (item: T) => Record<string, unknown>,
+  compareDependents?: EdiDependentComparator,
+): T[] {
   const indexed = items.map((item, index) => ({ item, index, row: rowOf(item) ?? {} }));
   if (indexed.every(entry => readSeq(entry.row) !== null)) {
     indexed.sort((a, b) => readSeq(a.row)! - readSeq(b.row)! || a.index - b.index);
@@ -116,7 +124,11 @@ export function orderEdiFamilies<T>(items: readonly T[], rowOf: (item: T) => Rec
       continue;
     }
     for (const entry of activeFirst(block.subscriber)) out.push(entry.item);
-    for (const rows of block.dependents.values()) for (const entry of activeFirst(rows)) out.push(entry.item);
+    const dependentGroups = Array.from(block.dependents.values(), activeFirst);
+    if (compareDependents) {
+      dependentGroups.sort((a, b) => compareDependents(a[0].row, b[0].row));
+    }
+    for (const rows of dependentGroups) for (const entry of rows) out.push(entry.item);
   }
   return out;
 }
