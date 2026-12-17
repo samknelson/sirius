@@ -4,7 +4,7 @@ import { registerDataRetentionPlugin } from "../registry";
 import type { DataRetentionPlugin } from "../types";
 
 const settingsSchema = z.object({
-  retentionDays: z.number().int().min(1).max(36500).default(30),
+  retentionDays: z.number().int().min(1).max(36500).default(3),
 });
 
 export const asyncTasksRetentionPlugin: DataRetentionPlugin = {
@@ -16,7 +16,7 @@ export const asyncTasksRetentionPlugin: DataRetentionPlugin = {
     singleton: true,
   },
   defaultEnabled: true,
-  getDefaultSettings: () => ({ retentionDays: 30 }),
+  getDefaultSettings: () => ({ retentionDays: 3 }),
   configSchema: {
     type: "object",
     properties: {
@@ -25,7 +25,7 @@ export const asyncTasksRetentionPlugin: DataRetentionPlugin = {
         title: "Retention period (days)",
         minimum: 1,
         maximum: 36500,
-        default: 30,
+        default: 3,
       },
     },
   },
