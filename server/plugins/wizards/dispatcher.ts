@@ -74,8 +74,8 @@ async function loadRegisteredWizard(
   // Entity-scoped wizards (e.g. employer feeds) must additionally be scoped
   // to the owning entity's users — the plugin-level gate above does not do
   // this. Non-entity wizards skip it and keep their plugin-level gating.
-  if (plugin.entityType) {
-    const entityGate = plugin.strictRecordAccess
+  if (plugin.entityType || plugin.allowsRecord) {
+    const entityGate = plugin.strictRecordAccess || plugin.allowsRecord
       ? await enforceWizardRecordAccess(wizard.id, req)
       : await enforceWizardEntityAccess(
       plugin,
@@ -257,7 +257,11 @@ export function registerWizardDispatcherRoutes(
         const submit = async (wizard: Wizard) => {
           const ctx = buildStepContext(wizard, step.id, input, req);
           const out = await step.submit!(ctx);
-          return persistStepResult(wizard.id, loaded.plugin.id, step.id, out, expectedData);
+          const saved = await persistStepResult(wizard.id, loaded.plugin.id, step.id, out, expectedData);
+          // A serialized handler may already have written business rows. Refuse
+          // inside withLocked, not after it commits without the receipt.
+          if (!saved && step.serializeSubmit) throw new WizardStepRefusal("Wizard changed. Reload before saving.");
+          return saved;
         };
         const updated = step.serializeSubmit
           ? await storage.wizards.withLocked(loaded.wizard.id, submit)
@@ -565,6 +569,7 @@ export function registerWizardDispatcherRoutes(
           recordCount: reportMeta?.recordCount ?? rows.length,
         });
       } catch (error) {
+        if (error instanceof WizardStepRefusal) return res.status(error.status).json({ message: error.message });
         logger.error("Wizard dispatch data read failed", {
           service: SERVICE,
           error: error instanceof Error ? error.message : String(error),

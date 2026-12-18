@@ -1,3 +1,4 @@
+import { Redirect } from "wouter";
 import { lazy } from "react";
 import ProtectedRoute from "@/components/auth/ProtectedRoute";
 import AuthenticatedLayout from "@/components/layouts/AuthenticatedLayout";
@@ -17,7 +18,18 @@ function WorkerMergeRoute() {
 }
 
 export const contributions: ComponentBrowserContributions = {
-  routes: [
-    { path: "/workers/merge", layout: "bare", page: WorkerMergeRoute },
-  ],
+  pluginViews: {
+    wizardSteps: {
+      "worker_merge:WorkerMergeStep": ({ wizardId }) => (
+        <Redirect to={`/workers/merge?draft=${encodeURIComponent(wizardId)}`} />
+      ),
+    },
+    wizardRecords: {
+      worker_merge: {
+        component: "worker.merge",
+        redirect: ({ id }) => `/workers/merge?draft=${encodeURIComponent(id)}`,
+      },
+    },
+  },
+  routes: [{ path: "/workers/merge", layout: "bare", page: WorkerMergeRoute }],
 };

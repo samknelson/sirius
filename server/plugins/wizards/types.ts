@@ -246,6 +246,8 @@ export interface WizardPlugin extends BasePluginMetadata {
   isEnrollment?: boolean;
   /** Use saved-record authority at every read/dispatch/list boundary. */
   strictRecordAccess?: boolean;
+  /** Additional actor restriction, including administrators, on private drafts. */
+  allowsRecord?: (wizard: Wizard, req: Request) => Promise<boolean>;
   /** Explicit compatibility policy for old records without a saved entity scope. */
   legacyUnscopedAccess?: { policy: string; message: string };
   /** Pure legacy scope proposal; the host checks legacyUnscopedAccess.policy first. */

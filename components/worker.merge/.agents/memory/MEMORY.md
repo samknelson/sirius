@@ -1,0 +1,1 @@
+- [Merge evidence and ledger guard](merge-evidence.md) — keep staff review separate from S1 automation; compare transaction counters by delta.

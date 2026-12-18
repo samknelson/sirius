@@ -87,6 +87,10 @@ export async function enforceWizardRecordAccess(
   );
   if (!decision.ok) return decision;
   const wizard = await storage.wizards.getById(wizardId, true);
+  const plugin = wizard && wizardPluginRegistry.get(wizard.type);
+  if (wizard && plugin?.allowsRecord && !await plugin.allowsRecord(wizard, req)) {
+    return { ok: false, status: 403, message: "Access denied" };
+  }
   const refusal = await getWizardMutationRefusal(wizard, "record-access", req);
   if (refusal) return { ok: false, status: 409, message: refusal };
   return decision;

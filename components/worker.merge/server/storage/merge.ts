@@ -1,3 +1,6 @@
+import { resolve, digest, stagedTable, type Proposal } from './decisions';
+import { cents, money } from './reconciliation';
+import type { MergePlan } from '../../shared/draft';
 /**
  * Worker merge engine (preview + run).
  *
@@ -10,8 +13,8 @@
  *   - clears the duplicate's unique identifiers, applies the collision rules,
  *     repoints every reference, updates the S1 id crosswalk, then deletes the
  *     duplicate worker and (only if nothing else uses it) its contact;
- *   - never writes the ledger: hours-triggered charge plugins are suppressed
- *     for the whole run and a ledger guard compares balances/row counts
+ *   - suppresses automatic charges. Only the approved staff plan can post
+ *     a correction; the ledger guard checks writes, balances and row counts
  *     before and after, rolling everything back on any difference;
  *   - writes one audit entry (worker / merge) and one note on the kept worker.
  *
@@ -71,6 +74,7 @@ export interface RunWorkerMergeOptions {
   actorUserId: string | null;
   note: string;
   source: WorkerMergeSource;
+  proposal?: Proposal;
   s1LogNid?: number | string | null;
   /** Fingerprint the person approved; the run refuses when it changed. */
   expectedFingerprint?: string;
@@ -155,7 +159,8 @@ interface FkRef {
   removeCount: number;
 }
 
-interface Collision {
+export interface Collision {
+  identical?:boolean;
   ref: FkRef;
   ctid: string;
   removedRow: Record<string, any>;
@@ -196,7 +201,8 @@ interface PlannedIdentityReview {
   droppedValue: string;
 }
 
-interface Inventory {
+export interface Inventory {
+  collisions:Collision[];
   /** Row-content digests: any edit between preview and run changes the fingerprint. */
   digests: Record<string, string>;
   /** Wizards whose saved data names the duplicate (rewritten to the kept ids). */
@@ -236,6 +242,7 @@ function identityReviewScenarioFor(kind: AltSsnKind): string {
 }
 
 function clientDroppedRow(d: PlannedDrop): WorkerMergeDroppedRow {
+  if (d.table === 'worker_aat') return { table:d.table, reason:d.reason,row:{id:d.row.id} };
   if (d.table === "worker_ids" && isSystemWorkerIdType(d.row.type_id)) {
     return {
       table: d.table,
@@ -398,7 +405,8 @@ export async function workerNoteTypeId(schema: SchemaInfo): Promise<string | nul
   return preferred?.id ?? null;
 }
 
-async function buildInventory(keepId: string, removeId: string, lock: boolean): Promise<Inventory> {
+async function buildInventory(keepId: string, removeId: string, lock: boolean, staged=false): Promise<Inventory> {
+  const stagedCollisions: Collision[]=[];
   if (!keepId || !removeId) throw new WorkerMergeError("Choose both workers.", 400);
   if (keepId === removeId) throw new WorkerMergeError("A worker cannot be merged with itself.", 400);
   const schema = new SchemaInfo();
@@ -438,6 +446,29 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
     );
   }
 
+  if (staged && lock) {
+    // Protect non-FK inserts and permission revocations; parent locks fence new FK rows.
+    await freezeFkLessWorkerReferences(schema);
+    for (const table of [
+      "ledger",
+      "ledger_accounts",
+      "ledger_payments",
+      "options_note_type",
+      "trust_benefits",
+      "options_trust_benefit_type",
+      "user_roles",
+      "roles",
+      "role_permissions",
+      "worker_trust_elections",
+      "trust_wmb",
+      "trust_wmb_scan_queue",
+      "dispatch_jobs",
+    ]) {
+      if (await schema.has(table)) await rows(sql`LOCK TABLE ${ident(table)} IN SHARE ROW EXCLUSIVE MODE`);
+    }
+    if (await schemaExists("s1_staging", "id_map"))
+      await rows(sql`LOCK TABLE s1_staging.id_map IN SHARE ROW EXCLUSIVE MODE`);
+  }
   const otherContactUsers = await rows<{ n: number }>(sql`
     SELECT count(*)::int AS n FROM workers WHERE contact_id = ${remove.contact_id} AND id <> ${remove.id}`);
   const sharedContact = keep.contact_id === remove.contact_id || Number(otherContactUsers[0]?.n ?? 0) > 0;
@@ -450,6 +481,7 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
     const rule = FK_RULES[fkKey(fk.table, fk.column)];
     const keepValue = fk.target === "worker" ? keep.id : keep.contact_id;
     const removeValue = fk.target === "worker" ? remove.id : remove.contact_id;
+    if (lock && staged) await rows(sql`SELECT 1 FROM ${ident(fk.table)} WHERE ${ident(fk.column)} IN (${keepValue},${removeValue}) FOR UPDATE`);
     const [c] = await rows<{ k: number; r: number; d: string }>(sql`
       SELECT count(*) FILTER (WHERE t.${ident(fk.column)} = ${keepValue})::int AS k,
              count(*) FILTER (WHERE t.${ident(fk.column)} = ${removeValue})::int AS r,
@@ -497,6 +529,10 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
     for (const c of collisions) {
       if (seen.has(c.ctid)) continue;
       seen.add(c.ctid);
+      if (staged && stagedTable(ref.table)) {
+        stagedCollisions.push({...c,identical:sameExcept(c.removedRow,c.keptRow,['id',ref.column,'created_at','updated_at'])});
+        continue;
+      }
       if (policy === "worker-id-type") {
         const typeId = String(c.removedRow.type_id ?? "");
         const sysType = systemWorkerIdTypeById(typeId);
@@ -836,6 +872,27 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
   }
 
   digests["workers"] = createHash("sha256").update(JSON.stringify([keep, remove])).digest("hex");
+  if (staged) {
+    for (const [table, ids] of [
+      ["workers", [keep.id, remove.id]],
+      ["contacts", [keep.contact_id, remove.contact_id]],
+      ["users", [...keepLogins, ...removeLogins].map((l) => l.userId)],
+      ["auth_identities", [...keepLogins, ...removeLogins].map((l) => l.userId)],
+    ] as const) {
+      if (ids.length)
+        digests[table] = (
+          await rows(
+            sql`SELECT ${ROW_DIGEST} AS d FROM ${ident(table)} t WHERE ${ident(table === "auth_identities" ? "user_id" : "id")} IN (${list([...ids])})`,
+          )
+        )[0].d;
+    }
+    if (await schemaExists("s1_staging", "id_map"))
+      digests.map = (
+        await rows(
+          sql`SELECT ${ROW_DIGEST} AS d FROM s1_staging.id_map t WHERE s2_id IN (${remove.id},${remove.contact_id})`,
+        )
+      )[0].d;
+  }
   digests["logins"] = createHash("sha256").update(JSON.stringify([keepLogins, removeLogins])).digest("hex");
 
   // --- Wizards whose saved data names the duplicate -----------------------
@@ -846,7 +903,7 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
     const ids = [remove.id, ...(sharedContact ? [] : [remove.contact_id])];
     const found = await rows<{ id: string; row: any }>(sql`
       SELECT t.id, to_jsonb(t.*) AS row FROM wizards t
-      WHERE t.entity_id IN (${list(ids)}) OR ${sql.join(ids.map((id) => sql`t.data::text LIKE ${`%"${id}"%`}`), sql` OR `)}
+      WHERE to_jsonb(t)->>'type' IS DISTINCT FROM 'worker_merge' AND (t.entity_id IN (${list(ids)}) OR ${sql.join(ids.map((id) => sql`t.data::text LIKE ${`%"${id}"%`}`), sql` OR `)})
       ORDER BY t.id`);
     wizardIds = found.map((w) => w.id);
     counts["wizards.data:remove"] = wizardIds.length;
@@ -871,7 +928,7 @@ async function buildInventory(keepId: string, removeId: string, lock: boolean): 
   }
 
   return {
-    digests, wizardIds, scanEvidenceRows,
+    collisions:stagedCollisions, digests, wizardIds, scanEvidenceRows,
     keep, remove, sharedContact, fks, polys, keepLogins, removeLogins, drops, identityReviews,
     blocks, warnings, notices, manual, counts, employerIds, noteTypeId,
     hoursRows: { keep: hours?.keepCount ?? 0, remove: hours?.removeCount ?? 0 },
@@ -965,7 +1022,10 @@ function fingerprintOf(inv: Inventory): string {
 function movesOf(inv: Inventory): WorkerMergeMove[] {
   const moves = new Map<string, WorkerMergeMove>();
   const dropped = new Map<string, number>();
-  for (const d of inv.drops) dropped.set(d.table, (dropped.get(d.table) ?? 0) + 1);
+  for (const d of inv.drops) {
+    if (d.row.worker_id===inv.keep.id) continue;
+    dropped.set(d.table,(dropped.get(d.table)??0)+1);
+  }
   const add = (table: string, label: string, count: number, link?: string) => {
     if (count <= 0) return;
     const existing = moves.get(label);
@@ -975,7 +1035,9 @@ function movesOf(inv: Inventory): WorkerMergeMove[] {
   for (const f of inv.fks) {
     if (f.rule.action !== "repoint") continue;
     if (f.target === "contact" && inv.sharedContact) continue;
-    add(f.table, f.rule.label, f.removeCount - (dropped.get(f.table) ?? 0), f.rule.link);
+    const removed = f.table==='worker_relations'||f.table==='sitespecific_bao_cobra_cases'
+      ? inv.drops.filter(d=>d.table===f.table && d.row[f.column]===inv.remove.id).length : dropped.get(f.table)??0;
+    add(f.table, f.rule.label, f.removeCount - removed, f.rule.link);
   }
   for (const p of inv.polys) {
     if (p.ref.action !== "repoint") continue;
@@ -1080,6 +1142,87 @@ export function mergeNoteText(input: {
     (input.source === "s1-follow" ? " (followed from S1)" : "");
 }
 
+async function project(inv: Inventory, proposal: Proposal) {
+  const schema = new SchemaInfo();
+  const baseline = fingerprintOf(inv);
+  const actions = await resolve(inv, schema, proposal);
+  const preview = await previewFromInventory(inv);
+  // Keep arbitrary extension data and credentials out of receipts. The protected
+  // server audit owns the complete snapshots.
+  preview.drops = preview.drops.map((d) => ({
+    ...d,
+    row: Object.fromEntries(
+      Object.entries(d.row).filter(([key]) =>
+        [
+          "id",
+          "year",
+          "month",
+          "day",
+          "date",
+          "hours",
+          "benefit_id",
+          "employer_id",
+          "status",
+          "start_ymd",
+          "end_ymd",
+        ].includes(key),
+      ),
+    ),
+  }));
+  const sourceHash = digest([baseline, inv.noteTypeId, actions.evidence, preview.balances]);
+  const projected = preview.balances.map((b) => {
+    const changes = actions.corrections.filter((c) => c.eaId === b.eaId);
+    return {
+      ...b,
+      entryCount: b.entryCount + changes.length,
+      balance: money(changes.reduce((n, c) => n + cents(c.amount), cents(b.balance))),
+    };
+  });
+  const stale = !!proposal.sourceHash && sourceHash !== proposal.sourceHash;
+  const plan: MergePlan = {
+    ...preview,
+    projected,
+    choices: actions.chosen,
+    decisions: actions.decisions,
+    corrections: actions.corrections,
+    sourceHash,
+    stale,
+    canMerge: !stale && preview.canMerge && actions.decisions.every((d) => !!d.outcome),
+    fingerprint: digest([
+      proposal.actor,
+      sourceHash,
+      preview,
+      actions.decisions,
+      actions.chosen,
+      actions.corrections,
+      projected,
+    ]),
+  };
+  return { plan, actions };
+}
+
+export async function projectMerge(keepId: string, removeId: string, proposal: Proposal) {
+  return runInTransaction(async () => {
+    const inventory = () => buildInventory(keepId, removeId, false, true);
+    const inv = await inventory();
+    try {
+      const { plan } = await project(inv, proposal);
+      if (!plan.stale) return plan;
+    } catch (error) {
+      // A saved date can become invalid before the source hash comparison.
+      // Don't mask invalid new input if the underlying sources are unchanged.
+      if (!(error instanceof WorkerMergeError) || !proposal.sourceHash) throw error;
+      const fresh = await project(await inventory(), { actor: proposal.actor, choices: {} });
+      if (fresh.plan.sourceHash === proposal.sourceHash) throw error;
+      return { ...fresh.plan, stale: true, canMerge: false };
+    }
+    return {
+      ...(await project(await inventory(), { actor: proposal.actor, choices: {} })).plan,
+      stale: true,
+      canMerge: false,
+    };
+  });
+}
 export async function runWorkerMerge(
   keepId: string,
   removeId: string,
@@ -1099,15 +1242,33 @@ export async function runWorkerMerge(
     }
     log.push(`Locked workers ${keepId} and ${removeId}`);
 
-    const inv = await buildInventory(keepId, removeId, true);
-    const fingerprint = fingerprintOf(inv);
+    const draft = options.proposal;
+    const financialWrites = async () =>
+      Number(
+        (
+          await rows(sql`SELECT coalesce(sum(n_tup_ins+n_tup_del+n_tup_upd),0) AS n
+          FROM pg_stat_xact_user_tables WHERE schemaname='public' AND relname IN ('ledger','ledger_ea','ledger_accounts','ledger_payments')`)
+        )[0].n,
+      );
+    // A pooled backend may report pending tuple stats from earlier commits.
+    const otherWrites = draft ? await financialWrites() : 0;
+    if (
+      draft &&
+      (options.source !== "s2-wizard" || !options.expectedFingerprint || draft.actor !== options.actorUserId)
+    )
+      throw new WorkerMergeError("Invalid approval.");
+    const inv = await buildInventory(keepId, removeId, true, !!draft);
+    const staged = draft ? await project(inv, draft) : undefined;
+    if (staged && !staged.plan.canMerge)
+      throw new WorkerMergeError("Review the changed or unresolved plan before merging.");
+    const fingerprint = staged?.plan.fingerprint ?? fingerprintOf(inv);
     if (options.expectedFingerprint && options.expectedFingerprint !== fingerprint) {
       throw new WorkerMergeError("The records changed since the preview. Nothing was merged; review the new preview.");
     }
     if (inv.blocks.length) {
       throw new WorkerMergeError(`Merge refused: ${inv.blocks.map((b) => b.message).join(" ")}`);
     }
-    const preview = await previewFromInventory(inv);
+    const preview = staged?.plan ?? await previewFromInventory(inv);
     const before = await captureLedger(inv, schema);
     log.push(`Ledger baseline: ${before.balances.length} accounts, ${before.rows} entries`);
 
@@ -1123,6 +1284,55 @@ export async function runWorkerMerge(
     // 1. Clear the duplicate's unique identifiers before anything moves.
     await client.execute(sql`UPDATE workers SET ssn = NULL, sirius_id = NULL WHERE id = ${remove.id}`);
     log.push("Cleared duplicate SSN and Sirius ID");
+    if (staged) {
+      const actions = staged.actions;
+      if (actions.copySsn) {
+        const { storage } = await import("../../../../server/storage");
+        if (!(await storage.workers.updateWorkerSSN(keep.id, remove.ssn!)))
+          throw new WorkerMergeError("Cannot transfer SSN.");
+      }
+      if (actions.copySirius)
+        await client.execute(sql`UPDATE workers SET sirius_id=${remove.sirius_id} WHERE id=${keep.id}`);
+      for (const effect of actions.effects) await client.execute(effect);
+      for (const dispatch of actions.dispatches)
+        onAfterCommit(() => {
+          void eventBus.emit(EventType.DISPATCH_SAVED, dispatch).catch(() => undefined);
+        });
+      for (const archive of actions.archives) {
+        const [saved] = await rows(sql`INSERT INTO snapshots (entity_type,entity_id,author_id,label,data)
+            VALUES ('worker',${keep.id},${options.actorUserId},'Merged eligibility sources',${JSON.stringify(archive)}::jsonb)
+            RETURNING id`);
+        if (!saved?.id) throw new WorkerMergeError("Could not preserve the eligibility history.");
+        preview.notices.push({
+          code: "history-stays",
+          message: `Original eligibility sources and linked ledger references preserved in worker snapshot ${saved.id}.`,
+        });
+      }
+      for (const correction of actions.corrections) {
+        const { createLedgerEntryStorage } = await import("../../../../server/storage/ledger");
+        const entry = await createLedgerEntryStorage().create({
+          chargePlugin: "worker-merge-adjustment",
+          chargePluginKey: correction.source,
+          amount: correction.amount,
+          eaId: correction.eaId,
+          referenceType: "worker-merge-adjustment",
+          referenceId: correction.source,
+          date: new Date(),
+          statementYmd: correction.statement,
+          memo: "Duplicate eligibility correction",
+          data: { entries: correction.entries, actor: options.actorUserId, fingerprint },
+        });
+        if (
+          entry.amount !== correction.amount ||
+          entry.eaId !== correction.eaId ||
+          entry.referenceId !== correction.source ||
+          entry.statementYmd !== correction.statement ||
+          entry.chargePlugin !== "worker-merge-adjustment"
+        )
+          throw new WorkerMergeError("Unexpected adjustment.");
+        correction.entryId = entry.id;
+      }
+    }
     if (!inv.sharedContact && remove.email) {
       await client.execute(sql`UPDATE contacts SET email = NULL WHERE id = ${remove.contact_id}`);
       if (!keep.email) {
@@ -1134,7 +1344,8 @@ export async function runWorkerMerge(
 
     // 2. Collision rules: drop the duplicate's colliding rows.
     for (const d of inv.drops) {
-      const result: any = await client.execute(sql`DELETE FROM ${ident(d.table)} WHERE ctid = ${d.ctid}::tid`);
+      const where=staged && d.row.id ? sql`id=${d.row.id}` : sql`ctid=${d.ctid}::tid`;
+      const result: any = await client.execute(sql`DELETE FROM ${ident(d.table)} WHERE ${where}`);
       const n = Number(result.rowCount ?? 0);
       if (n !== 1) throw new WorkerMergeError(`A duplicate row in ${d.table} changed during the merge. Nothing was merged.`);
       log.push(`Dropped ${d.table} row ${d.row.id ?? d.ctid}`);
@@ -1142,11 +1353,13 @@ export async function runWorkerMerge(
 
     // 3. Logins.
     if (inv.removeLogins.length && await schema.has("users")) {
-      for (const login of inv.removeLogins) {
-        if (inv.keepLogins.length === 0) {
+      const logins=staged?[...inv.removeLogins,...inv.keepLogins.filter(l=>l.userId!==staged.actions.login)]:inv.removeLogins;
+      for (const login of logins) {
+        const oldWorker=inv.keepLogins.includes(login)?keep.id:remove.id;
+        if (staged ? login.userId===staged.actions.login : inv.keepLogins.length === 0) {
           await client.execute(sql`
             UPDATE auth_identities SET metadata = jsonb_set(metadata, '{workerId}', to_jsonb(${keep.id}::text))
-            WHERE user_id = ${login.userId} AND metadata->>'workerId' = ${remove.id}`);
+            WHERE user_id = ${login.userId} AND metadata->>'workerId' = ${oldWorker}`);
           await client.execute(sql`
             UPDATE users SET data = jsonb_set(data, '{migratedWorkerId}', to_jsonb(${keep.id}::text))
             WHERE id = ${login.userId} AND data->>'migratedWorkerId' = ${remove.id}`);
@@ -1158,12 +1371,16 @@ export async function runWorkerMerge(
               SET metadata = coalesce(metadata, '{}'::jsonb) || jsonb_build_object('workerId', ${keep.id}::text, 'linkedByWorkerMerge', true)
               WHERE user_id = ${login.userId}`);
           }
+          if (staged && login.via==='email' && keep.email && keep.email.toLowerCase()!==login.email?.toLowerCase()) {
+            const link=await rows(sql`SELECT 1 FROM auth_identities WHERE user_id=${login.userId} AND metadata->>'workerId'=${keep.id}`);
+            if (!link.length) throw new WorkerMergeError('This email-only login cannot be reassigned safely.');
+          }
           log.push(`Moved login ${login.userId} to kept worker`);
         } else {
           await client.execute(sql`
             UPDATE auth_identities
             SET metadata = (metadata - 'workerId') || jsonb_build_object('mergedFromWorkerId', ${remove.id}::text)
-            WHERE user_id = ${login.userId} AND metadata->>'workerId' = ${remove.id}`);
+            WHERE user_id = ${login.userId} AND metadata->>'workerId' = ${oldWorker}`);
           await client.execute(sql`
             UPDATE users SET is_active = false,
               data = (coalesce(data, '{}'::jsonb) - 'migratedWorkerId')
@@ -1308,6 +1525,16 @@ export async function runWorkerMerge(
       }
     }
 
+    if (staged && await schema.has('worker_dispatch_status') && await schema.has('dispatches')) {
+      const inconsistent=await rows(sql`SELECT 1 FROM ${ident('worker_dispatch_status')} s JOIN ${ident('dispatches')} d USING(worker_id)
+        WHERE s.worker_id=${keep.id} AND s.status='available' AND d.is_primary AND d.status='accepted' LIMIT 1`);
+      if (inconsistent.length) throw new WorkerMergeError('A worker with an accepted primary dispatch cannot be available.');
+    }
+    if (staged && await schema.has('worker_trust_elections')) {
+      const clashes=await rows(sql`SELECT 1 FROM ${ident('worker_trust_elections')} a JOIN ${ident('worker_trust_elections')} b ON a.worker_id=b.worker_id AND a.id<b.id
+        WHERE a.worker_id=${keep.id} AND a.benefit_ids && b.benefit_ids AND coalesce(a.end_ymd,'infinity')>=current_date AND coalesce(b.end_ymd,'infinity')>=current_date LIMIT 1`);
+      if (clashes.length) throw new WorkerMergeError('Active elections still conflict.');
+    }
     if (options.hooks?.afterRepoint) await options.hooks.afterRepoint();
 
     // 7. Delete the duplicate (derived rows cascade) and, if unused, its contact.
@@ -1327,6 +1554,7 @@ export async function runWorkerMerge(
         contactDeleted = true;
         log.push(`Deleted duplicate contact ${remove.contact_id}`);
       } else {
+        if (staged) throw new WorkerMergeError("Unexpected contact references remain.");
         preview.manual.push({ code: "contact-kept", message: `The duplicate's contact record is still used by ${stillUsed.join(", ")} and was not deleted.` });
       }
     }
@@ -1365,14 +1593,19 @@ export async function runWorkerMerge(
     const unchanged = written === 0 && after.rows === before.rows &&
       JSON.stringify(after.balances.map((b) => [b.eaId, b.balance, b.entryCount])) ===
       JSON.stringify(before.balances.map((b) => [b.eaId, b.balance, b.entryCount]));
-    if (!unchanged) {
+    const approved=staged?.actions.corrections.length??0;
+    if (staged) {
+      const writes=await financialWrites();
+      if (writes-otherWrites!==approved) throw new WorkerMergeError('Unapproved ledger change.');
+    }
+    if (staged ? (written!==approved || after.rows!==before.rows+approved || JSON.stringify(after.balances)!==JSON.stringify(staged.plan.projected)) : !unchanged) {
       throw new WorkerMergeError("The ledger changed during the merge, so everything was rolled back. Nothing was merged.");
     }
     const ledger: WorkerMergeLedgerCheck = {
       ledgerRowsBefore: before.rows, ledgerRowsAfter: after.rows,
       balancesBefore: before.balances, balancesAfter: after.balances, unchanged,
     };
-    log.push("Ledger unchanged");
+    log.push(approved?`Posted ${approved} approved adjustment(s)` : "Ledger unchanged");
 
     // 10. Note + audit entry on the kept worker.
     const context = getRequestContext();
@@ -1397,6 +1630,7 @@ export async function runWorkerMerge(
       mergedAt: mergedAt.toISOString(), mergedBy, note, source: options.source,
       moves: preview.moves, drops, notices: preview.notices, manual: preview.manual, warnings: preview.warnings,
       ledger, idMapRows, noteId: noteRow.id, log,
+      ...(staged?{decisions:staged.actions.decisions.map(d=>`${d.title}: ${d.outcome}`),corrections:staged.actions.corrections,choices:staged.actions.chosen}:{}),
     };
     if (await schema.has("winston_logs")) {
       await client.execute(sql`
@@ -1414,6 +1648,8 @@ export async function runWorkerMerge(
                   log,
                 })}::jsonb)`);
     }
+    if (staged && (await financialWrites()) - otherWrites !== approved)
+      throw new WorkerMergeError("Unexpected financial change during audit.");
     return result;
   }));
 }
