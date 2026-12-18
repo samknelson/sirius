@@ -1,0 +1,107 @@
+# Duplicate checker: fixes from the Dec 18 test round
+
+For: Replit (S2, bao-stg 891e076c2). Follows `replit-duplicate-workers-ux-dec13.md` (built as 5548b8526). From Mitchell's synthetic test round in dev on Dec 18 (stop and resolve, Strong + Medium). 37 of 38 rows in the main test file behaved as expected; these five items are what's left. All rulings below are Mitchell's.
+
+Order of importance: 2 (bug), 4 (wrong-worker risk), 1, 3, 5.
+
+## 1. Same new person twice in one file is not caught (row 38)
+
+### Problem
+
+Verify New Workers compares each row only with workers already in the database (`findWorkerMatchCandidates` in `components/sitespecific.bao/server/plugins/wizards/plugins/bao-verify-step.ts`). Two rows in the same file that describe the same new person are never compared with each other, so both pass with no flag and Process creates two workers.
+
+Test that shows it (synthetic set, `upload-1-main.csv` rows 37 and 38): two rows for "Walter Twice", same date of birth, SSNs 199-74-1616 and 199-75-1717, nobody on file. Result today: no flag on either row, two new workers.
+
+### What to build
+
+During the verify scan, also score every row that would **create a new worker** against every other such row in the same file, using the same match library (`scoreWorkerMatch`, `classifyMatch` levels) with the other row's normalized identity standing in for the existing worker. No new thresholds.
+
+1. **Which rows take part:** rows whose provisional decision is `create` (scenario `new_worker`, flagged or not). Rows that attach to an existing worker are already covered: the existing "a later row in this file for the same worker replaces this one" handling stays as it is.
+2. **Exact same SSN on two rows** is today's duplicate-row handling. Leave it unchanged.
+3. **A Strong or Medium score between two rows** flags the **later** row (higher row number). The earlier row is left alone so the employer has one thing to fix.
+4. **Scenario and level:** report it as scenario `new_worker` with the pair's level, plus a marker such as `sameFileRow: <row number>`. The stop levels setting applies as for any other flagged row.
+5. **Employer message:** "This looks like the same person as Row N in this file. Please fix your file and upload it again." The detail card may show the other row's name, SSN last 4 and date of birth, because the employer supplied both rows.
+6. **Employer options** (`employerOptions`):
+   - near SSN between the two rows (one digit off or transposed): fix file only, same as the near-SSN guard for workers on file;
+   - Strong with unrelated SSNs: fix file only;
+   - Medium with unrelated SSNs: fix file, or "This is a new worker" (same as `create_new_possible_dup`).
+7. **Staff options:** unchanged list, plus "Same person as Row N", which makes the later row attach to the worker created for the earlier row at Process (hours follow the existing same-worker rule). If staff choose "new worker" for the later row, record the two created workers in `worker_not_duplicate` so the nightly scan doesn't raise the pair again.
+8. **Both an in-file match and a database match:** the database match wins and drives the row; mention the in-file row in the detail card.
+9. **Re-scan:** if the file changes and either row of the pair is removed or edited, drop the flag and any decision on it, as decisions for removed rows are dropped today.
+
+### Tests
+
+- Rows 37/38 of the synthetic set: row 38 is flagged Strong, stops in stop_and_resolve with Strong in the stop levels, and offers fix file only. Row 37 is not flagged.
+- Same new name and DOB with SSNs one digit apart: later row flagged, fix file only.
+- Same new last name and DOB, first name misspelled, unrelated SSNs: later row flagged Medium, offers "This is a new worker".
+- "Twin" rows (different first names, same last name and DOB, unrelated SSNs): no flag.
+- Two rows with the identical SSN: behavior unchanged.
+- A row that attaches to an existing worker plus a typo copy of it (rows 35/36): behavior unchanged.
+- Staff "Same person as Row N": Process creates one worker with the later row's hours handled by the existing same-worker rule.
+- Performance: a 2,000-row file with 200 new-worker rows scans without a noticeable slowdown (compare new-worker rows only, block by name token or SSN key before scoring).
+
+## 2. Verify Workers shows stale results after a new file is uploaded
+
+Steps: upload a file, reach Verify Workers, go back and upload a different file (the reject rows removed), pass Validate, open Verify Workers. It still shows the scan from the old file. No automatic re-check and no prompt to re-check.
+
+Expected: after a new upload (or any change that re-runs Validate), Verify Workers either re-scans automatically when opened, or shows "The file changed since the last check" with a Re-check button and blocks Continue until it is run. Automatic is preferred.
+
+Code pointers: `prepareBaoDataUpdate` in `components/sitespecific.bao/server/plugins/wizards/plugins/bao-monthly-hours.ts` is meant to clear `verifyNewWorkers`, `newWorkerDecisions` and `previewResults` whenever `validationResults` is cleared. Either the re-upload path doesn't go through it, or the scan isn't re-run once the data is cleared. Also consider stamping the scan with a hash of the validated rows and treating a mismatch as outdated (`readScan` / the step's `outdated` flag in `bao-verify-step.ts`). Decisions for rows that are unchanged should be kept, as on a manual re-scan.
+
+Test: upload file A, scan, upload file B with one row removed and one row changed, validate, open Verify Workers: the scan reflects file B without a manual step, and decisions on untouched rows survive.
+
+## 3. Review queue doesn't say what the employer acknowledged
+
+When an employer picks "The SSN on file is wrong, use ending NNNN" on a Scenario A row, the Worker Identity Review item (`/workers/identity-review`) doesn't make their answer clear:
+
+- List row (`worker-identity-review.tsx`): reason still reads "Which SSN is right?" with a small "Acknowledged by NAME (time)". It doesn't say what was acknowledged.
+- Item page (`worker-identity-review-item.tsx`): "Employer acknowledgment: Confirmed by NAME · time". "Confirmed" reads as if they confirmed the SSN on file.
+- "Confirm correct SSN" card: the radio defaults to "The SSN on file is right", the opposite of what the employer said. The other choice is labelled only "The reported SSN".
+
+Change (wording only, no new behavior; applies when `employerAcknowledgment` is present):
+
+1. **List row:** replace the reason with "Employer says the SSN on file is wrong" and a second line "Use reported SSN ending NNNN · NAME · date". Add a filter "Employer says SSN on file is wrong".
+2. **Item page, statement block** (replaces "Employer acknowledgment / Confirmed by"):
+   > **Employer's statement:** NAME (email) said on DATE that the SSN on file (ending 1112) is wrong and the SSN in their upload (ending 1113) is the correct one. This employer has reported this worker in N earlier uploads.
+   >
+   > Nothing has changed on the worker yet. The hours posted to this worker and the reported SSN is saved as unconfirmed until you decide.
+3. **Side by side:** "SSN on file: ending 1112" next to "Employer reports: ending 1113", with the differing digit position called out (staff already get this in the match reasons).
+4. **Confirm correct SSN card:** preselect the employer's answer (Mitchell confirmed Dec 18) and label both choices by outcome:
+   - "Employer is right: change the SSN to the one ending 1113. The old one (ending 1112) is kept as incorrectly reported."
+   - "Employer is wrong: keep the SSN ending 1112. The reported one is kept as incorrectly reported."
+5. **After the decision:** the closed item shows "Employer said the SSN on file was wrong. Staff agreed / disagreed" with who and when.
+
+Tests: an acknowledged Scenario A item shows the statement with both last-4s and the employer user; the reported-SSN choice is preselected; an item without an acknowledgment looks as it does today.
+
+## 4. A match on an "Incorrectly reported SSN" must be flagged and checked, not silent
+
+Today (`classifyUploadRowScenario` in `components/worker.duplicates/server/services/worker-match/scenario.ts`, `attachHit`; `scoreWorkerMatch` returns `same_worker` for these hits "whatever the name and DOB say"): a row whose SSN equals a worker's Incorrectly reported SSN attaches to that worker automatically with no flag, even when the name and date of birth don't match. If that number really belongs to a different person who shows up later, their hours go to the wrong worker silently.
+
+Ruling (Mitchell, Dec 18): matching on an incorrectly reported SSN is fine, but it has to be flagged and confirmed.
+
+Change:
+
+1. **Name and DOB agree with the worker** (name exact, swapped, subset, initial or close, and DOB exact or missing): keep the match, but flag the row at Verify New Workers.
+   - Message: "This SSN was confirmed wrong for NAME. Our records show a different SSN for them. Please fix your file, or confirm this row is NAME."
+   - Employer options: fix file (main), or "Yes, this is NAME" (only when the worker is one this employer reports; otherwise fix file only, with no worker details).
+   - In stop_and_resolve the row stops until one of those is done. Treat it as Strong for the stop levels.
+   - On confirm: hours post to the worker, no SSN is changed, and the confirmation (who, when, row) is logged on the worker. No staff review item.
+2. **Name or DOB does not agree** (name level none, or DOB different): do not attach. Treat it as a possible different person:
+   - Employer: stops, fix file only. Message: "This SSN doesn't match the name and date of birth we have. Please check your file or contact the fund."
+   - Staff: a Worker Identity Review item, "SSN marked as incorrectly reported for WORKER is now reported for a different name or date of birth", with two outcomes: "Same person" (attach, record alias) or "Different person" (create the new worker with this SSN and remove the Incorrectly reported SSN entry from the first worker, so it never matches them again).
+3. **Same guard for Previous SSN and Alternate tax ID hits:** the name/DOB check in point 2 applies to them too (a mismatch never attaches silently). When name and DOB agree they keep attaching with no flag, as today, since those numbers were really the worker's.
+4. Update the type description (`shared/worker-identity.ts`): "An SSN confirmed wrong for this worker. It is never the worker's SSN. A later file with it is matched to this worker only after the match is confirmed."
+
+Tests: repeat typo with matching name/DOB flags and posts after employer confirm (replaces the old "A8 attaches with no flag" expectation); same SSN with a different name and DOB stops and opens the staff item; "Different person" removes the incorrectly reported entry and a re-upload then creates/matches the new worker cleanly; Previous SSN and Alternate tax ID with matching name/DOB still attach quietly.
+
+## 5. Worker Identity Review: closed cases can't be seen
+
+The list (`worker-identity-review.tsx`, storage `r.status = 'open'`) shows open items only. A closed item can be opened only by its direct link.
+
+Change: add a status filter to the list: **Open** (default), **Closed**, **Withdrawn**, **All**. Closed rows show the decision, who decided and when, and open the same item page read-only (it already renders the Decision block). Add search by worker, employer and upload month, and page the results (closed items will grow without limit). A worker's page should also link to its review items, open and closed.
+
+Tests: a resolved item appears under Closed with its decision; the default view is unchanged; paging works with more than one page of closed items.
+
+## Test data
+
+`scripts/oneoffs/seed-duplicate-test-set.ts` (a wrapper around `seed-duplicate-workers-walkthrough.ts`) plus `upload-1-main.csv` and `upload-2-validate-rejects.csv` reproduce every case above in development. Mitchell has them; ask him to add them to the repo if useful.
