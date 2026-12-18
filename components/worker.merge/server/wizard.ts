@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { mergeDraftMutation } from "./storage/draft-policy";
 import { z } from "zod";
 import type { Request } from "express";
 import { registerWizardPlugin } from "../../../server/plugins/wizards/registry";
@@ -115,7 +115,7 @@ export function registerMergeWizard() {
       !!(w.data as Draft)?.owner && (w.data as Draft).owner === (await authorized(req)),
     mutationPolicy: {
       preserveDataOnNavigate: () => true,
-      predicate: (ctx) => (ctx.operation === "delete" ? sql`status='deleting'` : sql`status='draft'`),
+      predicate: mergeDraftMutation,
       refusal: ({ action, wizard }) =>
         action.startsWith("attachment") ||
         action === "report-write" ||
