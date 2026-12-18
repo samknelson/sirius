@@ -154,6 +154,8 @@ export interface StoredDecision {
   sameFileTargetRowIndex?: number | null;
   /** Item 1: when staff choose "new worker" on a same-file pair, record not-duplicate with this earlier row. */
   notDuplicateWithRowIndex?: number | null;
+  /** Item 1: rowKey of the earlier row in a same-file pair, so re-uploads remap or drop stale pair decisions. */
+  sameFileTargetRowKey?: string | null;
 }
 
 export const WHICH_SSN_REVIEW_REASON = "Which SSN is right?";

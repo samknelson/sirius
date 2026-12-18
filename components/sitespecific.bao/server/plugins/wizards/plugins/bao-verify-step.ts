@@ -581,6 +581,24 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
 
       // Keep a prior decision only for the same row identity (rowKey), under
       // the same mode — including when rows shifted index after a re-upload.
+      // For same-file pair decisions, also require the earlier row to be unchanged
+      // (matching sameFileTargetRowKey) and remap its shifted index.
+      const reuseDecision = (r: VerifyRow, d: StoredDecision): StoredDecision | null => {
+        if (d.rowKey !== r.rowKey) return null;
+        if (d.mode !== undefined && d.mode !== mode) return null;
+        const isPairDecision = d.sameFileTargetRowIndex != null || d.notDuplicateWithRowIndex != null;
+        if (!isPairDecision) return d;
+        if (typeof r.sameFileRowIndex !== "number" || !d.sameFileTargetRowKey) return null;
+        const targetParsed = parsed[r.sameFileRowIndex];
+        if (!targetParsed) return null;
+        const targetKey = rowKeyOf(targetParsed.padded, targetParsed.firstName, targetParsed.lastName, targetParsed.dateOfBirth);
+        if (targetKey !== d.sameFileTargetRowKey) return null;
+        return {
+          ...d,
+          ...(d.sameFileTargetRowIndex != null ? { sameFileTargetRowIndex: r.sameFileRowIndex } : {}),
+          ...(d.notDuplicateWithRowIndex != null ? { notDuplicateWithRowIndex: r.sameFileRowIndex } : {}),
+        };
+      };
       const kept: Record<string, StoredDecision> = {};
       const canReusePrior = !priorScan || priorScan.mode === mode;
       if (canReusePrior) {
@@ -589,8 +607,9 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         for (const r of rows) {
           const k = String(r.rowIndex);
           const d = priorDecisions[k];
-          if (d && d.rowKey === r.rowKey && (d.mode === undefined || d.mode === mode)) {
-            kept[k] = d;
+          const reused = d ? reuseDecision(r, d) : null;
+          if (reused) {
+            kept[k] = reused;
             usedPriorKeys.add(k);
           }
         }
@@ -598,12 +617,14 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         for (const r of rows) {
           const k = String(r.rowIndex);
           if (kept[k]) continue;
-          const match = Object.entries(priorDecisions).find(
-            ([pk, d]) => !usedPriorKeys.has(pk) && d.rowKey === r.rowKey && (d.mode === undefined || d.mode === mode),
-          );
-          if (match) {
-            kept[k] = match[1];
-            usedPriorKeys.add(match[0]);
+          for (const [pk, d] of Object.entries(priorDecisions)) {
+            if (usedPriorKeys.has(pk)) continue;
+            const reused = reuseDecision(r, d);
+            if (reused) {
+              kept[k] = reused;
+              usedPriorKeys.add(pk);
+              break;
+            }
           }
         }
       }
@@ -1058,7 +1079,8 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
       if (!staff && !stopped) throw forbidden("Only the fund can change how this row is matched");
 
       const { mappedRows } = await engine.loadMappedRows(ctx.wizardId);
-      const p = parseRows(engine, mappedRows)[row.rowIndex];
+      const parsedAll = parseRows(engine, mappedRows);
+      const p = parsedAll[row.rowIndex];
       if (!p || rowKeyOf(p.padded, p.firstName, p.lastName, p.dateOfBirth) !== row.rowKey) {
         throw refused("The file changed since Verify Workers ran. Run it again.");
       }
@@ -1073,6 +1095,10 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
       let confirmedIncorrectSsn = false;
       let sameFileTargetRowIndex: number | null = null;
       let notDuplicateWithRowIndex: number | null = null;
+      const sameFileTargetParsed = typeof row.sameFileRowIndex === "number" ? parsedAll[row.sameFileRowIndex] : null;
+      const sameFileTargetRowKey = sameFileTargetParsed
+        ? rowKeyOf(sameFileTargetParsed.padded, sameFileTargetParsed.firstName, sameFileTargetParsed.lastName, sameFileTargetParsed.dateOfBirth)
+        : null;
 
       if (input.action === "confirm_incorrect_ssn") {
         if (!row.incorrectlyReportedConfirm || !row.provisional.workerId) {
@@ -1280,6 +1306,9 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
           ...(typeof documentAttached === "boolean" ? { documentAttached } : {}),
           ...(sameFileTargetRowIndex !== null ? { sameFileTargetRowIndex } : {}),
           ...(notDuplicateWithRowIndex !== null ? { notDuplicateWithRowIndex } : {}),
+          ...((sameFileTargetRowIndex !== null || notDuplicateWithRowIndex !== null) && sameFileTargetRowKey
+            ? { sameFileTargetRowKey }
+            : {}),
         };
         return true;
       });

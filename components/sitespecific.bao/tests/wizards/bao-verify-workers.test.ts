@@ -939,11 +939,49 @@ describe("structured display parts for Mask Mode", () => {
     await step.submit!(ctxFor(storage, data, { rowIndex: 1, action: "same_file_row" }));
     const afterSameFile = { ...data, ...saved(storage) };
     expect(planRow(afterSameFile, 1)).toMatchObject({ action: "same_file_row", sameFileTargetRowIndex: 0 });
+    expect(afterSameFile.newWorkerDecisions["1"].sameFileTargetRowKey).toBeTruthy();
 
     // Staff chooses "create" on row 5 -> records notDuplicateWithRowIndex: 4.
     await step.submit!(ctxFor(storage, afterSameFile, { rowIndex: 5, action: "create" }));
     const afterCreate = { ...afterSameFile, ...saved(storage) };
     expect(planRow(afterCreate, 5)).toMatchObject({ action: "create", notDuplicateWithRowIndex: 4 });
+
+    // Re-upload with a new row inserted BEFORE Walter Twice -> pair shifts from (0,1) to (1,2)
+    // and sameFileTargetRowIndex remaps cleanly from 0 to 1.
+    const filler = { ssn: "811-44-5555", firstName: "Filler", lastName: "Above", dateOfBirth: "1991-03-03", numberOfHours: "20", employmentStatus: "Active" };
+    const shiftedRows = [filler, walter1, walter2];
+    const shiftedWizardData = { ...afterSameFile };
+    delete shiftedWizardData.verifyNewWorkers;
+    const shiftedStep = buildVerifyStep({
+      ...makeEngine(shiftedRows),
+      loadMappedRows: async () => ({
+        mappedRows: shiftedRows,
+        wizard: { id: "wiz-1", entityId: EMPLOYER, data: { launchArguments: { year: 2026, month: 11 }, ...shiftedWizardData } },
+      }),
+    } as any);
+    const shiftedOut = await shiftedStep.run!(ctxFor(storage, shiftedWizardData));
+    const shiftedRescanned = { ...shiftedWizardData, ...(shiftedOut?.data as any) };
+    expect(shiftedRescanned.newWorkerDecisions["2"]).toMatchObject({
+      kind: "same_file_row",
+      sameFileTargetRowIndex: 1,
+    });
+    expect(planRow(shiftedRescanned, 2)).toMatchObject({ action: "same_file_row", sameFileTargetRowIndex: 1 });
+
+    // Re-upload where the earlier Walter Twice row is edited (different SSN) -> pair decision is dropped.
+    const editedWalter1 = { ...walter1, ssn: "199-76-1818" };
+    const editedRows = [editedWalter1, walter2];
+    const editedWizardData = { ...afterSameFile };
+    delete editedWizardData.verifyNewWorkers;
+    const editedStep = buildVerifyStep({
+      ...makeEngine(editedRows),
+      loadMappedRows: async () => ({
+        mappedRows: editedRows,
+        wizard: { id: "wiz-1", entityId: EMPLOYER, data: { launchArguments: { year: 2026, month: 11 }, ...editedWizardData } },
+      }),
+    } as any);
+    const editedOut = await editedStep.run!(ctxFor(storage, editedWizardData));
+    const editedRescanned = { ...editedWizardData, ...(editedOut?.data as any) };
+    expect(editedRescanned.newWorkerDecisions["1"]).toBeUndefined();
   });
 
   it("Item 4: Incorrectly reported SSN with matching name+DOB offers confirm_incorrect_ssn (no review item); mismatch removes entry on staff create", async () => {
