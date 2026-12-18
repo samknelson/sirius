@@ -94,7 +94,7 @@ export default function WorkerIdentityReviewItemPage() {
   const [note, setNote] = useState("");
   const [move, setMove] = useState<{ target: MoveTarget; notSamePerson: boolean } | null>(null);
   const [ssnRow, setSsnRow] = useState<string>("");
-  const [ssnChoice, setSsnChoice] = useState<"keep_actual" | "use_reported">("keep_actual");
+  const [ssnChoice, setSsnChoice] = useState<"keep_actual" | "use_reported" | null>(null);
   const [ssnNote, setSsnNote] = useState("");
   const [ssnFile, setSsnFile] = useState<File | null>(null);
   const [showOtherActions, setShowOtherActions] = useState(false);
@@ -137,7 +137,11 @@ export default function WorkerIdentityReviewItemPage() {
   const effectiveSsnRow = ssnRow || d?.reportedSsns[0]?.id || "";
   const selectedReported = d?.reportedSsns.find((r) => r.id === effectiveSsnRow) ?? d?.reportedSsns[0] ?? null;
   const isReportedSsnOtherWorker = !!d?.reason?.startsWith("Reported SSN belongs to another worker");
-  const effectiveSsnChoice = isReportedSsnOtherWorker ? "keep_actual" : ssnChoice;
+  // Item 3: when the employer acknowledged that the SSN on file is wrong,
+  // preselect the employer's answer ("use_reported") unless staff change it.
+  const defaultSsnChoice: "keep_actual" | "use_reported" =
+    d?.employerAcknowledgment && !isReportedSsnOtherWorker ? "use_reported" : "keep_actual";
+  const effectiveSsnChoice = isReportedSsnOtherWorker ? "keep_actual" : (ssnChoice ?? defaultSsnChoice);
 
   const confirmSsn = useMutation({
     mutationFn: async () => {
@@ -344,12 +348,11 @@ export default function WorkerIdentityReviewItemPage() {
                 {/* Evidence strips */}
                 {d.employerAcknowledgment && (
                   <div
-                    className="rounded-lg border border-blue-200/80 bg-blue-50/50 dark:border-blue-900 dark:bg-blue-950/30 px-3.5 py-2.5 text-xs flex items-center gap-2"
+                    className="rounded-lg border border-blue-200/80 bg-blue-50/50 dark:border-blue-900 dark:bg-blue-950/30 p-4 text-sm space-y-2.5"
                     data-testid="text-employer-acknowledgment"
                   >
-                    <UserCheck className="h-4 w-4 text-primary shrink-0" />
-                    <span>
-                      <strong>Employer acknowledgment:</strong> Confirmed by{" "}
+                    <p className="leading-relaxed">
+                      <strong>Employer's statement:</strong>{" "}
                       {d.employerAcknowledgment.userName ||
                         d.employerAcknowledgment.userEmail ||
                         d.employerAcknowledgment.userId ||
@@ -358,10 +361,66 @@ export default function WorkerIdentityReviewItemPage() {
                       d.employerAcknowledgment.userName &&
                       d.employerAcknowledgment.userName !== d.employerAcknowledgment.userEmail
                         ? ` (${d.employerAcknowledgment.userEmail})`
-                        : ""}
-                      {" · "}
-                      {formatInstant(d.employerAcknowledgment.acknowledgedAt)}
-                    </span>
+                        : ""}{" "}
+                      said on {formatInstant(d.employerAcknowledgment.acknowledgedAt)} that the SSN on file
+                      {d.worker?.ssnLast4 ? (
+                        <>
+                          {" (ending "}
+                          <PersonalText kind="ssn">{d.worker.ssnLast4}</PersonalText>
+                          {")"}
+                        </>
+                      ) : null}{" "}
+                      is wrong and the SSN in their upload
+                      {d.uploaded.ssnLast4 ? (
+                        <>
+                          {" (ending "}
+                          <PersonalText kind="ssn">{d.uploaded.ssnLast4}</PersonalText>
+                          {")"}
+                        </>
+                      ) : null}{" "}
+                      is the correct one.
+                      {typeof d.employerEarlierUploadCount === "number" && (
+                        <>
+                          {" "}
+                          This employer has reported this worker in {d.employerEarlierUploadCount} earlier{" "}
+                          {d.employerEarlierUploadCount === 1 ? "upload" : "uploads"}.
+                        </>
+                      )}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Nothing has changed on the worker yet. The hours posted to this worker and the reported SSN is saved as unconfirmed until you decide.
+                    </p>
+                    {d.worker?.ssnLast4 && d.uploaded.ssnLast4 && (
+                      <div
+                        className="flex flex-wrap items-center gap-4 pt-1 text-xs font-mono"
+                        data-testid="text-ssn-side-by-side"
+                      >
+                        <span className="inline-flex items-center gap-1.5 rounded border bg-background px-2.5 py-1">
+                          <span className="font-sans text-muted-foreground">SSN on file: ending</span>
+                          <PersonalText kind="ssn">
+                            {d.worker.ssnLast4}
+                          </PersonalText>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 rounded border border-rose-200 bg-rose-50/70 dark:border-rose-900 dark:bg-rose-950/40 px-2.5 py-1">
+                          <span className="font-sans text-muted-foreground">Employer reports: ending</span>
+                          <PersonalText kind="ssn">
+                            {d.uploaded.ssnLast4}
+                          </PersonalText>
+                        </span>
+                        {d.worker.ssnLast4.length === 4 && d.uploaded.ssnLast4.length === 4 && (() => {
+                          const diffs: number[] = [];
+                          for (let i = 0; i < 4; i++) {
+                            if (d.worker!.ssnLast4![i] !== d.uploaded.ssnLast4![i]) diffs.push(i + 1);
+                          }
+                          if (diffs.length === 0) return null;
+                          return (
+                            <span className="font-sans text-muted-foreground" data-testid="text-ssn-diff-position">
+                              Differs at last-4 digit position{diffs.length === 1 ? "" : "s"} {diffs.join(" & ")}
+                            </span>
+                          );
+                        })()}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -393,7 +452,13 @@ export default function WorkerIdentityReviewItemPage() {
                       Decision
                     </div>
                     <p className="text-sm font-medium">
-                      {d.decisionLabel ?? d.status} · {d.resolvedByEmail ?? "System"} · {formatInstant(d.resolvedAt)}
+                      {d.employerAcknowledgment && d.decision === "ssn_use_reported"
+                        ? "Employer said the SSN on file was wrong. Staff agreed"
+                        : d.employerAcknowledgment && d.decision === "ssn_keep_actual"
+                          ? "Employer said the SSN on file was wrong. Staff disagreed"
+                          : d.decisionLabel ?? d.status}
+                      {" · "}
+                      {d.resolvedByEmail ?? "System"} · {formatInstant(d.resolvedAt)}
                     </p>
                     {d.note && <p className="text-sm text-muted-foreground">{d.note}</p>}
                   </div>
@@ -465,27 +530,37 @@ export default function WorkerIdentityReviewItemPage() {
                           className="mt-1"
                         />
                         <div className="space-y-1">
-                          <p className="text-sm font-semibold">
-                            The SSN on file is right
-                            {d.worker?.ssnLast4 ? (
-                              <>
-                                {" (ending "}
-                                <PersonalText kind="ssn">{d.worker.ssnLast4}</PersonalText>
-                                {")"}
-                              </>
-                            ) : null}
-                          </p>
-                          <p className="text-xs text-muted-foreground leading-relaxed">
-                            Marks the reported SSN
-                            {selectedReported ? (
-                              <>
-                                {" (ending "}
-                                <PersonalText kind="ssn">{selectedReported.last4}</PersonalText>
-                                {")"}
-                              </>
-                            ) : null}{" "}
-                            as incorrectly reported and closes this review item.
-                          </p>
+                          {d.employerAcknowledgment ? (
+                            <p className="text-sm font-semibold">
+                              Employer is wrong: keep the SSN ending{" "}
+                              {d.worker?.ssnLast4 ? <PersonalText kind="ssn">{d.worker.ssnLast4}</PersonalText> : "on file"}.
+                              {" "}The reported one is kept as incorrectly reported.
+                            </p>
+                          ) : (
+                            <>
+                              <p className="text-sm font-semibold">
+                                The SSN on file is right
+                                {d.worker?.ssnLast4 ? (
+                                  <>
+                                    {" (ending "}
+                                    <PersonalText kind="ssn">{d.worker.ssnLast4}</PersonalText>
+                                    {")"}
+                                  </>
+                                ) : null}
+                              </p>
+                              <p className="text-xs text-muted-foreground leading-relaxed">
+                                Marks the reported SSN
+                                {selectedReported ? (
+                                  <>
+                                    {" (ending "}
+                                    <PersonalText kind="ssn">{selectedReported.last4}</PersonalText>
+                                    {")"}
+                                  </>
+                                ) : null}{" "}
+                                as incorrectly reported and closes this review item.
+                              </p>
+                            </>
+                          )}
                         </div>
                       </div>
                     </label>
@@ -508,19 +583,43 @@ export default function WorkerIdentityReviewItemPage() {
                             className="mt-1"
                           />
                           <div className="space-y-1">
-                            <p className="text-sm font-semibold">
-                              {d.scenario === "B" ? "SSN changed (use the reported SSN)" : "The reported SSN"}
-                              {selectedReported ? (
-                                <>
-                                  {" (ending "}
+                            {d.employerAcknowledgment ? (
+                              <p className="text-sm font-semibold">
+                                Employer is right: change the SSN to the one ending{" "}
+                                {selectedReported ? (
                                   <PersonalText kind="ssn">{selectedReported.last4}</PersonalText>
-                                  {")"}
-                                </>
-                              ) : null}
-                            </p>
-                            <p className="text-xs text-muted-foreground leading-relaxed">
-                              Updates the worker's primary SSN to the reported SSN and preserves the previous SSN in history.
-                            </p>
+                                ) : d.uploaded.ssnLast4 ? (
+                                  <PersonalText kind="ssn">{d.uploaded.ssnLast4}</PersonalText>
+                                ) : (
+                                  "reported"
+                                )}
+                                . The old one
+                                {d.worker?.ssnLast4 ? (
+                                  <>
+                                    {" (ending "}
+                                    <PersonalText kind="ssn">{d.worker.ssnLast4}</PersonalText>
+                                    {")"}
+                                  </>
+                                ) : null}{" "}
+                                is kept as incorrectly reported.
+                              </p>
+                            ) : (
+                              <>
+                                <p className="text-sm font-semibold">
+                                  {d.scenario === "B" ? "SSN changed (use the reported SSN)" : "The reported SSN"}
+                                  {selectedReported ? (
+                                    <>
+                                      {" (ending "}
+                                      <PersonalText kind="ssn">{selectedReported.last4}</PersonalText>
+                                      {")"}
+                                    </>
+                                  ) : null}
+                                </p>
+                                <p className="text-xs text-muted-foreground leading-relaxed">
+                                  Updates the worker's primary SSN to the reported SSN and preserves the previous SSN in history.
+                                </p>
+                              </>
+                            )}
                           </div>
                         </div>
                       </label>
@@ -696,7 +795,8 @@ export default function WorkerIdentityReviewItemPage() {
                                   }}
                                   data-testid={`button-use-existing-${c.id}`}
                                 >
-                                  <UserCheck className="mr-1.5 h-4 w-4" /> Use this worker
+                                  <UserCheck className="mr-1.5 h-4 w-4" />{" "}
+                                  {d.incorrectlyReportedMismatchWorkerId === c.id ? "Same person (attach & record alias)" : "Use this worker"}
                                 </Button>
                                 <Button
                                   size="sm"
@@ -740,7 +840,10 @@ export default function WorkerIdentityReviewItemPage() {
                           }}
                           data-testid="button-accept-new"
                         >
-                          <UserPlus className="mr-1.5 h-4 w-4" /> Accept as a new worker
+                          <UserPlus className="mr-1.5 h-4 w-4" />{" "}
+                          {d.incorrectlyReportedMismatchWorkerId
+                            ? "Different person (create new worker & remove Incorrectly reported SSN)"
+                            : "Accept as a new worker"}
                         </Button>
                       )}
                       {d.actions.recordMerge && (

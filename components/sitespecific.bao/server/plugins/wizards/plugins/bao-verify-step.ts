@@ -15,6 +15,7 @@ import {
   readScan,
   ssnQuestionReviewReason,
   verifyProcessBlocker,
+  verifyScanOutdated,
   type EmployerAcknowledgment,
   type StoredDecision,
   type VerifyImpact,
@@ -25,6 +26,7 @@ import {
 } from "../engine/types/bao-verify-workers";
 import {
   classifyUploadRowScenario,
+  compareMatchScores,
   normalizeIdentity,
   SCENARIO_REVIEW_REASONS,
   scoreWorkerMatch,
@@ -69,6 +71,19 @@ import { forbidden, refused } from "../../../../../../server/plugins/wizards/ste
 
 function rowKeyOf(padded: string | null, given: string | null, family: string | null, dob: string | null): string {
   return createHash("sha256").update(JSON.stringify([padded, given, family, dob])).digest("hex").slice(0, 16);
+}
+
+export function computeVerifyInputHash(
+  uploadedFileId: string | null | undefined,
+  parsed: ReadonlyArray<{ rowIndex: number; padded: string | null; firstName: string | null; lastName: string | null; dateOfBirth: string | null }>,
+): string {
+  const h = createHash("sha256");
+  h.update(JSON.stringify(uploadedFileId ?? null));
+  for (const p of parsed) {
+    h.update("\n");
+    h.update(JSON.stringify([p.rowIndex, p.padded, p.firstName, p.lastName, p.dateOfBirth]));
+  }
+  return h.digest("hex").slice(0, 32);
 }
 
 interface ParsedRow {
@@ -239,12 +254,27 @@ export async function reconcileResolvedReviews(ctx: Pick<WizardStepContext, "sto
   });
 }
 
+/** Blocking keys for O(n)-like in-file duplicate detection on new-worker rows. */
+function sameFileBlockKeys(p: ParsedRow): string[] {
+  const keys: string[] = [];
+  for (const tok of p.identity.tokens) keys.push(`t:${tok}`);
+  if (p.identity.ssn) {
+    keys.push(`s4:${p.identity.ssn.slice(-4)}`);
+    keys.push(`s5:${p.identity.ssn.slice(0, 5)}`);
+  }
+  if (p.identity.birthDate) keys.push(`d:${p.identity.birthDate}`);
+  return keys;
+}
+
 /** What an employer may do on a stopped row. */
 export function employerOptions(row: VerifyRow): string[] {
   if (row.hardReject || row.provisional.action === "reject") {
     return ["fix_file"];
   }
   const targetReported = !!row.provisional.workerId && row.reportedWorkerIds.includes(row.provisional.workerId);
+  if (row.incorrectlyReportedConfirm) {
+    return targetReported ? ["fix_file", "confirm_incorrect_ssn"] : ["fix_file"];
+  }
   if (row.scenario === "A" && row.level === "strong" && targetReported) {
     return ["fix_file", "acknowledge_a"];
   }
@@ -385,6 +415,8 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         }));
       };
       const cache = new Map<string, ReturnType<typeof classifyUploadRowScenario> & { candidateIds: string[]; nearSsnMatch: boolean }>();
+      const provisionalCreates: ParsedRow[] = [];
+      const rowByIndex = new Map<number, VerifyRow>();
       for (let n = 0; n < parsed.length; n++) {
         const p = parsed[n];
         if (n % 50 === 0) void ctx.reportProgress(Math.min(80, Math.round((n / Math.max(1, parsed.length)) * 80)));
@@ -403,13 +435,16 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
             .filter((c) => c.score.level !== "none" || c.workerId === holderId).map((c) => c.workerId), nearSsnMatch };
           cache.set(cacheKey, result);
         }
-        const flagged = result.scenario !== "exact" && result.scenario !== "new_worker" || result.openReview;
+        if (result.scenario === "new_worker" && result.decision.action === "create") {
+          provisionalCreates.push(p);
+        }
+        const flagged = result.scenario !== "exact" && result.scenario !== "new_worker" || result.openReview || !!result.incorrectlyReportedConfirm;
         // Rows Process would handle differently from "post by actual SSN":
         // an automatic attach through an alternate ID, or an alias to record.
         const differs = result.decision.action === "attach"
           && (result.decision.workerId !== holderId || result.decision.recordAlias);
         if (!flagged && !differs) continue;
-        rows.push({
+        const verifyRow: VerifyRow = {
           rowIndex: p.rowIndex,
           rowKey: rowKeyOf(p.padded, p.firstName, p.lastName, p.dateOfBirth),
           ssnMasked: maskSsnDigits(p.padded ?? ""),
@@ -425,12 +460,109 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
           stopReason: result.stopReason,
           ...(result.hardReject ? { hardReject: true } : {}),
           ...(result.nearSsnMatch ? { nearSsnMatch: true } : {}),
+          ...(result.incorrectlyReportedConfirm ? { incorrectlyReportedConfirm: true } : {}),
+          ...(result.incorrectlyReportedMismatchWorkerId
+            ? { incorrectlyReportedMismatchWorkerId: result.incorrectlyReportedMismatchWorkerId }
+            : {}),
           provisional: storedDecision(result.decision),
           candidateIds: result.candidateIds,
           reportedWorkerIds: [],
           ssnWorkerId: holderId,
           impact: { hours: 0, billed: null, statusName: null, workerDependentCharges: [], benefitMonthYmd: null },
-        });
+        };
+        rows.push(verifyRow);
+        rowByIndex.set(p.rowIndex, verifyRow);
+      }
+
+      // Item 1: compare provisional new-worker rows against earlier
+      // provisional new-worker rows in the same file (blocked by name token,
+      // DOB, or SSN key so 200 new-worker rows in a 2,000-row file stay fast).
+      if (provisionalCreates.length > 1) {
+        const blocks = new Map<string, ParsedRow[]>();
+        for (const p of provisionalCreates) {
+          const keys = sameFileBlockKeys(p);
+          const seenEarlier = new Set<number>();
+          let bestEarlier: ParsedRow | null = null;
+          let bestScore: ReturnType<typeof scoreWorkerMatch> | null = null;
+          for (const k of keys) {
+            const bucket = blocks.get(k);
+            if (!bucket) continue;
+            for (const earlier of bucket) {
+              if (seenEarlier.has(earlier.rowIndex)) continue;
+              seenEarlier.add(earlier.rowIndex);
+              // Exact same SSN on two rows stays under existing duplicate-row handling.
+              if (p.padded && earlier.padded && p.padded === earlier.padded) continue;
+              const sc = scoreWorkerMatch(p.identity, earlier.identity);
+              if (sc.level !== "strong" && sc.level !== "medium") continue;
+              if (!bestScore || compareMatchScores(sc, bestScore) < 0) {
+                bestScore = sc;
+                bestEarlier = earlier;
+              }
+            }
+          }
+          for (const k of keys) {
+            let bucket = blocks.get(k);
+            if (!bucket) { bucket = []; blocks.set(k, bucket); }
+            bucket.push(p);
+          }
+          if (!bestEarlier || !bestScore) continue;
+          const pairLevel = bestScore.level as "strong" | "medium";
+          const pairNearSsn = bestScore.ssn === "one_digit" || bestScore.ssn === "transposed";
+          const earlierRowNum = bestEarlier.rowIndex + 1;
+          const sameFileSummary = {
+            rowNumber: earlierRowNum,
+            firstName: bestEarlier.firstName,
+            lastName: bestEarlier.lastName,
+            ssnMasked: maskSsnDigits(bestEarlier.padded ?? ""),
+            dateOfBirth: bestEarlier.dateOfBirth,
+            ...(pairNearSsn ? { nearSsnMatch: true } : {}),
+          };
+          const existingRow = rowByIndex.get(p.rowIndex);
+          if (existingRow) {
+            // Database match wins and drives the row; mention the in-file row in the detail card.
+            existingRow.sameFileRow = earlierRowNum;
+            existingRow.sameFileRowIndex = bestEarlier.rowIndex;
+            existingRow.sameFileRowSummary = sameFileSummary;
+          } else {
+            const stops = mode === "stop_and_resolve" && settings.stopLevels.includes(pairLevel);
+            const newRow: VerifyRow = {
+              rowIndex: p.rowIndex,
+              rowKey: rowKeyOf(p.padded, p.firstName, p.lastName, p.dateOfBirth),
+              ssnMasked: maskSsnDigits(p.padded ?? ""),
+              firstName: p.firstName,
+              lastName: p.lastName,
+              dateOfBirth: p.dateOfBirth,
+              scenario: "new_worker",
+              flagged: true,
+              level: pairLevel,
+              openReview: true,
+              reviewReason: `Possible duplicate of Row ${earlierRowNum} in this file`,
+              stops,
+              stopReason: stops
+                ? `This looks like the same person as Row ${earlierRowNum} in this file. Please fix your file and upload it again.`
+                : null,
+              ...(pairNearSsn ? { nearSsnMatch: true } : {}),
+              sameFileRow: earlierRowNum,
+              sameFileRowIndex: bestEarlier.rowIndex,
+              sameFileRowSummary: sameFileSummary,
+              provisional: {
+                action: "create",
+                workerId: null,
+                recordAlias: false,
+                recordSystemId: null,
+                replaceSsn: false,
+                createWithoutSsn: false,
+              },
+              candidateIds: [],
+              reportedWorkerIds: [],
+              ssnWorkerId: null,
+              impact: { hours: 0, billed: null, statusName: null, workerDependentCharges: [], benefitMonthYmd: null },
+            };
+            rows.push(newRow);
+            rowByIndex.set(p.rowIndex, newRow);
+          }
+        }
+        rows.sort((a, b) => a.rowIndex - b.rowIndex);
       }
 
       // Which of the matched workers this employer reports.
@@ -447,26 +579,51 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         }
       }
 
-      // Keep a prior decision only for the same row identity, under the same mode.
+      // Keep a prior decision only for the same row identity (rowKey), under
+      // the same mode — including when rows shifted index after a re-upload.
       const kept: Record<string, StoredDecision> = {};
-      if (priorScan && priorScan.mode === mode) {
+      const canReusePrior = !priorScan || priorScan.mode === mode;
+      if (canReusePrior) {
+        const usedPriorKeys = new Set<string>();
+        // Pass 1: exact same rowIndex + rowKey.
         for (const r of rows) {
-          const d = priorDecisions[String(r.rowIndex)];
-          if (d && d.rowKey === r.rowKey) kept[String(r.rowIndex)] = d;
+          const k = String(r.rowIndex);
+          const d = priorDecisions[k];
+          if (d && d.rowKey === r.rowKey && (d.mode === undefined || d.mode === mode)) {
+            kept[k] = d;
+            usedPriorKeys.add(k);
+          }
+        }
+        // Pass 2: unchanged row that shifted rowIndex after a row was removed/inserted.
+        for (const r of rows) {
+          const k = String(r.rowIndex);
+          if (kept[k]) continue;
+          const match = Object.entries(priorDecisions).find(
+            ([pk, d]) => !usedPriorKeys.has(pk) && d.rowKey === r.rowKey && (d.mode === undefined || d.mode === mode),
+          );
+          if (match) {
+            kept[k] = match[1];
+            usedPriorKeys.add(match[0]);
+          }
         }
       }
 
+      const uploadedFileId = typeof prior.uploadedFileId === "string" ? prior.uploadedFileId : null;
+      const inputHash = computeVerifyInputHash(uploadedFileId, parsed);
       const scan: VerifyScan = {
         version: VERIFY_SCAN_VERSION, mode, checkedRows: parsed.length, workMonthYmd, rows,
         completedAt: new Date().toISOString(),
+        uploadedFileId,
+        inputHash,
       };
 
       // stop_and_resolve: every stopped row has an "Employer is waiting"
-      // review item from now on. A resolved item stands (its decision is kept).
+      // review item from now on (except incorrectlyReportedConfirm, which has
+      // no staff review item on confirm). A resolved item stands.
       const keepItems: number[] = [];
       if (mode === "stop_and_resolve") {
         for (const r of rows) {
-          if (!r.stops || r.hardReject) continue;
+          if (!r.stops || r.hardReject || r.incorrectlyReportedConfirm) continue;
           const priorRow = priorScan?.rows.find((x) => x.rowIndex === r.rowIndex && x.rowKey === r.rowKey);
           const decided = kept[String(r.rowIndex)];
           if (priorRow?.reviewItemId) {
@@ -483,12 +640,23 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
             const other = loaded.get(r.ssnWorkerId);
             const otherName = other?.displayName || [other?.given, other?.family].filter(Boolean).join(" ") || null;
             if (otherName) reviewReason = `${SCENARIO_REVIEW_REASONS.reportedSsnBelongsToOther} (${otherName})`;
+          } else if (r.incorrectlyReportedMismatchWorkerId) {
+            const loaded = await ctx.storage.workerIdentityReview.loadWorkerIdentities([r.incorrectlyReportedMismatchWorkerId]);
+            const holder = loaded.get(r.incorrectlyReportedMismatchWorkerId);
+            const holderName = holder?.displayName || [holder?.given, holder?.family].filter(Boolean).join(" ") || null;
+            if (holderName) {
+              reviewReason = `SSN marked as incorrectly reported for ${holderName} is now reported for a different name or date of birth`;
+            }
           }
           r.reviewItemId = await ctx.storage.workerIdentityReview.upsertOpenForRow({
             scenario: r.scenario, wizardId: ctx.wizardId, rowIndex: r.rowIndex, employerId,
-            workerId: r.provisional.workerId, payload: p.raw,
+            workerId: r.provisional.workerId ?? r.incorrectlyReportedMismatchWorkerId ?? null, payload: p.raw,
             provisional: { ...r.provisional, reason: reviewReason, reviewReason, stopReason: r.stopReason,
-              candidateIds: r.candidateIds, ssnWorkerId: r.ssnWorkerId ?? null, level: r.level, stoppedRow: true },
+              candidateIds: r.candidateIds, ssnWorkerId: r.ssnWorkerId ?? null, level: r.level, stoppedRow: true,
+              ...(r.incorrectlyReportedMismatchWorkerId
+                ? { incorrectlyReportedMismatchWorkerId: r.incorrectlyReportedMismatchWorkerId }
+                : {}),
+              ...(r.sameFileRow != null ? { sameFileRow: r.sameFileRow } : {}) },
             employerWaiting: !decided,
           });
           keepItems.push(r.rowIndex);
@@ -509,14 +677,25 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
       const mode = settings.uploadMode ?? null;
       const data = await reconcileResolvedReviews(ctx, ctx.wizard);
       const scan = readScan(data);
+      let currentInputHash: string | undefined;
+      if (scan && scan.inputHash) {
+        try {
+          const { mappedRows } = await engine.loadMappedRows(ctx.wizardId);
+          const uploadedFileId = typeof data.uploadedFileId === "string" ? data.uploadedFileId : null;
+          currentInputHash = computeVerifyInputHash(uploadedFileId, parseRows(engine, mappedRows));
+        } catch {
+          // If the file cannot be read in a unit test or transient error, fall back to uploadedFileId comparison.
+        }
+      }
+      const outdated = scan ? verifyScanOutdated(data, currentInputHash) : !!data.verifyNewWorkers;
       const base = {
         viewer: staff ? "staff" : "employer",
         mode,
-        processBlocker: verifyProcessBlocker(data, mode) ?? null,
+        processBlocker: verifyProcessBlocker(data, mode, currentInputHash) ?? null,
         fundContact: { phone: settings.fundContactPhone, email: settings.fundContactEmail },
         scenarioLabels: IDENTITY_SCENARIO_LABELS,
       };
-      if (!scan) return { ...base, scan: null, outdated: !!data.verifyNewWorkers };
+      if (!scan) return { ...base, scan: null, outdated };
       const decisions = readDecisions(data);
       // A decision made since the impacts were computed (here or on the
       // review list) moves the row: show figures for where it now posts.
@@ -673,9 +852,26 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         };
         const effectiveReviewReasonParts = buildReasonParts(rawEffectiveReviewReason);
         const displayRowReasonParts = buildReasonParts(row.reviewReason);
+        let effectiveStopReasonParts: VerifyDisplayPart[] | null = row.stopReason && stopped ? [{ text: row.stopReason }] : null;
+        if (row.incorrectlyReportedConfirm && stopped) {
+          if (target?.name && (staff || reportedTarget)) {
+            effectiveStopReasonParts = [
+              { text: "This SSN was confirmed wrong for " },
+              { text: target.name, kind: "name" },
+              { text: ". Our records show a different SSN for them. Please fix your file, or confirm this row is " },
+              { text: target.name, kind: "name" },
+              { text: "." },
+            ];
+          } else {
+            effectiveStopReasonParts = [
+              { text: "This SSN was confirmed wrong in our records. Please fix your file and upload it again." },
+            ];
+          }
+        }
+        const effectiveStopReason = effectiveStopReasonParts ? joinDisplayParts(effectiveStopReasonParts) : row.stopReason;
         const reasonParts: VerifyDisplayPart[][] = isCrossEmployerD
           ? []
-          : [displayRowReasonParts, row.stopReason && stopped ? [{ text: row.stopReason }] : null]
+          : [displayRowReasonParts, effectiveStopReasonParts]
               .filter((p): p is VerifyDisplayPart[] => p !== null);
         const followUpParts: VerifyDisplayPart[] | null = scan.mode === null || isCrossEmployerD
           ? null
@@ -720,7 +916,15 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
               : "Possible existing worker";
         const review = row.reviewItemId ? staffReviews.get(row.reviewItemId) : undefined;
         const rowOptions = staff
-          ? (scan.mode === null ? [] : ["attach", "create", "ssn_changed", ...(d && d.kind !== "review_resolved" ? ["clear"] : [])])
+          ? (scan.mode === null
+              ? []
+              : [
+                  "attach",
+                  ...(row.sameFileRow != null ? ["same_file_row"] : []),
+                  "create",
+                  "ssn_changed",
+                  ...(d && d.kind !== "review_resolved" ? ["clear"] : []),
+                ])
           : stopped ? employerOptions(row)
             : scan.mode === "stop_and_resolve" && d && !d.byStaff && d.kind !== "review_resolved" ? ["clear"] : [];
         const hasAlternativeEmployerOptions = !staff && stopped && !isHardReject && rowOptions.some((o) => o !== "fix_file");
@@ -750,7 +954,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
             followUpParts,
             stop: stopped
               ? {
-                reason: row.stopReason,
+                reason: effectiveStopReason,
                 resolve: isHardReject || (!staff && !hasAlternativeEmployerOptions)
                   ? "Fix the file and upload it again."
                   : "Fix the file and upload it again, or open other ways to resolve this.",
@@ -765,6 +969,9 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
             ? "We matched this row to an existing worker. The fund may follow up." : null,
           minimalEmployerPanel: isCrossEmployerD,
           hardReject: isHardReject,
+          ...(row.incorrectlyReportedConfirm ? { incorrectlyReportedConfirm: true } : {}),
+          ...(row.sameFileRow != null ? { sameFileRow: row.sameFileRow } : {}),
+          ...(row.sameFileRowSummary ? { sameFileRowSummary: row.sameFileRowSummary } : {}),
           earlierUploads: !staff && stopped && !isHardReject && row.scenario === "A" && row.level === "strong" && row.provisional.workerId && reportedTarget
             ? (earlierUploadsByWorker.get(row.provisional.workerId) ?? [])
             : [],
@@ -795,6 +1002,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
       }
       return {
         ...base,
+        outdated,
         scan: { mode: scan.mode, checkedRows: scan.checkedRows, completedAt: scan.completedAt, workMonth },
         modeChanged: scan.mode !== mode,
         summary: {
@@ -861,8 +1069,46 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
       let employerAcknowledgment: EmployerAcknowledgment | null = null;
       let documentAttached: boolean | undefined;
       let explicitReviewReason: string | null = null;
+      let explicitOpenReview: boolean | undefined;
+      let confirmedIncorrectSsn = false;
+      let sameFileTargetRowIndex: number | null = null;
+      let notDuplicateWithRowIndex: number | null = null;
 
-      if (input.action === "acknowledge_a") {
+      if (input.action === "confirm_incorrect_ssn") {
+        if (!row.incorrectlyReportedConfirm || !row.provisional.workerId) {
+          throw refused("This action is only available for a match on an Incorrectly reported SSN");
+        }
+        if (!staff && !targetReported) {
+          throw forbidden("You can only confirm a worker your employer reports");
+        }
+        scenario = "A";
+        result = {
+          action: "attach",
+          workerId: row.provisional.workerId,
+          recordAlias: row.provisional.recordAlias,
+          replaceSsn: false,
+          createWithoutSsn: false,
+          recordSystemId: null,
+        };
+        explicitOpenReview = false;
+        confirmedIncorrectSsn = true;
+      } else if (input.action === "same_file_row") {
+        if (!staff) throw forbidden("Only the fund can attach a row to another row in the file");
+        if (typeof row.sameFileRowIndex !== "number") {
+          throw refused("This row does not match an earlier row in the same file");
+        }
+        scenario = "new_worker";
+        sameFileTargetRowIndex = row.sameFileRowIndex;
+        result = {
+          action: "attach",
+          workerId: null,
+          recordAlias: true,
+          replaceSsn: false,
+          createWithoutSsn: false,
+          recordSystemId: null,
+        };
+        explicitOpenReview = false;
+      } else if (input.action === "acknowledge_a") {
         if (staff) throw refused("Use Attach to choose a worker as staff");
         if (row.scenario !== "A" || row.level !== "strong" || !row.provisional.workerId || !targetReported) {
           throw forbidden("Acknowledgment is only available for a Scenario A strong match on a worker you report");
@@ -902,6 +1148,16 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
           if (!allowedB && !allowedMediumDup) {
             throw forbidden("Only the fund can create a new worker for a stopped row");
           }
+        }
+        if (staff && row.incorrectlyReportedMismatchWorkerId && p.padded && typeof ctx.storage.workerSsnIdentity?.removeSystemId === "function") {
+          await ctx.storage.workerSsnIdentity.removeSystemId({
+            workerId: row.incorrectlyReportedMismatchWorkerId,
+            kind: "incorrectly_reported",
+            value: p.padded,
+          });
+        }
+        if (staff && typeof row.sameFileRowIndex === "number") {
+          notDuplicateWithRowIndex = row.sameFileRowIndex;
         }
         result = {
           action: "create", workerId: null, recordAlias: false, replaceSsn: false,
@@ -1013,17 +1269,44 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
           // the fund, and Process turns the stopped item into a posted one.
           // A staff decision answers "which worker" only: a reported SSN saved
           // unconfirmed still leaves an SSN review item for the fund.
-          openReview: !staff || leavesSsnQuestion(result),
+          openReview: explicitOpenReview !== undefined ? explicitOpenReview : (!staff || leavesSsnQuestion(result)),
           reviewReason: computedReviewReason,
           rowKey: freshRow.rowKey,
+          mode: scan.mode,
           decidedBy: userId,
           byStaff: staff,
           decidedAt: new Date().toISOString(),
           ...(employerAcknowledgment ? { employerAcknowledgment } : {}),
           ...(typeof documentAttached === "boolean" ? { documentAttached } : {}),
+          ...(sameFileTargetRowIndex !== null ? { sameFileTargetRowIndex } : {}),
+          ...(notDuplicateWithRowIndex !== null ? { notDuplicateWithRowIndex } : {}),
         };
         return true;
       });
+
+      // Item 4: log confirmation of a match on an Incorrectly reported SSN on the worker.
+      if (confirmedIncorrectSsn && result.workerId) {
+        const confirmedAt = new Date().toISOString();
+        storageLogger.info("Confirmed match on Incorrectly reported SSN", {
+          module: "workers.identity-review",
+          operation: "confirmIncorrectlyReportedSsn",
+          entity_id: result.workerId,
+          host_entity_id: result.workerId,
+          user_id: actor.userId,
+          user_email: actor.userEmail,
+          description: `${actor.userName ?? actor.userEmail ?? actor.userId ?? "unknown"} confirmed upload row ${row.rowIndex + 1} (reported SSN ending ${last4(p.padded) ?? "????"}) belongs to this worker despite matching an Incorrectly reported SSN`,
+          meta: {
+            wizardId: ctx.wizardId,
+            rowIndex: row.rowIndex,
+            employerId: ctx.wizard.entityId ?? null,
+            uploadedSsnLast4: last4(p.padded),
+            confirmedBy: actor.userId,
+            confirmedByEmail: actor.userEmail,
+            confirmedByName: actor.userName,
+            confirmedAt,
+          },
+        });
+      }
 
       // Scenario A strong acknowledgment: also record actor and timestamp on
       // the worker's log (never logging full SSN digits).

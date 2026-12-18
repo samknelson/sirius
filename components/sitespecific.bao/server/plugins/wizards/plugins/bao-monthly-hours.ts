@@ -133,7 +133,6 @@ export function prepareBaoDataUpdate(ctx: WizardUpdateContext): WizardUpdateResu
   }
   if (mergedData && mergedData.validationResults === undefined) {
     delete mergedData.verifyNewWorkers;
-    delete mergedData.newWorkerDecisions;
     delete mergedData.previewResults;
     if (mergedData.progress) {
       delete mergedData.progress.verify;
@@ -141,8 +140,9 @@ export function prepareBaoDataUpdate(ctx: WizardUpdateContext): WizardUpdateResu
     }
   }
   // A validation RERUN (incoming update writes new validationResults) also
-  // stales any previously computed preview: the projection must be recomputed
-  // from the current validated data before Process can trust it.
+  // stales any previously computed verify scan and preview: both must be
+  // recomputed from the current validated data (decisions on untouched rows
+  // stay in newWorkerDecisions and are matched by rowKey on rescan).
   const incomingData = (ctx.incoming ?? {}) as any;
   const existingData = ((ctx.existing?.data ?? {})) as any;
   if (
@@ -150,8 +150,10 @@ export function prepareBaoDataUpdate(ctx: WizardUpdateContext): WizardUpdateResu
     incomingData.validationResults !== undefined &&
     incomingData.validationResults !== existingData.validationResults
   ) {
+    delete mergedData.verifyNewWorkers;
     delete mergedData.previewResults;
     if (mergedData.progress) {
+      delete mergedData.progress.verify;
       delete mergedData.progress.preview;
     }
   }

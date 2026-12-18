@@ -244,10 +244,39 @@ export class BaoMonthlyHoursWizard extends FeedWizard {
 
   protected ownsSsnValidation(): boolean { return true; }
 
+  /**
+   * Clear downstream Verify Workers and Preview results whenever a new file is
+   * uploaded, while preserving `newWorkerDecisions` so decisions on untouched
+   * rows (matched by `rowKey`) survive the next scan.
+   */
+  private async clearDownstreamVerifyAndPreview(wizardId: string): Promise<void> {
+    const wizard = await storage.wizards.getById(wizardId);
+    if (!wizard) return;
+    const data = (wizard.data && typeof wizard.data === 'object' ? { ...(wizard.data as Record<string, any>) } : {}) as Record<string, any>;
+    let changed = false;
+    if ('verifyNewWorkers' in data) { delete data.verifyNewWorkers; changed = true; }
+    if ('previewResults' in data) { delete data.previewResults; changed = true; }
+    if (data.progress && typeof data.progress === 'object') {
+      const progress = { ...data.progress };
+      if ('verify' in progress) { delete progress.verify; changed = true; }
+      if ('preview' in progress) { delete progress.preview; changed = true; }
+      data.progress = progress;
+    }
+    if (changed) {
+      await storage.wizards.update(wizardId, { data });
+    }
+  }
+
+  override async associateFile(wizardId: string, fileData: any): Promise<any> {
+    const file = await super.associateFile(wizardId, fileData);
+    await this.clearDownstreamVerifyAndPreview(wizardId);
+    return file;
+  }
+
   async validateFeedData(wizardId: string, batchSize = 100, onProgress?: (progress: { processed: number; total: number; validRows: number; invalidRows: number }) => void, runId?: string): Promise<ValidationResults> {
     const wizard = await storage.wizards.getById(wizardId);
     if (!wizard) throw new Error('Wizard not found');
-    return monthlyHoursPolicy.run(wizard.entityId || '', () =>
+    const results = await monthlyHoursPolicy.run(wizard.entityId || '', () =>
       validationSettings.run(
         {
           employerId: wizard.entityId ?? null,
@@ -258,6 +287,8 @@ export class BaoMonthlyHoursWizard extends FeedWizard {
         },
         () => super.validateFeedData(wizardId, batchSize, onProgress, runId),
       ));
+    await this.clearDownstreamVerifyAndPreview(wizardId);
+    return results;
   }
 
   protected async prepareValidationRows(rows: Record<string, any>[], mode: 'create' | 'update'): Promise<void> {
@@ -1106,6 +1137,7 @@ export class BaoMonthlyHoursWizard extends FeedWizard {
 
     return this.runWithEmployerStatusContext(employerId, async () => {
       const bySsn = new Map<string, PreviewWorkerRow>();
+      const keyByRowIndex = new Map<number, string>();
 
       for (let i = 0; i < mappedRows.length; i++) {
         const row = mappedRows[i];
@@ -1128,8 +1160,11 @@ export class BaoMonthlyHoursWizard extends FeedWizard {
         // worker's month with the later row, so Preview must count it once.
         // A row Verify creates a worker for has no SSN owner yet; one created
         // without an actual SSN never shares a key with another row.
-        const key = worker ? `worker-${worker.id}`
-          : creates && (createsWithoutSsn || (padded && bySsn.has(padded))) ? `row-${i}` : padded ?? `row-${i}`;
+        const sameFileKey = plan?.action === 'same_file_row' ? keyByRowIndex.get(plan.sameFileTargetRowIndex) : undefined;
+        const key = sameFileKey
+          ?? (worker ? `worker-${worker.id}`
+            : creates && (createsWithoutSsn || (padded && bySsn.has(padded))) ? `row-${i}` : padded ?? `row-${i}`);
+        keyByRowIndex.set(i, key);
 
         const notes: string[] = [];
         if (plan?.action === 'use') notes.push(plan.message);
@@ -1400,6 +1435,7 @@ export class BaoMonthlyHoursWizard extends FeedWizard {
         this._monthHoursRunCache.set(wizardId, { rows: bulk, dirty: new Set() });
       }
     }
+    this._createdWorkersByRow.set(wizardId, new Map());
     try {
       // withChargeBatchCollector defers all ledger entry INSERTs produced by
       // executeChargePlugins during the loop into a single bulk INSERT at the
@@ -1415,8 +1451,12 @@ export class BaoMonthlyHoursWizard extends FeedWizard {
       ));
     } finally {
       this._monthHoursRunCache.delete(wizardId);
+      this._createdWorkersByRow.delete(wizardId);
     }
   }
+
+  /** Row-index -> resolved workerId for the active processFeedData run (Item 1 same-file linking). */
+  private _createdWorkersByRow = new Map<string, Map<number, string>>();
 
   /**
    * Feed-processing hook (duck-typed from `processFeedData`): the Verify
@@ -1432,6 +1472,13 @@ export class BaoMonthlyHoursWizard extends FeedWizard {
     if (plan.action === 'block') return { block: plan.message };
     if (plan.action === 'warn') return { warning: plan.warning };
     if (plan.action === 'use') return { workerId: plan.workerId, message: plan.message };
+    if (plan.action === 'same_file_row') {
+      const targetWorkerId = this._createdWorkersByRow.get(wizard.id)?.get(plan.sameFileTargetRowIndex);
+      if (!targetWorkerId) {
+        return { block: `Row ${plan.sameFileTargetRowIndex + 1} did not create a worker to attach this row to.` };
+      }
+      return { workerId: targetWorkerId, message: plan.message };
+    }
     return { create: true, withoutSsn: plan.withoutSsn, message: plan.message };
   }
 
@@ -1470,9 +1517,29 @@ export class BaoMonthlyHoursWizard extends FeedWizard {
    * problems for the row's result message.
    */
   protected async afterRowWorker(workerId: string, rowIndex: number, row: Record<string, any>, wizard: any, isNewWorker: boolean): Promise<string[]> {
+    this._createdWorkersByRow.get(wizard.id)?.set(rowIndex, workerId);
     const plan = planRow((wizard?.data as any) || {}, rowIndex);
-    if (!plan || (plan.action !== 'use' && plan.action !== 'create')) return [];
-    return applyVerifySideEffects(plan, { workerId, rowIndex, row, wizardId: wizard.id, employerId: wizard.entityId ?? null, isNewWorker });
+    if (!plan || (plan.action !== 'use' && plan.action !== 'create' && plan.action !== 'same_file_row')) return [];
+    const problems = await applyVerifySideEffects(
+      plan.action === 'same_file_row' ? { ...plan, action: 'use', workerId } : plan,
+      { workerId, rowIndex, row, wizardId: wizard.id, employerId: wizard.entityId ?? null, isNewWorker },
+    );
+    if (plan.action === 'create' && typeof plan.notDuplicateWithRowIndex === 'number') {
+      const earlierWorkerId = this._createdWorkersByRow.get(wizard.id)?.get(plan.notDuplicateWithRowIndex);
+      if (earlierWorkerId && earlierWorkerId !== workerId) {
+        try {
+          await storage.workerIdentityReview.recordNotDuplicate(
+            earlierWorkerId,
+            workerId,
+            plan.decidedBy ?? null,
+            `Staff marked Row ${rowIndex + 1} and Row ${plan.notDuplicateWithRowIndex + 1} as separate new workers in Verify Workers`,
+          );
+        } catch (err) {
+          problems.push(`could not record not-a-duplicate pair (${(err as Error).message})`);
+        }
+      }
+    }
+    return problems;
   }
 
   /**

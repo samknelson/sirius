@@ -122,6 +122,12 @@ export interface WorkerSsnIdentityStorage {
    * a value held by another worker means (v2: the row goes to review).
    */
   recordSystemId(input: RecordSystemIdInput): Promise<RecordSystemIdResult>;
+  /**
+   * Remove a system id value from a worker (e.g. when staff decide an
+   * Incorrectly reported SSN belongs to a different person) and refresh the
+   * match index in the same transaction. Returns true when a row was removed.
+   */
+  removeSystemId(input: { workerId: string; kind: AltSsnKind; value: string }): Promise<boolean>;
   /** System id rows of a worker. */
   listSystemIds(workerId: string): Promise<WorkerId[]>;
   /**
@@ -443,6 +449,26 @@ export function createWorkerSsnIdentityStorage(): WorkerSsnIdentityStorage {
         .returning({ id: workerSsnHistory.id });
       return rows.length > 0;
     },
+
+    async removeSystemId(input) {
+      const digits = ssnLookupDigits(input.value);
+      if (!digits) return false;
+      const typeId = SYSTEM_WORKER_ID_TYPE_BY_KIND[input.kind].id;
+      return runInTransaction(async () => {
+        await lockWorkerMatchIdentity([input.workerId]);
+        const deleted = await getClient()
+          .delete(workerIds)
+          .where(and(
+            eq(workerIds.workerId, input.workerId),
+            eq(workerIds.typeId, typeId),
+            eq(workerIds.value, digits),
+          ))
+          .returning({ id: workerIds.id });
+        if (deleted.length === 0) return false;
+        await refreshWorkerMatchIndex([input.workerId]);
+        return true;
+      });
+    },
   };
 }
 
@@ -493,6 +519,17 @@ export const workerSsnIdentityLoggingConfig: StorageLoggingConfig<WorkerSsnIdent
       getEntityId: (args) => args[0] as string,
       logArgs: (args) => [{ id: args[0] }],
       getDescription: () => "Marked an SSN change as checked",
+    },
+    removeSystemId: {
+      enabled: true,
+      metadataMode: "none",
+      getEntityId: (args) => args[0]?.workerId,
+      getHostEntityId: (args) => args[0]?.workerId,
+      logArgs: (args) => [{ workerId: args[0]?.workerId, kind: args[0]?.kind }],
+      getDescription: (args, result) => {
+        const name = SYSTEM_WORKER_ID_TYPE_BY_KIND[args[0]?.kind as AltSsnKind]?.name ?? "system ID";
+        return result ? `Removed ${name}` : `${name} was not on file`;
+      },
     },
   },
 };

@@ -51,7 +51,7 @@ export const SYSTEM_WORKER_ID_TYPES: readonly SystemWorkerIdType[] = [
     id: "system:ssn-incorrectly-reported",
     siriusId: "system:ssn-incorrectly-reported",
     name: "Incorrectly reported SSN",
-    description: "An SSN confirmed wrong for this worker. It is never the worker's SSN, but a later file with it is matched to this worker automatically.",
+    description: "An SSN confirmed wrong for this worker. It is never the worker's SSN. A later file with it is matched to this worker only after the match is confirmed.",
     matchesAs: "attach",
     sequence: 901,
   },

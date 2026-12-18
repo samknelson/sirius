@@ -78,6 +78,23 @@ export interface VerifyRow {
   hardReject?: boolean;
   /** Whether any matched candidate has a near-match SSN (one digit off or transposed). */
   nearSsnMatch?: boolean;
+  /** Item 4: matched an Incorrectly reported SSN with agreeing name+DOB; requires confirmation. */
+  incorrectlyReportedConfirm?: boolean;
+  /** Item 4: matched an Incorrectly reported SSN with disagreeing name or DOB; worker holding that entry. */
+  incorrectlyReportedMismatchWorkerId?: string | null;
+  /** Item 1: 1-based row number of an earlier provisional new-worker row in the same file that matches this row. */
+  sameFileRow?: number | null;
+  /** Item 1: 0-based index of the matching earlier row in the same file. */
+  sameFileRowIndex?: number | null;
+  /** Item 1: employer-supplied summary of the earlier same-file row (safe to show to the employer). */
+  sameFileRowSummary?: {
+    rowNumber: number;
+    firstName: string | null;
+    lastName: string | null;
+    ssnMasked: string;
+    dateOfBirth: string | null;
+    nearSsnMatch?: boolean;
+  } | null;
   provisional: VerifyRowDecision;
   /** Workers the library matched (ids only). */
   candidateIds: string[];
@@ -99,10 +116,14 @@ export interface VerifyScan {
   completedAt: string;
   /** The decisions the stored impact facts were computed under (see decisionsImpactKey). */
   impactKey?: string;
+  /** Uploaded file id the scan was run against. */
+  uploadedFileId?: string | null;
+  /** Hash of the uploaded file id + parsed row identities at scan time. */
+  inputHash?: string;
 }
 
-export type VerifyDecisionKind = "attach" | "create" | "ssn_changed" | "acknowledge_a" | "provisional" | "review_resolved";
-export const VERIFY_DECISION_KINDS: readonly VerifyDecisionKind[] = ["attach", "create", "ssn_changed", "acknowledge_a", "provisional", "review_resolved"];
+export type VerifyDecisionKind = "attach" | "create" | "ssn_changed" | "acknowledge_a" | "confirm_incorrect_ssn" | "same_file_row" | "provisional" | "review_resolved";
+export const VERIFY_DECISION_KINDS: readonly VerifyDecisionKind[] = ["attach", "create", "ssn_changed", "acknowledge_a", "confirm_incorrect_ssn", "same_file_row", "provisional", "review_resolved"];
 
 export interface EmployerAcknowledgment {
   userId: string | null;
@@ -120,6 +141,8 @@ export interface StoredDecision {
   openReview: boolean;
   reviewReason: string | null;
   rowKey: string;
+  /** Upload mode under which this decision was recorded. */
+  mode?: VerifyMode;
   decidedBy: string | null;
   byStaff: boolean;
   decidedAt: string;
@@ -127,6 +150,10 @@ export interface StoredDecision {
   employerAcknowledgment?: EmployerAcknowledgment | null;
   /** Scenario B employer SSN change: whether a supporting document was provided. */
   documentAttached?: boolean;
+  /** Item 1: when staff choose "Same person as Row N", the 0-based index of the earlier row. */
+  sameFileTargetRowIndex?: number | null;
+  /** Item 1: when staff choose "new worker" on a same-file pair, record not-duplicate with this earlier row. */
+  notDuplicateWithRowIndex?: number | null;
 }
 
 export const WHICH_SSN_REVIEW_REASON = "Which SSN is right?";
@@ -202,11 +229,14 @@ export interface EffectivePlan {
   decidedBy?: string | null;
   employerAcknowledgment?: EmployerAcknowledgment | null;
   documentAttached?: boolean;
+  sameFileTargetRowIndex?: number | null;
+  notDuplicateWithRowIndex?: number | null;
 }
 
 /** What processing does with one uploaded row. */
 export type VerifyRowPlan =
   | ({ action: "use"; workerId: string; message: string } & EffectivePlan)
+  | ({ action: "same_file_row"; sameFileTargetRowIndex: number; message: string } & EffectivePlan)
   | ({ action: "create"; withoutSsn: boolean; message: string } & EffectivePlan)
   | { action: "warn"; warning: string; row: VerifyRow }
   | { action: "block"; message: string; row: VerifyRow };
@@ -239,12 +269,22 @@ export function planRow(data: any, rowIndex: number): VerifyRowPlan | null {
       decidedBy: d.decidedBy,
       employerAcknowledgment: d.employerAcknowledgment ?? null,
       documentAttached: d.documentAttached,
+      sameFileTargetRowIndex: d.sameFileTargetRowIndex ?? null,
+      notDuplicateWithRowIndex: d.notDuplicateWithRowIndex ?? null,
     }
     : { row, decision: row.provisional, scenario: row.scenario, openReview: row.openReview,
       reviewReason: row.reviewReason, source: "provisional" };
   const label = scenarioShortLabel(plan.scenario);
   if (plan.decision.action === "reject") {
     return { action: "block", row, message: row.stopReason ?? "This SSN belongs to someone with a different name and birth date. Please check your file." };
+  }
+  if (d?.kind === "same_file_row" && typeof d.sameFileTargetRowIndex === "number") {
+    return {
+      ...plan,
+      action: "same_file_row",
+      sameFileTargetRowIndex: d.sameFileTargetRowIndex,
+      message: `${label}: posted to the worker created for Row ${d.sameFileTargetRowIndex + 1}`,
+    };
   }
   if (plan.decision.action === "attach" && plan.decision.workerId) {
     return { action: "use", workerId: plan.decision.workerId, ...plan,
@@ -268,13 +308,33 @@ export function blockingRows(data: any): VerifyRow[] {
     && !decisionFor(r, decisions));
 }
 
+/** True when a stored scan no longer matches the current uploaded file or validated rows. */
+export function verifyScanOutdated(data: any, currentInputHash?: string): boolean {
+  const scan = readScan(data);
+  if (!scan) return false;
+  if (data?.uploadedFileId && scan.uploadedFileId && scan.uploadedFileId !== data.uploadedFileId) {
+    return true;
+  }
+  if (currentInputHash && scan.inputHash && scan.inputHash !== currentInputHash) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Why Process must not run yet, from Verify's point of view. `mode` is the
  * setting NOW: a scan made under another mode must be redone. With the mode
  * unset nothing is ever refused unless a hard-reject row is present.
  */
-export function verifyProcessBlocker(data: any, mode: VerifyMode = currentVerifyModeSync()): string | undefined {
+export function verifyProcessBlocker(
+  data: any,
+  mode: VerifyMode = currentVerifyModeSync(),
+  currentInputHash?: string,
+): string | undefined {
   const scan = readScan(data);
+  if (scan && verifyScanOutdated(data, currentInputHash)) {
+    return "The file changed since the last check. Run Verify Workers again before processing.";
+  }
   if (mode === null) {
     const hardBlocked = blockingRows(data).length;
     if (hardBlocked > 0) {

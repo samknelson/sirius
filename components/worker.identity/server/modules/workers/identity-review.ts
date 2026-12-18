@@ -113,7 +113,21 @@ export function registerWorkerIdentityReviewRoutes(
 
   app.get(`${prefix}/items`, ...view, handle("Could not load the review list.", async (req, res) => {
     const user = await viewer(req);
-    res.json(await listOpenIdentityReviewItems(await canAct(user?.id)));
+    const rawStatus = typeof req.query.status === "string" ? req.query.status : "open";
+    const status = (rawStatus === "open" || rawStatus === "closed" || rawStatus === "withdrawn" || rawStatus === "all")
+      ? rawStatus
+      : "open";
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : undefined;
+    const workerId = typeof req.query.workerId === "string" ? req.query.workerId.trim() : undefined;
+    const page = typeof req.query.page === "string" ? Number.parseInt(req.query.page, 10) : 1;
+    const pageSize = typeof req.query.pageSize === "string" ? Number.parseInt(req.query.pageSize, 10) : 50;
+    res.json(await listOpenIdentityReviewItems(await canAct(user?.id), {
+      status,
+      search,
+      workerId,
+      page: Number.isFinite(page) && page >= 1 ? page : 1,
+      pageSize: Number.isFinite(pageSize) && pageSize >= 1 ? pageSize : 50,
+    }));
   }));
 
   app.get(`${prefix}/count`, ...view, handle("Could not count review items.", async (_req, res) => {
