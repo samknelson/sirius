@@ -1,8 +1,32 @@
 import { useState } from "react";
 import { Link, useParams } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRightLeft, CheckCircle2, GitMerge, Loader2, UserCheck, UserPlus, XCircle } from "lucide-react";
-import { EMPLOYER_WAITING_LABEL, type IdentityReviewCandidateView, type IdentityReviewDetail, type ResolveUploadDecision } from "../../../shared/worker-identity-review";
+import {
+  ArrowLeft,
+  ArrowRightLeft,
+  Building2,
+  Calendar,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  ExternalLink,
+  FileCheck2,
+  FileUp,
+  FileX2,
+  GitMerge,
+  Loader2,
+  ShieldAlert,
+  UserCheck,
+  UserPlus,
+  XCircle,
+} from "lucide-react";
+import {
+  EMPLOYER_WAITING_LABEL,
+  type IdentityReviewCandidateView,
+  type IdentityReviewDetail,
+  type ResolveUploadDecision,
+} from "../../../shared/worker-identity-review";
 import { workerMergeUrl } from "../../../../worker.merge/shared/worker-merge";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/badge";
@@ -11,18 +35,28 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { PersonalText } from "@/privacy/MaskMode";
 import { apiRequest, getApiErrorMessage } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import {
-  REVIEW_ITEMS_KEY, UploadedIdentity, WorkerIdentity, formatInstant, formatUploadMonth,
+  REVIEW_ITEMS_KEY,
+  WorkerIdentity,
+  formatDob,
+  formatInstant,
+  formatUploadMonth,
 } from "../components/worker-identity-review/format";
 import { ComponentSlot } from "@/lib/component-contributions";
+
 type MoveTarget = { workerId: string; name?: string | null } | { newWorker: true; name?: string | null };
 
 type Pending =
@@ -35,6 +69,15 @@ const RESOLVE_TITLES: Record<ResolveUploadDecision, string> = {
   ssn_changed: "Existing worker whose SSN changed",
   create_new: "Accept as a new worker",
 };
+
+function getPlainIssueTag(scenario: string, fallback: string): string {
+  if (scenario === "A") return "SSN mismatch";
+  if (scenario === "B") return "SSN changed";
+  if (scenario === "C") return "Invalid tax ID";
+  if (scenario === "D") return "Name variation";
+  if (scenario === "new_worker") return "Possible duplicate";
+  return fallback;
+}
 
 /** One Worker Identity Review item: who the row went to, candidates and the actions. */
 export default function WorkerIdentityReviewItemPage() {
@@ -54,9 +97,11 @@ export default function WorkerIdentityReviewItemPage() {
   const [ssnChoice, setSsnChoice] = useState<"keep_actual" | "use_reported">("keep_actual");
   const [ssnNote, setSsnNote] = useState("");
   const [ssnFile, setSsnFile] = useState<File | null>(null);
+  const [showOtherActions, setShowOtherActions] = useState(false);
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: [REVIEW_ITEMS_KEY] });
+    queryClient.invalidateQueries({ queryKey: itemKey });
     queryClient.invalidateQueries({ queryKey: ["/api/menu"] });
   };
   const done = (title: string) => {
@@ -76,23 +121,31 @@ export default function WorkerIdentityReviewItemPage() {
       const base = `${REVIEW_ITEMS_KEY}/${encodeURIComponent(id)}`;
       if (p.kind === "confirm") return apiRequest("POST", `${base}/confirm`, { note: note || undefined });
       if (p.kind === "merged") return apiRequest("POST", `${base}/merged`, { note: note || undefined });
-      return apiRequest("POST", `${base}/resolve-upload`, { decision: p.decision, workerId: p.worker?.id ?? null, note: note || undefined });
+      return apiRequest("POST", `${base}/resolve-upload`, {
+        decision: p.decision,
+        workerId: p.worker?.id ?? null,
+        note: note || undefined,
+      });
     },
-    onSuccess: (_r, p) => done(p.kind === "confirm" ? "Confirmed" : p.kind === "merged" ? "Merge recorded" : "Row resolved for the employer"),
+    onSuccess: (_r, p) =>
+      done(p.kind === "confirm" ? "Confirmed" : p.kind === "merged" ? "Merge recorded" : "Row resolved for the employer"),
     onError: fail("Nothing was changed"),
   });
+
   const d = detail.data;
   const open = d?.status === "open";
   const effectiveSsnRow = ssnRow || d?.reportedSsns[0]?.id || "";
+  const selectedReported = d?.reportedSsns.find((r) => r.id === effectiveSsnRow) ?? d?.reportedSsns[0] ?? null;
   const isReportedSsnOtherWorker = !!d?.reason?.startsWith("Reported SSN belongs to another worker");
+  const effectiveSsnChoice = isReportedSsnOtherWorker ? "keep_actual" : ssnChoice;
 
   const confirmSsn = useMutation({
     mutationFn: async () => {
       const url = `${REVIEW_ITEMS_KEY}/${encodeURIComponent(id)}/confirm-ssn`;
-      if (ssnChoice === "use_reported" && ssnFile) {
+      if (effectiveSsnChoice === "use_reported" && ssnFile) {
         const form = new FormData();
         form.append("reportedIdRowId", effectiveSsnRow);
-        form.append("choice", ssnChoice);
+        form.append("choice", effectiveSsnChoice);
         if (ssnNote.trim()) form.append("note", ssnNote.trim());
         form.append("file", ssnFile);
         const res = await fetch(url, { method: "POST", credentials: "include", body: form });
@@ -104,76 +157,244 @@ export default function WorkerIdentityReviewItemPage() {
       }
       return apiRequest("POST", url, {
         reportedIdRowId: effectiveSsnRow,
-        choice: ssnChoice,
+        choice: effectiveSsnChoice,
         note: ssnNote || undefined,
       });
     },
-    onSuccess: () => { setSsnNote(""); setSsnFile(null); done("SSN confirmed"); },
+    onSuccess: () => {
+      setSsnNote("");
+      setSsnFile(null);
+      done("SSN confirmed");
+    },
     onError: fail("SSN not confirmed"),
   });
+
+  const ssnDiffers =
+    !!d?.worker?.ssnLast4 && !!d?.uploaded.ssnLast4 && d.worker.ssnLast4 !== d.uploaded.ssnLast4;
+  const nameDiffers =
+    !!d?.worker?.name && !!d?.uploaded.name && d.worker.name.toLowerCase() !== d.uploaded.name.toLowerCase();
+
+  // When Confirm SSN is the primary guided action, secondary actions collapse cleanly unless opened.
+  const hasSecondaryActions = !!(
+    d &&
+    open &&
+    (d.actions.confirm || d.actions.notSamePerson || d.candidates.length > 0 || d.heldRow || d.actions.recordMerge)
+  );
+  const collapseSecondary = !!(d && open && d.actions.confirmSsn && !d.heldRow);
 
   return (
     <>
       <PageHeader title="Worker Identity Review" icon={<UserCheck className="h-4 w-4 text-primary-foreground" />} />
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
-        <Link href="/workers/identity-review" className="text-sm text-primary hover:underline" data-testid="link-back-to-list">← Back to the list</Link>
+      <main className="mx-auto max-w-4xl space-y-5 px-4 py-6 sm:px-6">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <Link
+            href="/workers/identity-review"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
+            data-testid="link-back-to-list"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back to Identity Review
+          </Link>
+          {d?.upload && (
+            <Button size="sm" variant="outline" asChild>
+              <Link href={d.upload.href} data-testid="link-upload">
+                Open {formatUploadMonth(d.uploadMonth)} upload <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          )}
+        </div>
+
         {detail.isLoading ? (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</div>
+          <Card>
+            <CardContent className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+            </CardContent>
+          </Card>
         ) : detail.isError || !d ? (
-          <div className="text-sm text-destructive" data-testid="text-item-error">{getApiErrorMessage(detail.error, "Could not load the review item.")}</div>
+          <Card>
+            <CardContent className="py-8 text-sm text-destructive" data-testid="text-item-error">
+              {getApiErrorMessage(detail.error, "Could not load the review item.")}
+            </CardContent>
+          </Card>
         ) : (
           <>
-            <Card>
-              <CardHeader>
-                <div className="flex flex-wrap items-center gap-2">
-                  <CardTitle data-testid="text-item-scenario">{d.scenarioLabel}</CardTitle>
-                  {d.employerWaiting && <Badge variant="destructive" data-testid="badge-employer-waiting">{EMPLOYER_WAITING_LABEL}</Badge>}
-                  <Badge variant={open ? "secondary" : "outline"} data-testid="badge-item-status">{open ? "Open" : d.status === "withdrawn" ? "Withdrawn" : "Closed"}</Badge>
+            {/* Case Summary & Side-by-Side Comparison Card */}
+            <Card
+              className={
+                !open
+                  ? "border-emerald-200 dark:border-emerald-900/60"
+                  : d.employerWaiting
+                    ? "border-l-4 border-l-destructive"
+                    : "border-l-4 border-l-amber-500"
+              }
+            >
+              <CardContent className="p-5 space-y-4">
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {d.employerWaiting && (
+                        <Badge variant="destructive" data-testid="badge-employer-waiting">
+                          {EMPLOYER_WAITING_LABEL}
+                        </Badge>
+                      )}
+                      <Badge
+                        variant="outline"
+                        className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+                      >
+                        {getPlainIssueTag(d.scenario, d.scenarioLabel)}
+                      </Badge>
+                      <Badge variant={open ? "secondary" : "outline"} data-testid="badge-item-status">
+                        {open ? "Open" : d.status === "withdrawn" ? "Withdrawn" : "Closed"}
+                      </Badge>
+                    </div>
+                    <h1 className="text-lg font-semibold pt-0.5" data-testid="text-item-scenario">
+                      {d.scenarioLabel}
+                    </h1>
+                    {d.reason && <p className="text-sm text-muted-foreground">{d.reason}</p>}
+                  </div>
+                  <div className="flex flex-col items-end gap-1 text-xs text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5 text-foreground font-medium">
+                      <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
+                      {d.employerName ?? "Unknown employer"}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar className="h-3.5 w-3.5" />
+                      {d.upload ? `${formatUploadMonth(d.uploadMonth)} upload` : "Direct employer report"}
+                      {d.rowIndex !== null ? ` · Row ${d.rowIndex + 1}` : ""}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5" /> Open {d.daysOpen} day{d.daysOpen === 1 ? "" : "s"}
+                    </span>
+                  </div>
                 </div>
-                <CardDescription>
-                  {d.reason ? `${d.reason}. ` : ""}
-                  {d.employerName ?? "Unknown employer"} · {d.upload ? `${formatUploadMonth(d.uploadMonth)} upload` : "Direct employer report"}
-                  {d.rowIndex !== null ? ` · row ${d.rowIndex + 1}` : ""} · open {d.daysOpen} day{d.daysOpen === 1 ? "" : "s"}
-                  {d.upload && <> · <Link href={d.upload.href} className="text-primary hover:underline" data-testid="link-upload">open the upload</Link></>}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="grid gap-6 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <div className="text-xs font-medium uppercase text-muted-foreground">Uploaded</div>
-                  <UploadedIdentity uploaded={d.uploaded} testId="text-uploaded" />
+
+                {/* Side-by-side Uploaded vs. Worker on file */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div className="rounded-lg border bg-muted/30 p-3.5 space-y-2" data-testid="text-uploaded">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Uploaded {d.rowIndex !== null ? `(Row ${d.rowIndex + 1})` : "(Direct report)"}
+                    </p>
+                    <div className="grid grid-cols-[5.5rem_1fr] gap-y-1.5 text-sm">
+                      <span className="text-muted-foreground">Name</span>
+                      <span className={nameDiffers ? "font-semibold text-amber-900 dark:text-amber-200" : "font-medium"}>
+                        {d.uploaded.name ? <PersonalText kind="name">{d.uploaded.name}</PersonalText> : "No name"}
+                      </span>
+                      <span className="text-muted-foreground">SSN</span>
+                      <span
+                        className={`font-mono ${
+                          ssnDiffers
+                            ? "font-semibold text-rose-700 bg-rose-50 dark:text-rose-200 dark:bg-rose-950/60 px-1.5 py-0.5 rounded w-fit border border-rose-200 dark:border-rose-800"
+                            : ""
+                        }`}
+                      >
+                        {d.uploaded.ssnLast4 ? (
+                          <>***-**-<PersonalText kind="ssn">{d.uploaded.ssnLast4}</PersonalText></>
+                        ) : (
+                          "No SSN"
+                        )}
+                      </span>
+                      <span className="text-muted-foreground">Birth date</span>
+                      <span>
+                        <PersonalText kind="dob">{formatDob(d.uploaded.dateOfBirth)}</PersonalText>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border bg-card p-3.5 space-y-2" data-testid="text-went-to">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Went to (Worker on file)
+                      </p>
+                      {d.worker && (
+                        <Link href={`/workers/${d.worker.id}`} className="text-xs font-medium text-primary hover:underline">
+                          View profile →
+                        </Link>
+                      )}
+                    </div>
+                    {d.worker ? (
+                      <div className="grid grid-cols-[5.5rem_1fr] gap-y-1.5 text-sm">
+                        <span className="text-muted-foreground">Name</span>
+                        <span className="font-medium">
+                          {d.worker.name ? <PersonalText kind="name">{d.worker.name}</PersonalText> : "Unnamed worker"}
+                        </span>
+                        <span className="text-muted-foreground">SSN</span>
+                        <span className={`font-mono ${ssnDiffers ? "font-semibold bg-muted px-1.5 py-0.5 rounded w-fit" : ""}`}>
+                          {d.worker.ssnLast4 ? (
+                            <>***-**-<PersonalText kind="ssn">{d.worker.ssnLast4}</PersonalText></>
+                          ) : (
+                            "No SSN"
+                          )}
+                        </span>
+                        <span className="text-muted-foreground">Birth date</span>
+                        <span>
+                          <PersonalText kind="dob">{formatDob(d.worker.birthDate)}</PersonalText>
+                        </span>
+                        <span className="text-muted-foreground">Sirius ID</span>
+                        <span className="font-mono text-xs">
+                          {d.worker.siriusId ? <PersonalText kind="identifier">{d.worker.siriusId}</PersonalText> : "none"}
+                        </span>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">
+                        {d.heldRow ? "Not posted yet: the employer is waiting for this decision." : "No worker"}
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <div className="space-y-1">
-                  <div className="text-xs font-medium uppercase text-muted-foreground">Went to</div>
-                  {d.worker ? <WorkerIdentity worker={d.worker} testId="text-went-to" />
-                    : <p className="text-sm text-muted-foreground">{d.heldRow ? "Not posted yet: the employer is waiting for this decision." : "No worker"}</p>}
-                </div>
+
+                {/* Evidence strips */}
                 {d.employerAcknowledgment && (
-                  <div className="space-y-1 sm:col-span-2" data-testid="text-employer-acknowledgment">
-                    <div className="text-xs font-medium uppercase text-muted-foreground">Employer acknowledgment</div>
-                    <p className="text-sm">
-                      Confirmed by {d.employerAcknowledgment.userName || d.employerAcknowledgment.userEmail || d.employerAcknowledgment.userId || "employer user"}
-                      {d.employerAcknowledgment.userEmail && d.employerAcknowledgment.userName && d.employerAcknowledgment.userName !== d.employerAcknowledgment.userEmail
+                  <div
+                    className="rounded-lg border border-blue-200/80 bg-blue-50/50 dark:border-blue-900 dark:bg-blue-950/30 px-3.5 py-2.5 text-xs flex items-center gap-2"
+                    data-testid="text-employer-acknowledgment"
+                  >
+                    <UserCheck className="h-4 w-4 text-primary shrink-0" />
+                    <span>
+                      <strong>Employer acknowledgment:</strong> Confirmed by{" "}
+                      {d.employerAcknowledgment.userName ||
+                        d.employerAcknowledgment.userEmail ||
+                        d.employerAcknowledgment.userId ||
+                        "employer user"}
+                      {d.employerAcknowledgment.userEmail &&
+                      d.employerAcknowledgment.userName &&
+                      d.employerAcknowledgment.userName !== d.employerAcknowledgment.userEmail
                         ? ` (${d.employerAcknowledgment.userEmail})`
                         : ""}
                       {" · "}
                       {formatInstant(d.employerAcknowledgment.acknowledgedAt)}
-                    </p>
+                    </span>
                   </div>
                 )}
+
                 {typeof d.documentAttached === "boolean" && (
-                  <div className="space-y-1 sm:col-span-2" data-testid="text-ssn-document-status">
-                    <div className="text-xs font-medium uppercase text-muted-foreground">SSN document</div>
-                    <p className="text-sm">
-                      {d.documentAttached
-                        ? "Document provided by the employer (attached to this worker's Files tab)."
-                        : "No SSN document was provided by the employer."}
-                    </p>
+                  <div
+                    className="rounded-lg border bg-muted/25 px-3.5 py-2.5 text-xs flex items-center gap-2"
+                    data-testid="text-ssn-document-status"
+                  >
+                    {d.documentAttached ? (
+                      <>
+                        <FileCheck2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                        <span>Document provided by the employer (attached to this worker's Files tab).</span>
+                      </>
+                    ) : (
+                      <>
+                        <FileX2 className="h-4 w-4 text-muted-foreground shrink-0" />
+                        <span className="text-muted-foreground">No SSN document was provided by the employer.</span>
+                      </>
+                    )}
                   </div>
                 )}
+
                 {!open && (
-                  <div className="space-y-1 sm:col-span-2" data-testid="text-resolution">
-                    <div className="text-xs font-medium uppercase text-muted-foreground">Decision</div>
-                    <p className="text-sm">{d.decisionLabel ?? d.status} · {d.resolvedByEmail ?? "System"} · {formatInstant(d.resolvedAt)}</p>
+                  <div
+                    className="rounded-lg border border-emerald-200 bg-emerald-50/50 dark:border-emerald-900/60 dark:bg-emerald-950/20 p-3.5 space-y-1"
+                    data-testid="text-resolution"
+                  >
+                    <div className="text-xs font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                      Decision
+                    </div>
+                    <p className="text-sm font-medium">
+                      {d.decisionLabel ?? d.status} · {d.resolvedByEmail ?? "System"} · {formatInstant(d.resolvedAt)}
+                    </p>
                     {d.note && <p className="text-sm text-muted-foreground">{d.note}</p>}
                   </div>
                 )}
@@ -186,166 +407,362 @@ export default function WorkerIdentityReviewItemPage() {
               </p>
             )}
 
-            {open && (d.actions.confirm || d.actions.notSamePerson) && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Decide</CardTitle>
-                  <CardDescription>Confirm keeps what the upload did. Not the same person moves this row's hours to a new worker and records the two as different people.</CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-wrap gap-2">
-                  {d.actions.confirm && (
-                    <Button onClick={() => { setNote(""); setPending({ kind: "confirm" }); }} data-testid="button-confirm">
-                      <CheckCircle2 className="mr-1 h-4 w-4" />Confirm
-                    </Button>
-                  )}
-                  {d.actions.notSamePerson && (
-                    <Button variant="outline" onClick={() => setMove({ target: { newWorker: true }, notSamePerson: true })} data-testid="button-not-same-person">
-                      <XCircle className="mr-1 h-4 w-4" />Not the same person
-                    </Button>
-                  )}
-                </CardContent>
-              </Card>
-            )}
-
+            {/* Primary Guided Action: Confirm correct SSN */}
             {open && d.actions.confirmSsn && (
               <Card>
-                <CardHeader>
-                  <CardTitle>Confirm correct SSN</CardTitle>
-                  <CardDescription>
-                    {isReportedSsnOtherWorker
-                      ? "The reported SSN belongs to another worker. Confirm the SSN on file is right to mark the reported SSN as incorrectly reported on this worker (keeping the other worker's SSN), or merge the two workers below if they are the same person."
-                      : d.scenario === "B"
-                        ? "Choose whether the worker's SSN changed (optionally attaching an SSN document) or the SSN on file is right."
-                        : "Pick which SSN is right. The other is kept on the worker as an incorrectly reported SSN."}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3">
+                <CardContent className="p-5 space-y-4">
                   <div className="space-y-1">
-                    <Label>Reported SSN</Label>
-                    <RadioGroup value={effectiveSsnRow} onValueChange={setSsnRow}>
+                    <div className="flex items-center gap-2">
+                      <ShieldAlert className="h-4 w-4 text-primary" />
+                      <h2 className="text-base font-semibold">Confirm correct SSN</h2>
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {isReportedSsnOtherWorker
+                        ? "The reported SSN belongs to another worker. Confirm the SSN on file is right to mark the reported SSN as incorrectly reported on this worker (keeping the other worker's SSN), or merge the two workers below if they are the same person."
+                        : d.scenario === "B"
+                          ? "Choose whether the worker's SSN changed (optionally attaching an SSN document) or the SSN on file is right."
+                          : "Pick which SSN is right. The other is kept on the worker as an incorrectly reported SSN."}
+                    </p>
+                  </div>
+
+                  {d.reportedSsns.length > 0 && (
+                    <div className="flex items-center gap-2 flex-wrap text-xs">
+                      <span className="font-medium text-muted-foreground">Reported SSN:</span>
                       {d.reportedSsns.map((r) => (
-                        <div key={r.id} className="flex items-center gap-2">
-                          <RadioGroupItem value={r.id} id={`ssn-${r.id}`} data-testid={`radio-reported-${r.id}`} />
-                          <Label htmlFor={`ssn-${r.id}`} className="font-normal">
-                            Ending <PersonalText kind="ssn">{r.last4}</PersonalText>{r.matchesUpload ? " (this upload)" : ""}
-                          </Label>
-                        </div>
+                        <button
+                          key={r.id}
+                          type="button"
+                          onClick={() => setSsnRow(r.id)}
+                          data-testid={`radio-reported-${r.id}`}
+                          className={`rounded-full px-3 py-1 font-mono border transition-colors ${
+                            effectiveSsnRow === r.id
+                              ? "bg-foreground text-background border-foreground"
+                              : "bg-background text-muted-foreground border-border hover:bg-muted"
+                          }`}
+                        >
+                          Ending <PersonalText kind="ssn">{r.last4}</PersonalText>
+                          {r.matchesUpload ? " (this upload)" : ""}
+                        </button>
                       ))}
-                    </RadioGroup>
-                  </div>
-                  <div className="space-y-1">
-                    <Label>Which is correct?</Label>
-                    <RadioGroup value={isReportedSsnOtherWorker ? "keep_actual" : ssnChoice} onValueChange={(v) => setSsnChoice(v as typeof ssnChoice)}>
-                      <div className="flex items-center gap-2">
-                        <RadioGroupItem value="keep_actual" id="ssn-keep" data-testid="radio-keep-actual" />
-                        <Label htmlFor="ssn-keep" className="font-normal">
-                          The SSN on file is right{d.worker?.ssnLast4 ? ` (ending ${d.worker.ssnLast4})` : ""}
-                        </Label>
-                      </div>
-                      {!isReportedSsnOtherWorker && (
-                        <div className="flex items-center gap-2">
-                          <RadioGroupItem value="use_reported" id="ssn-use" data-testid="radio-use-reported" />
-                          <Label htmlFor="ssn-use" className="font-normal">
-                            {d.scenario === "B" ? "SSN changed (use the reported SSN)" : "The reported SSN"}
-                          </Label>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <label
+                      className={`block rounded-lg border p-3.5 cursor-pointer transition-colors ${
+                        effectiveSsnChoice === "keep_actual"
+                          ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                          : "border-border hover:bg-muted/30"
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <input
+                          type="radio"
+                          name="ssn-choice"
+                          checked={effectiveSsnChoice === "keep_actual"}
+                          onChange={() => setSsnChoice("keep_actual")}
+                          data-testid="radio-keep-actual"
+                          className="mt-1"
+                        />
+                        <div className="space-y-1">
+                          <p className="text-sm font-semibold">
+                            The SSN on file is right
+                            {d.worker?.ssnLast4 ? (
+                              <>
+                                {" (ending "}
+                                <PersonalText kind="ssn">{d.worker.ssnLast4}</PersonalText>
+                                {")"}
+                              </>
+                            ) : null}
+                          </p>
+                          <p className="text-xs text-muted-foreground leading-relaxed">
+                            Marks the reported SSN
+                            {selectedReported ? (
+                              <>
+                                {" (ending "}
+                                <PersonalText kind="ssn">{selectedReported.last4}</PersonalText>
+                                {")"}
+                              </>
+                            ) : null}{" "}
+                            as incorrectly reported and closes this review item.
+                          </p>
                         </div>
-                      )}
-                    </RadioGroup>
+                      </div>
+                    </label>
+
+                    {!isReportedSsnOtherWorker && (
+                      <label
+                        className={`block rounded-lg border p-3.5 cursor-pointer transition-colors ${
+                          effectiveSsnChoice === "use_reported"
+                            ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                            : "border-border hover:bg-muted/30"
+                        }`}
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <input
+                            type="radio"
+                            name="ssn-choice"
+                            checked={effectiveSsnChoice === "use_reported"}
+                            onChange={() => setSsnChoice("use_reported")}
+                            data-testid="radio-use-reported"
+                            className="mt-1"
+                          />
+                          <div className="space-y-1">
+                            <p className="text-sm font-semibold">
+                              {d.scenario === "B" ? "SSN changed (use the reported SSN)" : "The reported SSN"}
+                              {selectedReported ? (
+                                <>
+                                  {" (ending "}
+                                  <PersonalText kind="ssn">{selectedReported.last4}</PersonalText>
+                                  {")"}
+                                </>
+                              ) : null}
+                            </p>
+                            <p className="text-xs text-muted-foreground leading-relaxed">
+                              Updates the worker's primary SSN to the reported SSN and preserves the previous SSN in history.
+                            </p>
+                          </div>
+                        </div>
+                      </label>
+                    )}
                   </div>
-                  {!isReportedSsnOtherWorker && ssnChoice === "use_reported" && (
-                    <div className="space-y-1">
-                      <Label htmlFor="ssn-document">SSN document (optional)</Label>
-                      <div className="flex flex-wrap items-center gap-2">
+
+                  {!isReportedSsnOtherWorker && effectiveSsnChoice === "use_reported" && (
+                    <div className="rounded-lg border bg-muted/30 p-3 flex items-center justify-between gap-3 flex-wrap">
+                      <div className="space-y-0.5">
+                        <Label htmlFor="ssn-document" className="text-xs font-medium flex items-center gap-1.5">
+                          <FileUp className="h-3.5 w-3.5 text-muted-foreground" /> SSN document (optional)
+                        </Label>
+                        <p className="text-xs text-muted-foreground">
+                          Attach an SSN card or SSA letter to record a documented change and keep the old SSN as Previous SSN.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap">
                         <Input
                           id="ssn-document"
                           type="file"
                           accept=".pdf,.png,.jpg,.jpeg"
-                          className="max-w-sm"
+                          className="h-8 max-w-xs text-xs bg-background"
                           data-testid="input-confirm-ssn-file"
                           onChange={(e) => setSsnFile(e.target.files?.[0] ?? null)}
                         />
                         {ssnFile && (
-                          <Button type="button" size="sm" variant="ghost" onClick={() => setSsnFile(null)} data-testid="button-clear-ssn-file">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setSsnFile(null)}
+                            data-testid="button-clear-ssn-file"
+                          >
                             Remove file
                           </Button>
                         )}
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        Attach an SSN card or SSA letter to record a documented change and keep the old SSN as Previous SSN.
-                      </p>
                     </div>
                   )}
-                  <div className="space-y-1">
-                    <Label htmlFor="ssn-note">Note (optional)</Label>
-                    <Textarea id="ssn-note" value={ssnNote} onChange={(e) => setSsnNote(e.target.value)} maxLength={2000} data-testid="input-ssn-note" />
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="ssn-note" className="text-xs text-muted-foreground">
+                      Note (optional)
+                    </Label>
+                    <Textarea
+                      id="ssn-note"
+                      value={ssnNote}
+                      onChange={(e) => setSsnNote(e.target.value)}
+                      maxLength={2000}
+                      rows={2}
+                      placeholder="Record verification details (optional)…"
+                      data-testid="input-ssn-note"
+                    />
                   </div>
-                  <Button disabled={!effectiveSsnRow || confirmSsn.isPending} onClick={() => confirmSsn.mutate()} data-testid="button-confirm-ssn">
-                    {confirmSsn.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Confirm correct SSN
-                  </Button>
+
+                  <div className="flex items-center justify-between gap-3 pt-1 flex-wrap">
+                    {hasSecondaryActions ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="px-0 text-muted-foreground hover:text-foreground"
+                        onClick={() => setShowOtherActions((prev) => !prev)}
+                        data-testid="toggle-other-case-actions"
+                      >
+                        {showOtherActions ? (
+                          <ChevronUp className="mr-1 h-4 w-4" />
+                        ) : (
+                          <ChevronDown className="mr-1 h-4 w-4" />
+                        )}
+                        Other actions & matching workers ({d.candidates.length})
+                      </Button>
+                    ) : (
+                      <span />
+                    )}
+                    <Button
+                      disabled={!effectiveSsnRow || confirmSsn.isPending}
+                      onClick={() => confirmSsn.mutate()}
+                      data-testid="button-confirm-ssn"
+                    >
+                      {confirmSsn.isPending ? (
+                        <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="mr-1.5 h-4 w-4" />
+                      )}
+                      Confirm correct SSN
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             )}
 
-            {open && (d.candidates.length > 0 || d.heldRow || d.actions.recordMerge) && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>{d.heldRow ? "Resolve for the employer" : "Other matching workers"}</CardTitle>
-                  <CardDescription>
-                    {d.heldRow
-                      ? "Decide which worker this row is. The decision is written into the employer's upload, so they can submit it."
-                      : "Workers that match the uploaded row now, strongest first."}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  {d.actions.resolveUpload === false && d.heldRow && (
-                    <p className="text-sm text-destructive" data-testid="text-row-gone">The upload was checked again and this row is no longer in its results. Ask the employer to re-run Verify Workers.</p>
-                  )}
-                  {d.candidates.length === 0 && <p className="text-sm text-muted-foreground" data-testid="text-no-candidates">No existing worker matches this row now.</p>}
-                  {d.candidates.map((c) => (
-                    <div key={c.id} className="flex flex-wrap items-start justify-between gap-3 rounded-md border p-3" data-testid={`candidate-${c.id}`}>
-                      <div className="space-y-1">
-                        <WorkerIdentity worker={c} />
-                        <ul className="list-disc pl-4 text-xs text-muted-foreground">{c.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {d.actions.resolveUpload && (
-                          <>
-                            <Button size="sm" onClick={() => { setNote(""); setPending({ kind: "resolve", decision: "use_existing", worker: c }); }} data-testid={`button-use-existing-${c.id}`}>
-                              <UserCheck className="mr-1 h-4 w-4" />Use this worker
-                            </Button>
-                            <Button size="sm" variant="outline" onClick={() => { setNote(""); setPending({ kind: "resolve", decision: "ssn_changed", worker: c }); }} data-testid={`button-ssn-changed-${c.id}`}>
-                              SSN changed
-                            </Button>
-                          </>
-                        )}
-                        {d.actions.moveHours && (
-                          <Button size="sm" variant="outline" onClick={() => setMove({ target: { workerId: c.id, name: c.name }, notSamePerson: false })} data-testid={`button-move-${c.id}`}>
-                            <ArrowRightLeft className="mr-1 h-4 w-4" />Move these hours to this worker
+            {/* Secondary / Primary-when-no-Confirm-SSN sections */}
+            {open && (!collapseSecondary || showOtherActions) && (
+              <>
+                {(d.actions.confirm || d.actions.notSamePerson) && (
+                  <Card>
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-base">Decide</CardTitle>
+                      <CardDescription>
+                        Confirm keeps what the upload did. Not the same person moves this row's hours to a new worker and records the two as different people.
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="flex flex-wrap gap-2">
+                      {d.actions.confirm && (
+                        <Button onClick={() => { setNote(""); setPending({ kind: "confirm" }); }} data-testid="button-confirm">
+                          <CheckCircle2 className="mr-1.5 h-4 w-4" /> Confirm
+                        </Button>
+                      )}
+                      {d.actions.notSamePerson && (
+                        <Button
+                          variant="outline"
+                          onClick={() => setMove({ target: { newWorker: true }, notSamePerson: true })}
+                          data-testid="button-not-same-person"
+                        >
+                          <XCircle className="mr-1.5 h-4 w-4" /> Not the same person
+                        </Button>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+
+                {(d.candidates.length > 0 || d.heldRow || d.actions.recordMerge) && (
+                  <Card>
+                    <CardHeader className="pb-3">
+                      <CardTitle className="text-base">
+                        {d.heldRow ? "Resolve for the employer" : "Other matching workers"}
+                      </CardTitle>
+                      <CardDescription>
+                        {d.heldRow
+                          ? "Decide which worker this row is. The decision is written into the employer's upload, so they can submit it."
+                          : "Workers that match the uploaded row now, strongest first."}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      {d.actions.resolveUpload === false && d.heldRow && (
+                        <p className="text-sm text-destructive" data-testid="text-row-gone">
+                          The upload was checked again and this row is no longer in its results. Ask the employer to re-run Verify Workers.
+                        </p>
+                      )}
+                      {d.candidates.length === 0 && (
+                        <p className="text-sm text-muted-foreground" data-testid="text-no-candidates">
+                          No existing worker matches this row now.
+                        </p>
+                      )}
+                      {d.candidates.map((c) => (
+                        <div
+                          key={c.id}
+                          className="flex flex-wrap items-start justify-between gap-3 rounded-lg border p-3.5 bg-background"
+                          data-testid={`candidate-${c.id}`}
+                        >
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <WorkerIdentity worker={c} />
+                              <Badge variant={c.level === "strong" ? "secondary" : "outline"} className="text-[11px] font-normal">
+                                {c.level} match
+                              </Badge>
+                            </div>
+                            <ul className="list-disc pl-4 text-xs text-muted-foreground">
+                              {c.reasons.map((r, i) => (
+                                <li key={i}>{r}</li>
+                              ))}
+                            </ul>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {d.actions.resolveUpload && (
+                              <>
+                                <Button
+                                  size="sm"
+                                  onClick={() => {
+                                    setNote("");
+                                    setPending({ kind: "resolve", decision: "use_existing", worker: c });
+                                  }}
+                                  data-testid={`button-use-existing-${c.id}`}
+                                >
+                                  <UserCheck className="mr-1.5 h-4 w-4" /> Use this worker
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setNote("");
+                                    setPending({ kind: "resolve", decision: "ssn_changed", worker: c });
+                                  }}
+                                  data-testid={`button-ssn-changed-${c.id}`}
+                                >
+                                  SSN changed
+                                </Button>
+                              </>
+                            )}
+                            {d.actions.moveHours && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setMove({ target: { workerId: c.id, name: c.name }, notSamePerson: false })}
+                                data-testid={`button-move-${c.id}`}
+                              >
+                                <ArrowRightLeft className="mr-1.5 h-4 w-4" /> Move these hours to this worker
+                              </Button>
+                            )}
+                            {d.actions.merge && d.worker && (
+                              <Button size="sm" variant="outline" asChild data-testid={`button-merge-${c.id}`}>
+                                <Link href={workerMergeUrl(c.id, d.worker.id)}>
+                                  <GitMerge className="mr-1.5 h-4 w-4" /> Merge workers
+                                </Link>
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                      {d.actions.resolveCreateNew && (
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            setNote("");
+                            setPending({ kind: "resolve", decision: "create_new", worker: null });
+                          }}
+                          data-testid="button-accept-new"
+                        >
+                          <UserPlus className="mr-1.5 h-4 w-4" /> Accept as a new worker
+                        </Button>
+                      )}
+                      {d.actions.recordMerge && (
+                        <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-sm text-muted-foreground">
+                          Already merged this worker with another in the merge wizard?
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setNote("");
+                              setPending({ kind: "merged" });
+                            }}
+                            data-testid="button-record-merge"
+                          >
+                            Record the merge
                           </Button>
-                        )}
-                        {d.actions.merge && d.worker && (
-                          <Button size="sm" variant="outline" asChild data-testid={`button-merge-${c.id}`}>
-                            <Link href={workerMergeUrl(c.id, d.worker.id)}><GitMerge className="mr-1 h-4 w-4" />Merge workers</Link>
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                  {d.actions.resolveCreateNew && (
-                    <Button variant="outline" onClick={() => { setNote(""); setPending({ kind: "resolve", decision: "create_new", worker: null }); }} data-testid="button-accept-new">
-                      <UserPlus className="mr-1 h-4 w-4" />Accept as a new worker
-                    </Button>
-                  )}
-                  {d.actions.recordMerge && (
-                    <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-sm text-muted-foreground">
-                      Already merged this worker with another in the merge wizard?
-                      <Button size="sm" variant="secondary" onClick={() => { setNote(""); setPending({ kind: "merged" }); }} data-testid="button-record-merge">
-                        Record the merge
-                      </Button>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+              </>
             )}
           </>
         )}
@@ -355,23 +772,43 @@ export default function WorkerIdentityReviewItemPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {pending?.kind === "confirm" ? "Confirm this decision?" : pending?.kind === "merged" ? "Record the merge?" : pending ? RESOLVE_TITLES[pending.decision] : ""}
+              {pending?.kind === "confirm"
+                ? "Confirm this decision?"
+                : pending?.kind === "merged"
+                  ? "Record the merge?"
+                  : pending
+                    ? RESOLVE_TITLES[pending.decision]
+                    : ""}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pending?.kind === "confirm" && "The upload's decision stands and the item closes."}
               {pending?.kind === "merged" && "The item closes as merged. This only works after the merge wizard has merged this worker."}
-              {pending?.kind === "resolve" && (pending.worker
-                ? `The row is decided as ${pending.worker.name ?? "this worker"} in the employer's upload.`
-                : "The row will create a new worker when the employer's upload is processed.")}
+              {pending?.kind === "resolve" &&
+                (pending.worker
+                  ? `The row is decided as ${pending.worker.name ?? "this worker"} in the employer's upload.`
+                  : "The row will create a new worker when the employer's upload is processed.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-2">
             <Label htmlFor="action-note">Note (optional)</Label>
-            <Textarea id="action-note" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} data-testid="input-action-note" />
+            <Textarea
+              id="action-note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              maxLength={2000}
+              data-testid="input-action-note"
+            />
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel data-testid="button-cancel-action">Cancel</AlertDialogCancel>
-            <AlertDialogAction disabled={act.isPending} onClick={(e) => { e.preventDefault(); if (pending) act.mutate(pending); }} data-testid="button-submit-action">
+            <AlertDialogAction
+              disabled={act.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                if (pending) act.mutate(pending);
+              }}
+              data-testid="button-submit-action"
+            >
               {act.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Save
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -379,7 +816,16 @@ export default function WorkerIdentityReviewItemPage() {
       </AlertDialog>
 
       {move && (
-        <ComponentSlot name="worker-identity-review.move-hours" props={{ itemId: id, target: move.target, notSamePerson: move.notSamePerson, onClose: () => setMove(null), onDone: () => done(move.notSamePerson ? "Hours moved to a new worker" : "Hours moved") }} />
+        <ComponentSlot
+          name="worker-identity-review.move-hours"
+          props={{
+            itemId: id,
+            target: move.target,
+            notSamePerson: move.notSamePerson,
+            onClose: () => setMove(null),
+            onDone: () => done(move.notSamePerson ? "Hours moved to a new worker" : "Hours moved"),
+          }}
+        />
       )}
     </>
   );
