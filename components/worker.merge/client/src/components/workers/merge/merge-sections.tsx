@@ -1,8 +1,10 @@
 import { Fragment, ReactNode } from "react";
 import { Link } from "wouter";
 import { AlertTriangle, Ban, Info, ListChecks } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { PersonalText } from "@/privacy/MaskMode";
 import type {
   WorkerMergeBalance,
   WorkerMergeDroppedRow,
@@ -14,7 +16,11 @@ import type {
 export function Section({ title, icon, tone, children, testId }: {
   title: string; icon?: ReactNode; tone?: "danger" | "warning"; children: ReactNode; testId: string;
 }) {
-  const border = tone === "danger" ? "border-destructive/50" : tone === "warning" ? "border-amber-500/50" : "";
+  const border = tone === "danger"
+    ? "border-l-4 border-l-destructive"
+    : tone === "warning"
+      ? "border-l-4 border-l-amber-500"
+      : "";
   return (
     <Card className={border} data-testid={testId}>
       <CardHeader className="pb-3">
@@ -57,7 +63,7 @@ export function MovesTable({ moves, keptName, testId }: { moves: WorkerMergeMove
             {moves.map((m) => (
               <TableRow key={m.label}>
                 <TableCell>{m.link ? <Link href={m.link} className="text-primary underline">{m.label}</Link> : m.label}</TableCell>
-                <TableCell className="text-right">{m.count}</TableCell>
+                <TableCell className="text-right font-medium">{m.count}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -124,42 +130,117 @@ export function DropsList({ drops, testId }: { drops: WorkerMergeDroppedRow[]; t
   );
 }
 
-export function WorkerSummaryCard({ worker, role, sameSsn, footer }: {
-  worker: WorkerMergeWorkerSummary; role: string; sameSsn?: boolean | null; footer?: ReactNode;
+export function WorkerSummaryCard({
+  worker,
+  role,
+  variant,
+  recommended,
+  sameSsn,
+  footer,
+}: {
+  worker: WorkerMergeWorkerSummary;
+  role: string;
+  variant?: "keep" | "remove";
+  recommended?: boolean;
+  sameSsn?: boolean | null;
+  footer?: ReactNode;
 }) {
+  const isKeep = variant ? variant === "keep" : role.toLowerCase().startsWith("keep");
   const hoursValue = worker.hoursRows
-    ? `${worker.hoursRows} ${worker.hoursRows === 1 ? "record" : "records"}, ${
-        worker.firstHoursMonth === worker.lastHoursMonth
+    ? (
+      <>
+        <strong>{worker.hoursRows}</strong> {worker.hoursRows === 1 ? "record" : "records"} (
+        {worker.firstHoursMonth === worker.lastHoursMonth
           ? worker.firstHoursMonth
-          : `${worker.firstHoursMonth} to ${worker.lastHoursMonth}`
-      }, ${worker.employerCount} ${worker.employerCount === 1 ? "employer" : "employers"}`
+          : `${worker.firstHoursMonth} – ${worker.lastHoursMonth}`}
+        ) · {worker.employerCount} {worker.employerCount === 1 ? "employer" : "employers"}
+      </>
+    )
     : "0 records";
   const benefitsValue = worker.benefitRows
-    ? `${worker.benefitRows} ${worker.benefitRows === 1 ? "record" : "records"}${worker.lastBenefitMonth ? `, latest ${worker.lastBenefitMonth}` : ""}`
+    ? (
+      <>
+        <strong>{worker.benefitRows}</strong> {worker.benefitRows === 1 ? "record" : "records"}
+        {worker.lastBenefitMonth ? ` (latest ${worker.lastBenefitMonth})` : ""}
+      </>
+    )
     : "0 records";
+
+  const ssnNode = worker.hasSsn ? (
+    sameSsn === true ? (
+      <span className="inline-flex items-center gap-1.5">
+        <span>On file</span>
+        <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">Matches both</span>
+      </span>
+    ) : sameSsn === false ? (
+      <span className="inline-flex items-center gap-1.5">
+        <span>On file</span>
+        <span className="text-xs font-semibold text-rose-700 dark:text-rose-300">DIFFERENT</span>
+      </span>
+    ) : (
+      "On file"
+    )
+  ) : (
+    <span className="text-muted-foreground">Not on file</span>
+  );
+
   const facts: Array<[string, ReactNode]> = [
-    ["Sirius ID", worker.siriusId ?? "None"],
-    ["Birth date", worker.birthDate ?? "Not recorded"],
-    ["Email", worker.email ?? "None"],
-    ["SSN", worker.hasSsn ? (sameSsn === true ? "On file (same on both)" : sameSsn === false ? "On file (DIFFERENT)" : "On file") : "Not on file"],
+    ["SSN", ssnNode],
+    ["Birth date", worker.birthDate ? <PersonalText kind="dob">{worker.birthDate}</PersonalText> : <span className="text-muted-foreground">Not recorded</span>],
+    ["Email", worker.email ? <PersonalText kind="email">{worker.email}</PersonalText> : <span className="text-muted-foreground">None</span>],
     ["Hours history", hoursValue],
     ["Benefit history", benefitsValue],
-    ["Elections", String(worker.electionCount)],
-    ["Logins", String(worker.loginCount)],
+    ["Elections / Logins", `${worker.electionCount} ${worker.electionCount === 1 ? "election" : "elections"} · ${worker.loginCount} ${worker.loginCount === 1 ? "login" : "logins"}`],
   ];
+
   return (
-    <Card data-testid={`card-worker-${worker.id}`}>
-      <CardHeader className="pb-2">
-        <div className="text-xs uppercase text-muted-foreground">{role}</div>
+    <Card
+      data-testid={`card-worker-${worker.id}`}
+      className={
+        isKeep
+          ? "border-l-4 border-l-emerald-500 bg-card"
+          : "border-l-4 border-l-destructive bg-rose-50/15 dark:bg-rose-950/15"
+      }
+    >
+      <CardHeader className="pb-3 space-y-2">
+        <div className="flex items-start justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Badge
+              variant={isKeep ? "outline" : "destructive"}
+              className={
+                isKeep
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"
+                  : undefined
+              }
+            >
+              {role}
+            </Badge>
+            {recommended && (
+              <Badge variant="secondary" className="text-[11px] font-normal">
+                Recommended (more history)
+              </Badge>
+            )}
+          </div>
+          <span className="font-mono text-xs px-2 py-0.5 rounded bg-muted text-muted-foreground">
+            Sirius #{worker.siriusId ? <PersonalText kind="identifier">{worker.siriusId}</PersonalText> : "none"}
+          </span>
+        </div>
         <CardTitle className="text-lg">
-          <Link href={`/workers/${worker.id}`} className="hover:underline">{worker.name}</Link>
+          <Link href={`/workers/${worker.id}`} className="hover:underline">
+            <PersonalText kind="name">{worker.name}</PersonalText>
+          </Link>
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <dl className="grid grid-cols-[8rem_1fr] gap-y-1 text-sm">
-          {facts.map(([k, v]) => (<Fragment key={k}><dt className="text-muted-foreground">{k}</dt><dd>{v}</dd></Fragment>))}
+        <dl className="grid grid-cols-[8.5rem_1fr] gap-y-1.5 text-sm">
+          {facts.map(([k, v]) => (
+            <Fragment key={k}>
+              <dt className="text-muted-foreground">{k}</dt>
+              <dd>{v}</dd>
+            </Fragment>
+          ))}
         </dl>
-        {footer && <div className="mt-3">{footer}</div>}
+        {footer && <div className="mt-4 pt-3 border-t">{footer}</div>}
       </CardContent>
     </Card>
   );
