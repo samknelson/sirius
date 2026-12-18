@@ -842,4 +842,200 @@ describe("structured display parts for Mask Mode", () => {
     expect(JSON.stringify(empRow)).not.toContain("Ana Ruiz");
     expect(JSON.stringify(empRow)).not.toContain("Michael Alvarez");
   });
+
+  it("Item 2: re-upload invalidates scan via inputHash while preserving decisions on untouched rows across shifted indexes", async () => {
+    env.mode = "stop_and_resolve";
+    env.staff = false;
+    const storage = makeStorage();
+    storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([MICHAEL.id]));
+    const rowA = { ssn: "199-11-1113", firstName: "Michael", lastName: "Alvarez", dateOfBirth: "1985-03-02", numberOfHours: "100", employmentStatus: "Active" };
+    const rowB = { ssn: "199-22-2222", firstName: "Grace", lastName: "Hopper", dateOfBirth: "1980-01-01", numberOfHours: "80", employmentStatus: "Active" };
+    // File A: rowB at index 0, rowA (keying error) at index 1.
+    const { step, data } = await scan(storage, [rowB, rowA], { uploadedFileId: "file-A" });
+    expect(data.verifyNewWorkers.inputHash).toBeTruthy();
+
+    // Employer acknowledges rowA at index 1.
+    await step.submit!(ctxFor(storage, data, { rowIndex: 1, action: "acknowledge_a" }));
+    const afterDecision = { ...data, ...saved(storage) };
+    expect(afterDecision.newWorkerDecisions["1"]).toMatchObject({ kind: "acknowledge_a" });
+
+    // Simulate uploading file B (rowB removed -> rowA shifts to index 0) BEFORE rescanning.
+    const staleWizardData = { ...afterDecision, uploadedFileId: "file-B" };
+    const stepB = buildVerifyStep(makeEngine([rowA]));
+    const staleView = (await stepB.getData!(ctxFor(storage, staleWizardData))) as any;
+    expect(staleView.outdated).toBe(true);
+    expect(staleView.processBlocker).toContain("file changed");
+
+    // Rescan file B with verifyNewWorkers cleared (as associateFile does) and newWorkerDecisions intact.
+    const clearedBeforeRescan = { ...staleWizardData };
+    delete clearedBeforeRescan.verifyNewWorkers;
+    const engineB = {
+      ...makeEngine([rowA]),
+      loadMappedRows: async () => ({
+        mappedRows: [rowA],
+        wizard: { id: "wiz-1", entityId: EMPLOYER, data: { launchArguments: { year: 2026, month: 11 }, ...clearedBeforeRescan } },
+      }),
+    } as any;
+    const stepBRescan = buildVerifyStep(engineB);
+    const rescanOut = await stepBRescan.run!(ctxFor(storage, clearedBeforeRescan));
+    const rescannedData = { ...clearedBeforeRescan, ...(rescanOut?.data as any) };
+    expect(rescannedData.verifyNewWorkers.uploadedFileId).toBe("file-B");
+    expect(rescannedData.verifyNewWorkers.inputHash).toBeTruthy();
+    expect(rescannedData.verifyNewWorkers.inputHash).not.toBe(data.verifyNewWorkers.inputHash);
+    expect(rescannedData.verifyNewWorkers.rows).toHaveLength(1);
+    expect(rescannedData.verifyNewWorkers.rows[0].rowIndex).toBe(0);
+    // Untouched rowA kept its decision even though it shifted from index 1 to index 0!
+    expect(rescannedData.newWorkerDecisions["0"]).toMatchObject({ kind: "acknowledge_a" });
+  });
+
+  it("Item 1: detects duplicate new workers within the same file (Walter Twice, near SSN, Medium, twins, identical SSN, staff same_file_row & scale)", async () => {
+    env.mode = "stop_and_resolve";
+    const storage = makeStorage();
+    storage.workers.findWorkerMatchCandidates.mockResolvedValue([]);
+
+    // 1. Walter Twice (synthetic rows 37/38): same name & DOB, unrelated SSNs -> Strong, fix file only.
+    const walter1 = { ssn: "199-74-1616", firstName: "Walter", lastName: "Twice", dateOfBirth: "1984-05-12", numberOfHours: "80", employmentStatus: "Active" };
+    const walter2 = { ssn: "199-75-1717", firstName: "Walter", lastName: "Twice", dateOfBirth: "1984-05-12", numberOfHours: "40", employmentStatus: "Active" };
+    // 2. Near SSN (1 digit apart) -> fix file only.
+    const near1 = { ssn: "211-33-4444", firstName: "Sam", lastName: "Near", dateOfBirth: "1990-02-02", numberOfHours: "50", employmentStatus: "Active" };
+    const near2 = { ssn: "211-33-4445", firstName: "Sam", lastName: "Near", dateOfBirth: "1990-02-02", numberOfHours: "50", employmentStatus: "Active" };
+    // 3. Misspelled first name, same last name + DOB, unrelated SSNs -> Medium, offers create_new_possible_dup.
+    const med1 = { ssn: "311-12-3456", firstName: "Jonathan", lastName: "Unique", dateOfBirth: "1987-09-09", numberOfHours: "60", employmentStatus: "Active" };
+    const med2 = { ssn: "422-98-7654", firstName: "Jonathon", lastName: "Unique", dateOfBirth: "1987-09-09", numberOfHours: "60", employmentStatus: "Active" };
+    // 4. Twins (different first names, same last name + DOB, unrelated SSNs) -> no flag.
+    const twin1 = { ssn: "511-11-2222", firstName: "Alice", lastName: "Twinfamily", dateOfBirth: "1995-06-15", numberOfHours: "40", employmentStatus: "Active" };
+    const twin2 = { ssn: "622-33-4444", firstName: "Brenda", lastName: "Twinfamily", dateOfBirth: "1995-06-15", numberOfHours: "40", employmentStatus: "Active" };
+    // 5. Identical SSN -> unchanged (not flagged as same-file new-worker duplicate).
+    const sameSsn1 = { ssn: "711-22-3333", firstName: "Exact", lastName: "Copy", dateOfBirth: "1992-01-01", numberOfHours: "40", employmentStatus: "Active" };
+    const sameSsn2 = { ssn: "711-22-3333", firstName: "Exact", lastName: "Copy", dateOfBirth: "1992-01-01", numberOfHours: "40", employmentStatus: "Active" };
+
+    const allRows = [walter1, walter2, near1, near2, med1, med2, twin1, twin2, sameSsn1, sameSsn2];
+    const { step, data } = await scan(storage, allRows);
+    const flaggedByIdx = new Map<number, any>(data.verifyNewWorkers.rows.map((r: any) => [r.rowIndex, r]));
+
+    // Walter Twice: row 0 not flagged, row 1 flagged Strong with sameFileRow 1, fix_file only.
+    expect(flaggedByIdx.has(0)).toBe(false);
+    expect(flaggedByIdx.get(1)).toMatchObject({ scenario: "new_worker", level: "strong", stops: true, sameFileRow: 1 });
+    expect(employerOptions(flaggedByIdx.get(1))).toEqual(["fix_file"]);
+
+    // Near SSN: row 3 flagged, fix_file only.
+    expect(flaggedByIdx.has(2)).toBe(false);
+    expect(flaggedByIdx.get(3)).toMatchObject({ scenario: "new_worker", stops: true, sameFileRow: 3, nearSsnMatch: true });
+    expect(employerOptions(flaggedByIdx.get(3))).toEqual(["fix_file"]);
+
+    // Medium misspelled first name: row 5 flagged Medium, allows create_new_possible_dup.
+    expect(flaggedByIdx.has(4)).toBe(false);
+    expect(flaggedByIdx.get(5)).toMatchObject({ scenario: "new_worker", level: "medium", sameFileRow: 5 });
+    expect(employerOptions(flaggedByIdx.get(5))).toEqual(["fix_file", "create_new_possible_dup"]);
+
+    // Twins & identical SSN: neither flagged.
+    expect(flaggedByIdx.has(6)).toBe(false);
+    expect(flaggedByIdx.has(7)).toBe(false);
+    expect(flaggedByIdx.has(8)).toBe(false);
+    expect(flaggedByIdx.has(9)).toBe(false);
+
+    // Staff chooses "Same person as Row 1" on row 1 -> planRow returns same_file_row targeting index 0.
+    env.staff = true;
+    await step.submit!(ctxFor(storage, data, { rowIndex: 1, action: "same_file_row" }));
+    const afterSameFile = { ...data, ...saved(storage) };
+    expect(planRow(afterSameFile, 1)).toMatchObject({ action: "same_file_row", sameFileTargetRowIndex: 0 });
+    expect(afterSameFile.newWorkerDecisions["1"].sameFileTargetRowKey).toBeTruthy();
+
+    // Staff chooses "create" on row 5 -> records notDuplicateWithRowIndex: 4.
+    await step.submit!(ctxFor(storage, afterSameFile, { rowIndex: 5, action: "create" }));
+    const afterCreate = { ...afterSameFile, ...saved(storage) };
+    expect(planRow(afterCreate, 5)).toMatchObject({ action: "create", notDuplicateWithRowIndex: 4 });
+
+    // Re-upload with a new row inserted BEFORE Walter Twice -> pair shifts from (0,1) to (1,2)
+    // and sameFileTargetRowIndex remaps cleanly from 0 to 1.
+    const filler = { ssn: "811-44-5555", firstName: "Filler", lastName: "Above", dateOfBirth: "1991-03-03", numberOfHours: "20", employmentStatus: "Active" };
+    const shiftedRows = [filler, walter1, walter2];
+    const shiftedWizardData = { ...afterSameFile };
+    delete shiftedWizardData.verifyNewWorkers;
+    const shiftedStep = buildVerifyStep({
+      ...makeEngine(shiftedRows),
+      loadMappedRows: async () => ({
+        mappedRows: shiftedRows,
+        wizard: { id: "wiz-1", entityId: EMPLOYER, data: { launchArguments: { year: 2026, month: 11 }, ...shiftedWizardData } },
+      }),
+    } as any);
+    const shiftedOut = await shiftedStep.run!(ctxFor(storage, shiftedWizardData));
+    const shiftedRescanned = { ...shiftedWizardData, ...(shiftedOut?.data as any) };
+    expect(shiftedRescanned.newWorkerDecisions["2"]).toMatchObject({
+      kind: "same_file_row",
+      sameFileTargetRowIndex: 1,
+    });
+    expect(planRow(shiftedRescanned, 2)).toMatchObject({ action: "same_file_row", sameFileTargetRowIndex: 1 });
+
+    // Re-upload where the earlier Walter Twice row is edited (different SSN) -> pair decision is dropped.
+    const editedWalter1 = { ...walter1, ssn: "199-76-1818" };
+    const editedRows = [editedWalter1, walter2];
+    const editedWizardData = { ...afterSameFile };
+    delete editedWizardData.verifyNewWorkers;
+    const editedStep = buildVerifyStep({
+      ...makeEngine(editedRows),
+      loadMappedRows: async () => ({
+        mappedRows: editedRows,
+        wizard: { id: "wiz-1", entityId: EMPLOYER, data: { launchArguments: { year: 2026, month: 11 }, ...editedWizardData } },
+      }),
+    } as any);
+    const editedOut = await editedStep.run!(ctxFor(storage, editedWizardData));
+    const editedRescanned = { ...editedWizardData, ...(editedOut?.data as any) };
+    expect(editedRescanned.newWorkerDecisions["1"]).toBeUndefined();
+  });
+
+  it("Item 4: Incorrectly reported SSN with matching name+DOB offers confirm_incorrect_ssn (no review item); mismatch removes entry on staff create", async () => {
+    env.mode = "stop_and_resolve";
+    const storage = makeStorage();
+    (storage as any).workerSsnIdentity = { removeSystemId: vi.fn(async () => true) };
+
+    // 1. Agreeing name+DOB on Incorrectly reported SSN -> flagged, employer confirms -> no review item.
+    const repeatTypo = { ssn: "199-11-1113", firstName: "Michael", lastName: "Alvarez", dateOfBirth: "1985-03-02", numberOfHours: "100", employmentStatus: "Active" };
+    storage.workers.findWorkerMatchCandidates.mockImplementationOnce(async () => [{
+      workerId: MICHAEL.id,
+      score: scoreWorkerMatch(
+        normalizeIdentity({ given: "Michael", family: "Alvarez", ssn: "199111113", birthDate: "1985-03-02" }),
+        normalizeIdentity({ ...MICHAEL, altSsns: [{ kind: "incorrectly_reported", value: "199111113" }] }),
+      ),
+    }]);
+    env.staff = false;
+    const { step, data } = await scan(storage, [repeatTypo]);
+    const row = data.verifyNewWorkers.rows[0];
+    expect(row).toMatchObject({ incorrectlyReportedConfirm: true, stops: true, openReview: false });
+    expect(row.reviewItemId).toBeUndefined();
+    // Privacy gate: when employer does NOT report the worker, only fix_file is offered; when employer reports them, confirm_incorrect_ssn is offered.
+    expect(employerOptions({ ...row, reportedWorkerIds: [] })).toEqual(["fix_file"]);
+    expect(employerOptions({ ...row, reportedWorkerIds: [MICHAEL.id] })).toEqual(["fix_file", "confirm_incorrect_ssn"]);
+
+    row.reportedWorkerIds = [MICHAEL.id];
+    await step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "confirm_incorrect_ssn" }));
+    const confirmed = { ...data, ...saved(storage) };
+    expect(confirmed.newWorkerDecisions["0"]).toMatchObject({
+      kind: "confirm_incorrect_ssn",
+      openReview: false,
+      result: { action: "attach", workerId: MICHAEL.id, replaceSsn: false, recordSystemId: null },
+    });
+
+    // 2. Disagreeing name+DOB on Incorrectly reported SSN -> opens staff review item; staff create removes the system ID.
+    const differentPerson = { ssn: "199-11-1113", firstName: "Patricia", lastName: "Lindqvist", dateOfBirth: "1971-11-30", numberOfHours: "100", employmentStatus: "Active" };
+    storage.workers.findWorkerMatchCandidates.mockImplementationOnce(async () => [{
+      workerId: MICHAEL.id,
+      score: scoreWorkerMatch(
+        normalizeIdentity({ given: "Patricia", family: "Lindqvist", ssn: "199111113", birthDate: "1971-11-30" }),
+        normalizeIdentity({ ...MICHAEL, altSsns: [{ kind: "incorrectly_reported", value: "199111113" }] }),
+      ),
+    }]);
+    const { step: step2, data: data2 } = await scan(storage, [differentPerson]);
+    const row2 = data2.verifyNewWorkers.rows[0];
+    expect(row2).toMatchObject({ incorrectlyReportedMismatchWorkerId: MICHAEL.id, stops: true, openReview: true });
+    expect(employerOptions(row2)).toEqual(["fix_file"]);
+
+    env.staff = true;
+    await step2.submit!(ctxFor(storage, data2, { rowIndex: 0, action: "create" }));
+    expect((storage as any).workerSsnIdentity.removeSystemId).toHaveBeenCalledWith({
+      workerId: MICHAEL.id,
+      kind: "incorrectly_reported",
+      value: "199111113",
+    });
+  });
 });

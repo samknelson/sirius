@@ -125,8 +125,8 @@ async function main() {
   // Make sure the matcher can see the new workers right away instead of
   // waiting for the index sync cron. Not fatal if it fails.
   try {
-    const { refreshWorkerMatchIndex } = await import("../../components/worker.duplicates/server/storage/workers/match-index");
-    await refreshWorkerMatchIndex(Object.values(seeded.workers));
+    const { refreshWorkerMatchIndexIfRegistered } = await import("../../server/storage/worker-match-hooks");
+    await refreshWorkerMatchIndexIfRegistered(Object.values(seeded.workers));
     console.log(`Match index refreshed for ${Object.keys(seeded.workers).length} workers.`);
   } catch (error) {
     console.warn("Could not refresh the match index now; the index sync cron will pick the workers up.", error);

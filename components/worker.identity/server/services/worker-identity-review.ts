@@ -182,11 +182,18 @@ function toListItem(item: WorkerIdentityReviewView, identities: Map<string, Work
     : null;
   const documentAttached = typeof p.documentAttached === "boolean" ? p.documentAttached : null;
   const documentFileId = typeof p.documentFileId === "string" && p.documentFileId ? p.documentFileId : null;
+  const decision = typeof p.decision === "string" ? p.decision : null;
+  const decisionLabel = decision ? IDENTITY_REVIEW_DECISION_LABELS[decision] ?? decision : null;
   return {
     id: item.id,
     scenario: item.scenario,
     scenarioLabel: identityReviewScenarioLabel(item.scenario),
     reason,
+    status: item.status,
+    resolvedAt: item.resolvedAt ? new Date(item.resolvedAt).toISOString() : null,
+    resolvedByEmail: item.resolvedByEmail ?? null,
+    decision,
+    decisionLabel,
     employerId: item.employerId,
     employerName: item.employerName,
     wizardId: item.wizardId,
@@ -203,13 +210,42 @@ function toListItem(item: WorkerIdentityReviewView, identities: Map<string, Work
   };
 }
 
-export async function listOpenIdentityReviewItems(canAct: boolean): Promise<IdentityReviewListResponse> {
-  const items = await storage.workerIdentityReview.listView();
+export async function listOpenIdentityReviewItems(
+  canAct: boolean,
+  options?: {
+    status?: "open" | "closed" | "withdrawn" | "all";
+    search?: string;
+    workerId?: string;
+    page?: number;
+    pageSize?: number;
+  },
+): Promise<IdentityReviewListResponse> {
+  const status = options?.status ?? "open";
+  const search = options?.search?.trim() || undefined;
+  const workerId = options?.workerId?.trim() || undefined;
+  const page = Math.max(1, Math.floor(options?.page ?? 1));
+  const pageSize = Math.min(100, Math.max(1, Math.floor(options?.pageSize ?? 50)));
+  const offset = (page - 1) * pageSize;
+  const filter = { status, ...(search ? { search } : {}), ...(workerId ? { workerId } : {}) };
+  const [items, counts] = await Promise.all([
+    storage.workerIdentityReview.listView({ ...filter, limit: pageSize, offset }),
+    typeof storage.workerIdentityReview.countView === "function"
+      ? storage.workerIdentityReview.countView(filter)
+      : Promise.resolve(null),
+  ]);
   const identityIds = [...new Set(items.flatMap((i) => [workerIdOf(i), ssnWorkerIdOf(i)]).filter((id): id is string => !!id))];
   const identities = await storage.workerIdentityReview.loadWorkerIdentities(identityIds);
   const now = Date.now();
   const list = items.map((i) => toListItem(i, identities, now));
-  return { items: list, total: list.length, waiting: list.filter((i) => i.employerWaiting).length, canAct };
+  return {
+    items: list,
+    total: counts ? counts.total : list.length,
+    waiting: counts ? counts.waiting : list.filter((i) => i.employerWaiting).length,
+    page,
+    pageSize,
+    status,
+    canAct,
+  };
 }
 
 async function loadView(id: string): Promise<WorkerIdentityReviewView> {
@@ -292,15 +328,23 @@ export async function getIdentityReviewDetail(id: string, canAct: boolean): Prom
   const heldScanRow = open && held ? await heldScanRowOf(item) : null;
   const posted = open && !held && !!workerId && !!identities.get(workerId);
   const rowKnown = !!item.wizardId && item.rowIndex !== null && item.rowIndex !== undefined;
-  const decision = typeof p.decision === "string" ? p.decision : null;
+  let employerEarlierUploadCount: number | null = null;
+  if (base.employerAcknowledgment && item.employerId && workerId && typeof storage.workerIdentityReview.earlierUploadsForWorker === "function") {
+    try {
+      const earlier = await storage.workerIdentityReview.earlierUploadsForWorker(item.employerId, workerId, item.wizardId, 1000);
+      employerEarlierUploadCount = earlier.length;
+    } catch {
+      employerEarlierUploadCount = null;
+    }
+  }
+  const incorrectlyReportedMismatchWorkerId = typeof p.incorrectlyReportedMismatchWorkerId === "string"
+    ? p.incorrectlyReportedMismatchWorkerId
+    : null;
   return {
     ...base,
-    status: item.status,
-    resolvedAt: item.resolvedAt ? new Date(item.resolvedAt).toISOString() : null,
-    resolvedByEmail: item.resolvedByEmail,
     note: item.note,
-    decision,
-    decisionLabel: decision ? IDENTITY_REVIEW_DECISION_LABELS[decision] ?? decision : null,
+    employerEarlierUploadCount,
+    ...(incorrectlyReportedMismatchWorkerId ? { incorrectlyReportedMismatchWorkerId } : {}),
     heldRow: held,
     upload: item.wizardId ? { wizardId: item.wizardId, type: item.wizardType, status: item.wizardStatus, href: `/wizards/${item.wizardId}` } : null,
     reportedSsns,
@@ -633,6 +677,22 @@ export async function resolveIdentityReviewUpload(id: string, userId: string | n
     };
     const updated = await storage.wizards.mergeData(item.wizardId, { newWorkerDecisions: decisions, previewResults: null });
     if (!updated) throw new IdentityReviewError("The upload can no longer be changed (it is processing or was processed).");
+    // Item 4: when staff choose "Different person" (create_new) for an
+    // Incorrectly reported SSN mismatch, remove the Incorrectly reported SSN
+    // entry from the first worker so it never matches them again.
+    const mismatchWorkerId = typeof p0.incorrectlyReportedMismatchWorkerId === "string"
+      ? p0.incorrectlyReportedMismatchWorkerId
+      : (typeof row.incorrectlyReportedMismatchWorkerId === "string" ? row.incorrectlyReportedMismatchWorkerId : null);
+    if (input.decision === "create_new" && mismatchWorkerId) {
+      const payloadSsn = String((item.payload as Record<string, any> | null)?.ssn ?? "").replace(/\D/g, "");
+      if (payloadSsn.length > 0 && payloadSsn.length <= 9) {
+        await storage.workerSsnIdentity.removeSystemId({
+          workerId: mismatchWorkerId,
+          kind: "incorrectly_reported",
+          value: payloadSsn.padStart(9, "0"),
+        });
+      }
+    }
     await resolveOrFail(id, {
       status: input.decision === "use_existing" ? "confirmed" : "changed",
       resolvedBy: userId, note: cleanNote(input.note), decision: input.decision,

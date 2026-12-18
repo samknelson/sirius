@@ -116,11 +116,21 @@ export interface ScenarioResult {
   refusedOwnerWorkerId?: string | null;
   /** Staff reasons from the match library for the chosen candidate. */
   reasons: string[];
+  /** Item 4: matched an Incorrectly reported SSN with agreeing name+DOB; requires employer/staff confirmation. */
+  incorrectlyReportedConfirm?: boolean;
+  /** Item 4: matched an Incorrectly reported SSN whose name or DOB does NOT agree; worker holding that entry. */
+  incorrectlyReportedMismatchWorkerId?: string | null;
+  /** Item 4: which alternate ID kind hit with a disagreeing name or DOB. */
+  altIdMismatchKind?: "incorrectly_reported" | "previous" | "alt_tax_id" | null;
 }
 
 const ATTACH_KINDS: ReadonlySet<string> = new Set(["incorrectly_reported", "previous", "alt_tax_id"]);
 const NEAR_SSN = new Set(["one_digit", "transposed"]);
 const A_NAMES = new Set(["exact", "swapped", "subset"]);
+
+function nameAndDobAgree(score: WorkerMatchScore): boolean {
+  return score.name !== "none" && (score.dob === "exact" || score.dob === "missing");
+}
 
 export const SCENARIO_REVIEW_REASONS = {
   whichSsn: "Which SSN is right?",
@@ -131,6 +141,9 @@ export const SCENARIO_REVIEW_REASONS = {
   differentPerson: "SSN belongs to someone with a different name and birth date",
   crossEmployerNameVariation: "SSN matches a worker this employer hasn't reported before, under a different name",
   possibleDuplicate: "Possible duplicate of an existing worker",
+  incorrectlyReportedConfirm: "SSN was confirmed wrong for this worker",
+  incorrectlyReportedMismatch: "SSN marked as incorrectly reported for this worker is now reported for a different name or date of birth",
+  altIdMismatch: "Alternate SSN or tax ID on file for this worker is now reported for a different name or date of birth",
 } as const;
 
 export const SCENARIO_STOP_MESSAGES = {
@@ -139,6 +152,8 @@ export const SCENARIO_STOP_MESSAGES = {
   ssnBelongsToDifferentWorker: "This SSN belongs to a different worker in our records. Please correct the SSN in your file.",
   keyingError: "This SSN differs slightly from a worker already on file. Please check your file.",
   possibleDuplicate: "This worker may already be in our system. Please check your file or contact the fund.",
+  incorrectlyReportedConfirm: "This SSN was confirmed wrong for a worker in our records. Please fix your file, or confirm the worker.",
+  altIdMismatch: "This SSN doesn't match the name and date of birth we have. Please check your file or contact the fund.",
 } as const;
 
 function decision(partial: Partial<ProvisionalDecision> & Pick<ProvisionalDecision, "action">): ProvisionalDecision {
@@ -168,12 +183,13 @@ export function classifyUploadRowScenario(input: ClassifyScenarioInput): Scenari
     r: Omit<ScenarioResult, "stops" | "stopReason" | "hardReject" | "hardRejectCode" | "refused" | "refusedOwnerWorkerId"> & {
       forceStop?: string | null;
       stopMessage?: string;
+      stopOnLevel?: boolean;
       hardReject?: boolean;
       hardRejectCode?: "B3" | "D8" | null;
     },
   ): ScenarioResult => {
-    const { forceStop, stopMessage, hardReject = false, hardRejectCode = null, ...rest } = r;
-    const stops = hardReject || (stopMode && (!!forceStop || (r.openReview && levelStops(r.level))));
+    const { forceStop, stopMessage, stopOnLevel = false, hardReject = false, hardRejectCode = null, ...rest } = r;
+    const stops = hardReject || (stopMode && (!!forceStop || ((r.openReview || stopOnLevel) && levelStops(r.level))));
     return {
       ...rest,
       stops,
@@ -183,6 +199,70 @@ export function classifyUploadRowScenario(input: ClassifyScenarioInput): Scenari
       refused: null,
       refusedOwnerWorkerId: null,
     };
+  };
+
+  /**
+   * Classify a hit on an alternate/system ID (Incorrectly reported SSN,
+   * Previous SSN, Alternate Tax ID, or employer-reported SSN change):
+   * - Employer-reported SSN change keeps attaching quietly as before.
+   * - Incorrectly reported SSN + agreeing name & DOB: keep the match, flag it
+   *   at Strong level for confirmation (no staff review item on confirm).
+   * - Previous SSN / Alternate Tax ID + agreeing name & DOB: attach quietly.
+   * - Any of those three with disagreeing name or DOB: never attach silently;
+   *   stop for employer (fix file only) and open a staff review item.
+   */
+  const classifyAttachHit = (
+    hit: ScenarioCandidate,
+    quietScenario: ScenarioKind,
+    recordAltIfCreate?: { kind: "alt_tax_id"; value: string; subtype: "itin" | "invalid_ssn" } | null,
+  ): ScenarioResult => {
+    const kind = hit.score.ssnSource;
+    if (kind === "reported_unconfirmed" && hit.score.ssnSourceOrigin === EMPLOYER_SSN_CHANGE_REPORT_SOURCE) {
+      return finish({
+        scenario: quietScenario,
+        decision: decision({ action: "attach", workerId: hit.workerId, recordAlias: hit.score.name !== "exact" }),
+        openReview: false, reviewReason: null, level: null, reasons: hit.score.reasons.staff,
+      });
+    }
+    if (nameAndDobAgree(hit.score)) {
+      if (kind === "incorrectly_reported") {
+        return finish({
+          scenario: "A",
+          decision: decision({ action: "attach", workerId: hit.workerId, recordAlias: hit.score.name !== "exact" }),
+          openReview: false,
+          reviewReason: SCENARIO_REVIEW_REASONS.incorrectlyReportedConfirm,
+          level: "strong",
+          stopOnLevel: true,
+          stopMessage: SCENARIO_STOP_MESSAGES.incorrectlyReportedConfirm,
+          reasons: hit.score.reasons.staff,
+          incorrectlyReportedConfirm: true,
+        });
+      }
+      return finish({
+        scenario: quietScenario,
+        decision: decision({ action: "attach", workerId: hit.workerId, recordAlias: hit.score.name !== "exact" }),
+        openReview: false, reviewReason: null, level: null, reasons: hit.score.reasons.staff,
+      });
+    }
+    // Name or DOB disagrees: do not attach silently.
+    const mismatchKind = (kind === "incorrectly_reported" || kind === "previous" || kind === "alt_tax_id") ? kind : null;
+    return finish({
+      scenario: !row.ssn ? "C" : "new_worker",
+      decision: decision({
+        action: "create",
+        createWithoutSsn: !row.ssn,
+        recordSystemId: !row.ssn ? (recordAltIfCreate ?? null) : null,
+      }),
+      openReview: true,
+      reviewReason: kind === "incorrectly_reported"
+        ? SCENARIO_REVIEW_REASONS.incorrectlyReportedMismatch
+        : SCENARIO_REVIEW_REASONS.altIdMismatch,
+      level: "strong",
+      forceStop: SCENARIO_STOP_MESSAGES.altIdMismatch,
+      reasons: hit.score.reasons.staff,
+      incorrectlyReportedMismatchWorkerId: kind === "incorrectly_reported" ? hit.workerId : null,
+      altIdMismatchKind: mismatchKind,
+    });
   };
 
   const isCleanAttach = (c: ScenarioCandidate) =>
@@ -237,11 +317,7 @@ export function classifyUploadRowScenario(input: ClassifyScenarioInput): Scenari
       ? { kind: "alt_tax_id" as const, value: altValue, subtype: altTaxIdSubtype(altValue) }
       : null;
     if (attachHit) {
-      return finish({
-        scenario: "C",
-        decision: decision({ action: "attach", workerId: attachHit.workerId, recordAlias: attachHit.score.name !== "exact" }),
-        openReview: false, reviewReason: null, level: null, reasons: attachHit.score.reasons.staff,
-      });
+      return classifyAttachHit(attachHit, "C", recordAlt);
     }
     // Name and DOB only (the row has no usable SSN to compare).
     // Matched Scenario C rows attach and flag for review without stopping
@@ -282,11 +358,7 @@ export function classifyUploadRowScenario(input: ClassifyScenarioInput): Scenari
     const differentPerson = s.name === "none" && s.dob === "different";
     if (differentPerson) {
       if (attachHit && attachHit.workerId !== actualHolder.workerId) {
-        return finish({
-          scenario: "exact",
-          decision: decision({ action: "attach", workerId: attachHit.workerId, recordAlias: attachHit.score.name !== "exact" }),
-          openReview: false, reviewReason: null, level: null, reasons: attachHit.score.reasons.staff,
-        });
+        return classifyAttachHit(attachHit, "exact");
       }
       const strongNameDob = best(candidates.filter((c) =>
         c.workerId !== actualHolder.workerId
@@ -339,11 +411,7 @@ export function classifyUploadRowScenario(input: ClassifyScenarioInput): Scenari
 
   // --- A system id names the worker -----------------------------------------
   if (attachHit) {
-    return finish({
-      scenario: "exact",
-      decision: decision({ action: "attach", workerId: attachHit.workerId, recordAlias: attachHit.score.name !== "exact" }),
-      openReview: false, reviewReason: null, level: null, reasons: attachHit.score.reasons.staff,
-    });
+    return classifyAttachHit(attachHit, "exact");
   }
   if (reportedHit) {
     return finish({

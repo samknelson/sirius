@@ -63,11 +63,63 @@ describe("scenario A: apparent SSN keying error", () => {
     expect(r.openReview).toBe(true);
   });
 
-  it("once confirmed wrong (Incorrectly reported SSN) it attaches automatically with no flag", () => {
+  it("once confirmed wrong (Incorrectly reported SSN) with agreeing name+DOB it flags at Strong for confirmation", () => {
     const worker = { ...MICHAEL, altSsns: [{ kind: "incorrectly_reported" as const, value: "199111113" }] };
     const r = classify({ ...MICHAEL, ssn: "199-11-1113" }, { w1: worker }, STOP);
-    expect(r.scenario).toBe("exact");
-    expect(r).toMatchObject({ openReview: false, stops: false, decision: { action: "attach", workerId: "w1" } });
+    expect(r.scenario).toBe("A");
+    expect(r).toMatchObject({
+      openReview: false,
+      level: "strong",
+      stops: true,
+      incorrectlyReportedConfirm: true,
+      decision: { action: "attach", workerId: "w1" },
+    });
+  });
+
+  it("Incorrectly reported SSN with disagreeing name or DOB never attaches silently and opens a staff review item", () => {
+    const worker = { ...MICHAEL, altSsns: [{ kind: "incorrectly_reported" as const, value: "199111113" }] };
+    const r = classify({ given: "Patricia", family: "Lindqvist", ssn: "199-11-1113", birthDate: "1971-11-30" }, { w1: worker }, STOP);
+    expect(r).toMatchObject({
+      scenario: "new_worker",
+      openReview: true,
+      level: "strong",
+      stops: true,
+      incorrectlyReportedMismatchWorkerId: "w1",
+      altIdMismatchKind: "incorrectly_reported",
+      decision: { action: "create", workerId: null },
+    });
+  });
+
+  it("Previous SSN and Alternate Tax ID attach quietly when name+DOB agree, and stop when name or DOB disagrees", () => {
+    const prevWorker = { ...MICHAEL, altSsns: [{ kind: "previous" as const, value: "199111119" }] };
+    expect(classify({ ...MICHAEL, ssn: "199-11-1119" }, { w1: prevWorker }, STOP)).toMatchObject({
+      scenario: "exact",
+      openReview: false,
+      stops: false,
+      decision: { action: "attach", workerId: "w1" },
+    });
+    expect(classify({ given: "Patricia", family: "Lindqvist", ssn: "199-11-1119", birthDate: "1971-11-30" }, { w1: prevWorker }, STOP)).toMatchObject({
+      scenario: "new_worker",
+      openReview: true,
+      stops: true,
+      altIdMismatchKind: "previous",
+      decision: { action: "create", workerId: null },
+    });
+
+    const altWorker = { given: "Rosa", family: "Delgado", ssn: null, birthDate: "1988-02-09", altSsns: [{ kind: "alt_tax_id" as const, value: "912701234" }] };
+    expect(classify({ given: "Rosa", family: "Delgado", ssn: "912-70-1234", birthDate: "1988-02-09" }, { w2: altWorker }, STOP)).toMatchObject({
+      scenario: "C",
+      openReview: false,
+      stops: false,
+      decision: { action: "attach", workerId: "w2" },
+    });
+    expect(classify({ given: "Different", family: "Person", ssn: "912-70-1234", birthDate: "1970-01-01" }, { w2: altWorker }, STOP)).toMatchObject({
+      scenario: "C",
+      openReview: true,
+      stops: true,
+      altIdMismatchKind: "alt_tax_id",
+      decision: { action: "create", workerId: null },
+    });
   });
 });
 
@@ -127,7 +179,7 @@ describe("scenario D: name variation", () => {
     }
   });
 
-  it("B3 follow-up: once X's SSN is marked Incorrectly reported on Y, a repeat upload attaches to Y automatically with no review", () => {
+  it("B3 follow-up: once X's SSN is marked Incorrectly reported on Y, a repeat upload flags at Strong for confirmation", () => {
     const PATRICIA = {
       given: "Patricia", family: "Lindqvist", ssn: "523-45-6789", birthDate: "1971-11-30",
       altSsns: [{ kind: "incorrectly_reported" as const, value: "199111112" }],
@@ -135,9 +187,11 @@ describe("scenario D: name variation", () => {
     const row = { given: "Patricia", family: "Lindqvist", ssn: "199-11-1112", birthDate: "1971-11-30" };
     const r = classify(row, { wX: MICHAEL, wY: PATRICIA }, STOP);
     expect(r).toMatchObject({
-      scenario: "exact",
+      scenario: "A",
       openReview: false,
-      stops: false,
+      level: "strong",
+      stops: true,
+      incorrectlyReportedConfirm: true,
       decision: { action: "attach", workerId: "wY", recordAlias: false },
     });
   });

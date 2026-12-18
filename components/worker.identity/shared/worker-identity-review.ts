@@ -58,11 +58,20 @@ export interface EmployerAcknowledgmentView {
   acknowledgedAt: string;
 }
 
+export type IdentityReviewStatusFilter = "open" | "closed" | "withdrawn" | "all";
+
+export const EMPLOYER_SAYS_SSN_WRONG_REASON = "Employer says the SSN on file is wrong";
+
 export interface IdentityReviewListItem {
   id: string;
   scenario: string;
   scenarioLabel: string;
   reason: string | null;
+  status: string;
+  resolvedAt: string | null;
+  resolvedByEmail: string | null;
+  decision: string | null;
+  decisionLabel: string | null;
   employerId: string | null;
   employerName: string | null;
   wizardId: string | null;
@@ -86,6 +95,9 @@ export interface IdentityReviewListResponse {
   items: IdentityReviewListItem[];
   total: number;
   waiting: number;
+  page: number;
+  pageSize: number;
+  status: IdentityReviewStatusFilter;
   canAct: boolean;
 }
 
@@ -108,12 +120,11 @@ export interface IdentityReviewActions {
 }
 
 export interface IdentityReviewDetail extends IdentityReviewListItem {
-  status: string;
-  resolvedAt: string | null;
-  resolvedByEmail: string | null;
   note: string | null;
-  decision: string | null;
-  decisionLabel: string | null;
+  /** Item 3: number of earlier uploads by this employer that reported this worker. */
+  employerEarlierUploadCount?: number | null;
+  /** Item 4: worker holding an Incorrectly reported SSN entry that matched a different name/DOB. */
+  incorrectlyReportedMismatchWorkerId?: string | null;
   /** v1 held row: its hours were not posted; the employer's upload decides. */
   heldRow: boolean;
   upload: { wizardId: string; type: string | null; status: string | null; href: string } | null;

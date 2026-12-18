@@ -87,12 +87,23 @@ export interface WorkerIdentityReviewView extends WorkerIdentityReview {
   resolvedByEmail: string | null;
 }
 
+export interface ListIdentityReviewViewOptions {
+  id?: string;
+  status?: "open" | "closed" | "withdrawn" | "all";
+  search?: string;
+  workerId?: string;
+  limit?: number;
+  offset?: number;
+}
+
 export interface WorkerIdentityReviewStorage {
   /**
-   * OPEN items (or one item by id, any status) with employer, upload month
-   * and wizard. Employer-waiting items first, then oldest first.
+   * Items filtered by status (default open), optional search/workerId, and
+   * pagination (or one item by id, any status).
    */
-  listView(options?: { id?: string }): Promise<WorkerIdentityReviewView[]>;
+  listView(options?: ListIdentityReviewViewOptions): Promise<WorkerIdentityReviewView[]>;
+  /** Total and employer-waiting counts for the same filter (ignoring limit/offset). */
+  countView(options?: Omit<ListIdentityReviewViewOptions, "limit" | "offset">): Promise<{ total: number; waiting: number }>;
   /** Whether a merge note exists on this worker written since the item was opened. */
   hasMergeSinceItem(workerId: string, itemId: string): Promise<boolean>;
   /** Create, or refresh, the one OPEN item for this wizard row. Returns its id. */
@@ -236,6 +247,37 @@ export function createWorkerIdentityReviewStorage(): WorkerIdentityReviewStorage
     },
 
     async listView(options = {}) {
+      const status = options.status ?? "open";
+      const search = options.search?.trim() || "";
+      const like = search ? `%${search}%` : null;
+      const whereParts = [];
+      if (options.id) {
+        whereParts.push(sql`r.id = ${options.id}`);
+      } else {
+        if (status === "open") whereParts.push(sql`r.status = 'open'`);
+        else if (status === "closed") whereParts.push(sql`r.status IN ('confirmed', 'changed')`);
+        else if (status === "withdrawn") whereParts.push(sql`r.status = 'withdrawn'`);
+      }
+      if (options.workerId) {
+        whereParts.push(sql`(r.worker_id = ${options.workerId} OR r.provisional->>'workerId' = ${options.workerId})`);
+      }
+      if (like) {
+        whereParts.push(sql`(
+          COALESCE(e.name, '') ILIKE ${like}
+          OR COALESCE(c.display_name, '') ILIKE ${like}
+          OR COALESCE(r.payload->>'firstName', '') || ' ' || COALESCE(r.payload->>'lastName', '') ILIKE ${like}
+          OR (m.year IS NOT NULL AND m.month IS NOT NULL AND (m.year::text || '-' || lpad(m.month::text, 2, '0')) ILIKE ${like})
+        )`);
+      }
+      const whereSql = whereParts.length > 0
+        ? sql.join(whereParts, sql` AND `)
+        : sql`TRUE`;
+      const orderSql = status === "open"
+        ? sql`r.employer_waiting DESC, r.created_at ASC, r.id ASC`
+        : sql`COALESCE(r.resolved_at, r.created_at) DESC, r.created_at DESC, r.id ASC`;
+      const limitSql = typeof options.limit === "number" ? sql`LIMIT ${options.limit}` : sql``;
+      const offsetSql = typeof options.offset === "number" ? sql`OFFSET ${options.offset}` : sql``;
+
       const result = await getClient().execute(sql`
         SELECT r.*, e.name AS employer_name, m.year AS upload_year, m.month AS upload_month,
                z.type AS wizard_type, z.status AS wizard_status, u.email AS resolved_by_email
@@ -244,8 +286,12 @@ export function createWorkerIdentityReviewStorage(): WorkerIdentityReviewStorage
         LEFT JOIN wizard_employer_monthly m ON m.wizard_id = r.wizard_id
         LEFT JOIN wizards z ON z.id = r.wizard_id
         LEFT JOIN users u ON u.id = r.resolved_by
-        WHERE ${options.id ? sql`r.id = ${options.id}` : sql`r.status = 'open'`}
-        ORDER BY r.employer_waiting DESC, r.created_at ASC, r.id ASC`);
+        LEFT JOIN workers w ON w.id = COALESCE(r.worker_id, NULLIF(r.provisional->>'workerId', ''))
+        LEFT JOIN contacts c ON c.id = w.contact_id
+        WHERE ${whereSql}
+        ORDER BY ${orderSql}
+        ${limitSql}
+        ${offsetSql}`);
       return (result.rows as any[]).map((r) => ({
         id: r.id, scenario: r.scenario, wizardId: r.wizard_id, rowIndex: r.row_index, employerId: r.employer_id,
         workerId: r.worker_id, payload: r.payload, provisional: r.provisional, status: r.status,
@@ -254,6 +300,45 @@ export function createWorkerIdentityReviewStorage(): WorkerIdentityReviewStorage
         employerName: r.employer_name ?? null, uploadYear: r.upload_year ?? null, uploadMonth: r.upload_month ?? null,
         wizardType: r.wizard_type ?? null, wizardStatus: r.wizard_status ?? null, resolvedByEmail: r.resolved_by_email ?? null,
       })) as WorkerIdentityReviewView[];
+    },
+
+    async countView(options = {}) {
+      const status = options.status ?? "open";
+      const search = options.search?.trim() || "";
+      const like = search ? `%${search}%` : null;
+      const whereParts = [];
+      if (options.id) {
+        whereParts.push(sql`r.id = ${options.id}`);
+      } else {
+        if (status === "open") whereParts.push(sql`r.status = 'open'`);
+        else if (status === "closed") whereParts.push(sql`r.status IN ('confirmed', 'changed')`);
+        else if (status === "withdrawn") whereParts.push(sql`r.status = 'withdrawn'`);
+      }
+      if (options.workerId) {
+        whereParts.push(sql`(r.worker_id = ${options.workerId} OR r.provisional->>'workerId' = ${options.workerId})`);
+      }
+      if (like) {
+        whereParts.push(sql`(
+          COALESCE(e.name, '') ILIKE ${like}
+          OR COALESCE(c.display_name, '') ILIKE ${like}
+          OR COALESCE(r.payload->>'firstName', '') || ' ' || COALESCE(r.payload->>'lastName', '') ILIKE ${like}
+          OR (m.year IS NOT NULL AND m.month IS NOT NULL AND (m.year::text || '-' || lpad(m.month::text, 2, '0')) ILIKE ${like})
+        )`);
+      }
+      const whereSql = whereParts.length > 0
+        ? sql.join(whereParts, sql` AND `)
+        : sql`TRUE`;
+      const result = await getClient().execute(sql`
+        SELECT count(*)::int AS total,
+               count(*) FILTER (WHERE r.employer_waiting)::int AS waiting
+        FROM worker_identity_review r
+        LEFT JOIN employers e ON e.id = r.employer_id
+        LEFT JOIN wizard_employer_monthly m ON m.wizard_id = r.wizard_id
+        LEFT JOIN workers w ON w.id = COALESCE(r.worker_id, NULLIF(r.provisional->>'workerId', ''))
+        LEFT JOIN contacts c ON c.id = w.contact_id
+        WHERE ${whereSql}`);
+      const row = result.rows[0] as { total?: number; waiting?: number } | undefined;
+      return { total: Number(row?.total ?? 0), waiting: Number(row?.waiting ?? 0) };
     },
 
     async hasMergeSinceItem(workerId, itemId) {

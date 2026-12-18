@@ -1,4 +1,4 @@
-import { useState, useRef, Fragment } from "react";
+import { useState, useRef, useEffect, Fragment } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -94,6 +94,16 @@ interface RowView {
   employerNote: string | null;
   minimalEmployerPanel?: boolean;
   hardReject?: boolean;
+  incorrectlyReportedConfirm?: boolean;
+  sameFileRow?: number | null;
+  sameFileRowSummary?: {
+    rowNumber: number;
+    firstName: string | null;
+    lastName: string | null;
+    ssnMasked: string;
+    dateOfBirth: string | null;
+    nearSsnMatch?: boolean;
+  } | null;
   earlierUploads?: EarlierUploadView[];
   target: WorkerView | null;
   workers: WorkerView[];
@@ -141,6 +151,7 @@ const SCENARIO_SHORT: Record<string, string> = {
 
 const EMPLOYER_ALTERNATIVE_OPTIONS = new Set([
   "acknowledge_a",
+  "confirm_incorrect_ssn",
   "ssn_changed",
   "create_new_b",
   "create_new_possible_dup",
@@ -227,9 +238,11 @@ export function VerifyNewWorkers({ wizardId, step }: WizardStepComponentProps) {
   const [busyRow, setBusyRow] = useState<number | null>(null);
   const [employerFilter, setEmployerFilter] = useState<EmployerFilter>("all");
   const [autoExpanded, setAutoExpanded] = useState(true);
+  const autoScanKeyRef = useRef<string | null>(null);
 
   const rows = stepData?.rows ?? [];
   const scan = stepData?.scan ?? null;
+  const outdated = Boolean(stepData?.outdated);
   const staff = stepData?.viewer === "staff";
   const runProgress = step.progress;
   const runFailed = runProgress?.status === "failed";
@@ -286,6 +299,17 @@ export function VerifyNewWorkers({ wizardId, step }: WizardStepComponentProps) {
       setIsScanning(false);
     }
   };
+
+  // Auto-run Verify Workers when the step opens with no scan or an outdated
+  // scan (e.g. after a new file was uploaded and validated).
+  useEffect(() => {
+    if (isLoading || !stepData || isScanning || runActive || runFailed || error) return;
+    if (scan && !outdated) return;
+    const key = `${wizardId}:${scan?.completedAt ?? "none"}:${outdated ? "outdated" : "empty"}`;
+    if (autoScanKeyRef.current === key) return;
+    autoScanKeyRef.current = key;
+    void startScan();
+  }, [isLoading, stepData, scan, outdated, isScanning, runActive, runFailed, error, wizardId]);
 
   const clearRowError = (rowIndex: number) => {
     setRowErrors((prev) => {
@@ -498,6 +522,18 @@ export function VerifyNewWorkers({ wizardId, step }: WizardStepComponentProps) {
             </Alert>
           )}
 
+          {!isScanning && scan && outdated && (
+            <Alert variant="destructive" data-testid="alert-verify-outdated">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>The file changed since the last check</AlertTitle>
+              <AlertDescription className="flex items-center justify-between gap-3 flex-wrap">
+                <span>The uploaded file or validation changed since this check ran. Re-check before continuing.</span>
+                <Button variant="outline" size="sm" onClick={startScan} disabled={runActive} data-testid="button-recheck-verify">
+                  <Play className="mr-2 h-4 w-4" /> Re-check
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
           {!isScanning && scan && stepData?.modeChanged && (
             <Alert variant="destructive" data-testid="alert-verify-mode-changed">
               <AlertCircle className="h-4 w-4" />
@@ -818,6 +854,39 @@ function RowPanel({
           </Alert>
         )}
 
+        {/* Item 1: Same-file duplicate detail card (employer supplied both rows). */}
+        {!minimalEmployer && row.sameFileRowSummary && (
+          <div className="rounded-lg border bg-muted/30 p-3 space-y-1.5" data-testid={`same-file-card-${id}`}>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Earlier row in this file (Row {row.sameFileRowSummary.rowNumber})
+            </p>
+            <div className="grid grid-cols-[5.5rem_1fr] gap-y-1 text-sm">
+              <span className="text-muted-foreground">Name</span>
+              <span className="font-medium">
+                {[row.sameFileRowSummary.firstName, row.sameFileRowSummary.lastName].filter(Boolean).length > 0 ? (
+                  <PersonalText kind="name">
+                    {[row.sameFileRowSummary.firstName, row.sameFileRowSummary.lastName].filter(Boolean).join(" ")}
+                  </PersonalText>
+                ) : (
+                  "(no name)"
+                )}
+              </span>
+              <span className="text-muted-foreground">SSN</span>
+              <span className="font-mono">
+                <PersonalText kind="ssn">{row.sameFileRowSummary.ssnMasked}</PersonalText>
+              </span>
+              {row.sameFileRowSummary.dateOfBirth && (
+                <>
+                  <span className="text-muted-foreground">Birth date</span>
+                  <span>
+                    <PersonalText kind="dob">{row.sameFileRowSummary.dateOfBirth}</PersonalText>
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Employer side-by-side comparison when a matched worker on file is visible. */}
         {!staff && !minimalEmployer && row.target && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3" data-testid={`comparison-${id}`}>
@@ -1059,6 +1128,26 @@ function RowPanel({
                       </div>
                     )}
 
+                    {has("confirm_incorrect_ssn") && (
+                      <div className="rounded-lg border bg-background p-3 space-y-2" data-testid={`option-confirm-incorrect-ssn-${id}`}>
+                        <p className="font-medium">
+                          Yes, this is {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}
+                        </p>
+                        <p className="text-muted-foreground">
+                          Posts these hours to <strong>{row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}</strong> without changing their SSN on file, and logs your confirmation on the worker record.
+                        </p>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => onAct(id, "confirm_incorrect_ssn")}
+                          data-testid={`button-confirm-incorrect-ssn-${id}`}
+                        >
+                          <UserCheck className="mr-2 h-4 w-4" /> Yes, this is {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}
+                        </Button>
+                      </div>
+                    )}
+
                     {has("acknowledge_a") && (
                       <div className="rounded-lg border bg-background p-3 space-y-2" data-testid={`option-acknowledge-a-${id}`}>
                         <p className="font-medium">
@@ -1150,6 +1239,17 @@ function RowPanel({
                   <FileUp className="mr-2 h-4 w-4" /> SSN changed: <CandidateWorkerLabel worker={w} staff />, upload SSN document
                 </Button>
               ))}
+              {has("same_file_row") && row.sameFileRow != null && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => onAct(id, "same_file_row")}
+                  data-testid={`button-same-file-row-${id}`}
+                >
+                  <UserCheck className="mr-2 h-4 w-4" /> Same person as Row {row.sameFileRow}
+                </Button>
+              )}
               <Button size="sm" variant="outline" disabled={busy} onClick={() => onAct(id, "create")} data-testid={`button-create-${id}`}>
                 <UserPlus className="mr-2 h-4 w-4" /> Create a new worker
               </Button>
