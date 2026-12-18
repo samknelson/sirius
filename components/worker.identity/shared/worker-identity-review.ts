@@ -59,6 +59,77 @@ export interface EmployerAcknowledgmentView {
 }
 
 export type IdentityReviewStatusFilter = "open" | "closed" | "withdrawn" | "all";
+export type IdentityReviewQueueFilter = "all" | "waiting" | "employer_says_wrong" | "ssn" | "duplicate" | "name";
+export type IdentityReviewSort = "urgent" | "oldest";
+
+export interface IdentityReviewQueueContext {
+  status: IdentityReviewStatusFilter;
+  filter: IdentityReviewQueueFilter;
+  search: string;
+  sort: IdentityReviewSort;
+  workerId: string | null;
+}
+
+export interface IdentityReviewFilterCounts {
+  all: number;
+  waiting: number;
+  employer_says_wrong: number;
+  ssn: number;
+  duplicate: number;
+  name: number;
+}
+
+export interface IdentityReviewNeighbors {
+  prevId: string | null;
+  nextId: string | null;
+  position: number | null;
+  total: number;
+}
+
+export function parseIdentityReviewStatus(raw: unknown): IdentityReviewStatusFilter {
+  return raw === "open" || raw === "closed" || raw === "withdrawn" || raw === "all" ? raw : "open";
+}
+
+export function parseIdentityReviewQueueFilter(raw: unknown): IdentityReviewQueueFilter {
+  return raw === "all" ||
+    raw === "waiting" ||
+    raw === "employer_says_wrong" ||
+    raw === "ssn" ||
+    raw === "duplicate" ||
+    raw === "name"
+    ? raw
+    : "all";
+}
+
+export function parseIdentityReviewSort(raw: unknown): IdentityReviewSort {
+  return raw === "oldest" ? "oldest" : "urgent";
+}
+
+export function parseIdentityReviewQueueParams(input: string | URLSearchParams): IdentityReviewQueueContext {
+  const params = typeof input === "string" ? new URLSearchParams(input) : input;
+  const status = parseIdentityReviewStatus(params.get("status"));
+  const filter = parseIdentityReviewQueueFilter(params.get("filter"));
+  const search = params.get("search")?.trim() ?? "";
+  const sort = status === "open" ? parseIdentityReviewSort(params.get("sort")) : "urgent";
+  const workerId = params.get("workerId")?.trim() || null;
+  return { status, filter, search, sort, workerId };
+}
+
+export function buildIdentityReviewQueueSearch(ctx: Partial<IdentityReviewQueueContext>): string {
+  const status = ctx.status ?? "open";
+  const filter = ctx.filter ?? "all";
+  const search = ctx.search?.trim() ?? "";
+  const sort = status === "open" ? (ctx.sort ?? "urgent") : "urgent";
+  const workerId = ctx.workerId?.trim() || null;
+  const params = new URLSearchParams();
+  if (status !== "open") params.set("status", status);
+  if (filter !== "all") params.set("filter", filter);
+  if (search) params.set("search", search);
+  if (status === "open" && sort !== "urgent") params.set("sort", sort);
+  if (workerId) params.set("workerId", workerId);
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}
 
 export const EMPLOYER_SAYS_SSN_WRONG_REASON = "Employer says the SSN on file is wrong";
 
@@ -95,6 +166,7 @@ export interface IdentityReviewListResponse {
   items: IdentityReviewListItem[];
   total: number;
   waiting: number;
+  filterCounts?: IdentityReviewFilterCounts;
   page: number;
   pageSize: number;
   status: IdentityReviewStatusFilter;

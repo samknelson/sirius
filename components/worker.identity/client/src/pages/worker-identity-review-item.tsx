@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -8,6 +8,8 @@ import {
   Calendar,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Clock,
   ExternalLink,
@@ -23,8 +25,11 @@ import {
 } from "lucide-react";
 import {
   EMPLOYER_WAITING_LABEL,
+  buildIdentityReviewQueueSearch,
+  parseIdentityReviewQueueParams,
   type IdentityReviewCandidateView,
   type IdentityReviewDetail,
+  type IdentityReviewNeighbors,
   type ResolveUploadDecision,
 } from "../../../shared/worker-identity-review";
 import { workerMergeUrl } from "../../../../worker.merge/shared/worker-merge";
@@ -82,14 +87,42 @@ function getPlainIssueTag(scenario: string, fallback: string): string {
 /** One Worker Identity Review item: who the row went to, candidates and the actions. */
 export default function WorkerIdentityReviewItemPage() {
   const { id } = useParams<{ id: string }>();
+  return (
+    <>
+      <PageHeader title="Worker Identity Review" icon={<UserCheck className="h-4 w-4 text-primary-foreground" />} />
+      <WorkerIdentityReviewItemContent key={id} id={id} />
+    </>
+  );
+}
+
+function WorkerIdentityReviewItemContent({ id }: { id: string }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const rawSearch = typeof window !== "undefined" ? window.location.search : "";
+  const queueCtx = parseIdentityReviewQueueParams(rawSearch);
+  const queueSearch = buildIdentityReviewQueueSearch(queueCtx);
+  const backHref = `/workers/identity-review${queueSearch}`;
+
   const itemKey = [REVIEW_ITEMS_KEY, id];
   const detail = useQuery<IdentityReviewDetail>({
     queryKey: itemKey,
     queryFn: () => apiRequest("GET", `${REVIEW_ITEMS_KEY}/${encodeURIComponent(id)}`),
     refetchOnMount: "always",
   });
+  const neighbors = useQuery<IdentityReviewNeighbors>({
+    queryKey: [REVIEW_ITEMS_KEY, id, "neighbors", queueSearch],
+    queryFn: () => apiRequest("GET", `${REVIEW_ITEMS_KEY}/${encodeURIComponent(id)}/neighbors${queueSearch}`),
+    refetchOnMount: "always",
+  });
+  const [retainedNav, setRetainedNav] = useState<IdentityReviewNeighbors | null>(null);
+  useEffect(() => {
+    if (neighbors.data && typeof neighbors.data.position === "number") {
+      setRetainedNav(neighbors.data);
+    }
+  }, [neighbors.data]);
+  const validNeighbors = neighbors.data && typeof neighbors.data.position === "number" ? neighbors.data : null;
+  const activeNav = validNeighbors ?? retainedNav;
+
   const [pending, setPending] = useState<Pending | null>(null);
   const [note, setNote] = useState("");
   const [move, setMove] = useState<{ target: MoveTarget; notSamePerson: boolean } | null>(null);
@@ -188,23 +221,59 @@ export default function WorkerIdentityReviewItemPage() {
 
   return (
     <>
-      <PageHeader title="Worker Identity Review" icon={<UserCheck className="h-4 w-4 text-primary-foreground" />} />
       <main className="mx-auto max-w-4xl space-y-5 px-4 py-6 sm:px-6">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <Link
-            href="/workers/identity-review"
+            href={backHref}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
             data-testid="link-back-to-list"
           >
             <ArrowLeft className="h-4 w-4" /> Back to Identity Review
           </Link>
-          {d?.upload && (
-            <Button size="sm" variant="outline" asChild>
-              <Link href={d.upload.href} data-testid="link-upload">
-                Open {formatUploadMonth(d.uploadMonth)} upload <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          )}
+          <div className="flex items-center gap-2 flex-wrap">
+            {activeNav && (
+              <div className="flex items-center gap-1.5" data-testid="review-queue-nav">
+                <span className="text-xs text-muted-foreground tabular-nums px-1" data-testid="text-queue-position">
+                  {activeNav.position} of {activeNav.total}
+                </span>
+                {activeNav.prevId ? (
+                  <Button size="sm" variant="outline" asChild>
+                    <Link
+                      href={`/workers/identity-review/${activeNav.prevId}${queueSearch}`}
+                      data-testid="button-review-prev"
+                    >
+                      <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="outline" disabled data-testid="button-review-prev">
+                    <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+                  </Button>
+                )}
+                {activeNav.nextId ? (
+                  <Button size="sm" variant="outline" asChild>
+                    <Link
+                      href={`/workers/identity-review/${activeNav.nextId}${queueSearch}`}
+                      data-testid="button-review-next"
+                    >
+                      Next <ChevronRight className="h-4 w-4 ml-1" />
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button size="sm" variant="outline" disabled data-testid="button-review-next">
+                    Next <ChevronRight className="h-4 w-4 ml-1" />
+                  </Button>
+                )}
+              </div>
+            )}
+            {d?.upload && (
+              <Button size="sm" variant="outline" asChild>
+                <Link href={d.upload.href} data-testid="link-upload">
+                  Open {formatUploadMonth(d.uploadMonth)} upload <ExternalLink className="ml-1.5 h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            )}
+          </div>
         </div>
 
         {detail.isLoading ? (

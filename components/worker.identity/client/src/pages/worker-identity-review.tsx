@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -19,8 +19,12 @@ import {
 import {
   EMPLOYER_SAYS_SSN_WRONG_REASON,
   EMPLOYER_WAITING_LABEL,
+  buildIdentityReviewQueueSearch,
+  parseIdentityReviewQueueParams,
   type IdentityReviewListItem,
   type IdentityReviewListResponse,
+  type IdentityReviewQueueFilter,
+  type IdentityReviewSort,
   type IdentityReviewStatusFilter,
 } from "../../../shared/worker-identity-review";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -37,7 +41,6 @@ import {
   formatUploadMonth,
 } from "../components/worker-identity-review/format";
 
-type QueueFilter = "all" | "waiting" | "employer_says_wrong" | "ssn" | "duplicate" | "name";
 const PAGE_SIZE = 50;
 
 const STATUS_TABS: ReadonlyArray<{ id: IdentityReviewStatusFilter; label: string }> = [
@@ -47,16 +50,11 @@ const STATUS_TABS: ReadonlyArray<{ id: IdentityReviewStatusFilter; label: string
   { id: "all", label: "All" },
 ];
 
-function readInitialQueryParams(): { status: IdentityReviewStatusFilter; workerId: string | null } {
-  if (typeof window === "undefined") return { status: "open", workerId: null };
-  const params = new URLSearchParams(window.location.search);
-  const rawStatus = params.get("status");
-  const status: IdentityReviewStatusFilter =
-    rawStatus === "open" || rawStatus === "closed" || rawStatus === "withdrawn" || rawStatus === "all"
-      ? rawStatus
-      : "open";
-  const workerId = params.get("workerId")?.trim() || null;
-  return { status, workerId };
+function readInitialQueryParams() {
+  if (typeof window === "undefined") {
+    return parseIdentityReviewQueueParams("");
+  }
+  return parseIdentityReviewQueueParams(window.location.search);
 }
 
 function getPlainIssueTag(item: IdentityReviewListItem): string {
@@ -93,22 +91,43 @@ export default function WorkerIdentityReviewPage() {
   const initial = readInitialQueryParams();
   const [statusFilter, setStatusFilter] = useState<IdentityReviewStatusFilter>(initial.status);
   const [workerIdFilter, setWorkerIdFilter] = useState<string | null>(initial.workerId);
-  const [filter, setFilter] = useState<QueueFilter>("all");
-  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<IdentityReviewQueueFilter>(initial.filter);
+  const [search, setSearch] = useState(initial.search);
   const [page, setPage] = useState(1);
-  const [sortBy, setSortBy] = useState<"urgent" | "oldest">("urgent");
+  const [sortBy, setSortBy] = useState<IdentityReviewSort>(initial.sort);
+
+  const effectiveSort: IdentityReviewSort = statusFilter === "open" ? sortBy : "urgent";
+  const queueSearch = buildIdentityReviewQueueSearch({
+    status: statusFilter,
+    filter,
+    search: search.trim(),
+    sort: effectiveSort,
+    workerId: workerIdFilter,
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (window.location.search !== queueSearch) {
+      window.history.replaceState(null, "", `${window.location.pathname}${queueSearch}${window.location.hash}`);
+    }
+  }, [queueSearch]);
 
   const params = new URLSearchParams({
     status: statusFilter,
     page: String(page),
     pageSize: String(PAGE_SIZE),
   });
+  if (filter !== "all") params.set("filter", filter);
+  if (statusFilter === "open" && effectiveSort !== "urgent") params.set("sort", effectiveSort);
   if (search.trim()) params.set("search", search.trim());
   if (workerIdFilter) params.set("workerId", workerIdFilter);
   const queryUrl = `${REVIEW_ITEMS_KEY}?${params.toString()}`;
 
   const list = useQuery<IdentityReviewListResponse>({
-    queryKey: [REVIEW_ITEMS_KEY, { status: statusFilter, search: search.trim(), workerId: workerIdFilter, page }],
+    queryKey: [
+      REVIEW_ITEMS_KEY,
+      { status: statusFilter, filter, sort: effectiveSort, search: search.trim(), workerId: workerIdFilter, page },
+    ],
     queryFn: () => apiRequest("GET", queryUrl),
     refetchOnMount: "always",
   });
@@ -117,28 +136,23 @@ export default function WorkerIdentityReviewPage() {
   const total = data?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / (data?.pageSize ?? PAGE_SIZE)));
 
-  const waitingCount = items.filter((i) => i.employerWaiting).length;
-  const ackCount = items.filter((i) => !!i.employerAcknowledgment).length;
-  const ssnCount = items.filter((i) => i.scenario === "A" || i.scenario === "B" || i.scenario === "C").length;
-  const dupCount = items.filter((i) => i.scenario === "new_worker").length;
-  const nameCount = items.filter((i) => i.scenario === "D").length;
+  const fc = data?.filterCounts;
+  const allCount = fc ? fc.all : items.length;
+  const waitingCount = fc ? fc.waiting : items.filter((i) => i.employerWaiting).length;
+  const ackCount = fc ? fc.employer_says_wrong : items.filter((i) => !!i.employerAcknowledgment).length;
+  const ssnCount = fc ? fc.ssn : items.filter((i) => i.scenario === "A" || i.scenario === "B" || i.scenario === "C").length;
+  const dupCount = fc ? fc.duplicate : items.filter((i) => i.scenario === "new_worker").length;
+  const nameCount = fc ? fc.name : items.filter((i) => i.scenario === "D").length;
   const docCount = items.filter((i) => i.documentAttached === true).length;
 
-  const filtered = items
-    .filter((item) => {
-      if (filter === "waiting" && !item.employerWaiting) return false;
-      if (filter === "employer_says_wrong" && !item.employerAcknowledgment) return false;
-      if (filter === "ssn" && item.scenario !== "A" && item.scenario !== "B" && item.scenario !== "C") return false;
-      if (filter === "duplicate" && item.scenario !== "new_worker") return false;
-      if (filter === "name" && item.scenario !== "D") return false;
-      return true;
-    })
-    .sort((a, b) => {
-      if (statusFilter !== "open") return 0;
-      if (sortBy === "oldest") return b.daysOpen - a.daysOpen;
-      if (a.employerWaiting !== b.employerWaiting) return a.employerWaiting ? -1 : 1;
-      return b.daysOpen - a.daysOpen;
-    });
+  const filtered = items.filter((item) => {
+    if (filter === "waiting" && !item.employerWaiting) return false;
+    if (filter === "employer_says_wrong" && !item.employerAcknowledgment) return false;
+    if (filter === "ssn" && item.scenario !== "A" && item.scenario !== "B" && item.scenario !== "C") return false;
+    if (filter === "duplicate" && item.scenario !== "new_worker") return false;
+    if (filter === "name" && item.scenario !== "D") return false;
+    return true;
+  });
 
   const headingByStatus: Record<IdentityReviewStatusFilter, string> = {
     open: "Open review queue",
@@ -244,7 +258,10 @@ export default function WorkerIdentityReviewPage() {
                     <span className="text-muted-foreground">Sort:</span>
                     <button
                       type="button"
-                      onClick={() => setSortBy("urgent")}
+                      onClick={() => {
+                        setSortBy("urgent");
+                        setPage(1);
+                      }}
                       data-testid="sort-review-urgent"
                       className={`px-2.5 py-1 rounded-md border font-medium transition-colors ${
                         sortBy === "urgent"
@@ -256,7 +273,10 @@ export default function WorkerIdentityReviewPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setSortBy("oldest")}
+                      onClick={() => {
+                        setSortBy("oldest");
+                        setPage(1);
+                      }}
                       data-testid="sort-review-oldest"
                       className={`px-2.5 py-1 rounded-md border font-medium transition-colors ${
                         sortBy === "oldest"
@@ -270,22 +290,25 @@ export default function WorkerIdentityReviewPage() {
                 )}
               </div>
 
-              {data && items.length > 0 && (
+              {data && (allCount > 0 || filter !== "all") && (
                 <div className="flex items-center gap-2 flex-wrap" data-testid="review-filter-tabs">
                   {(
                     [
-                      { id: "all", label: `All on page (${items.length})` },
-                      ...(waitingCount > 0 ? [{ id: "waiting" as const, label: `Employer waiting (${waitingCount})` }] : []),
-                      ...(ackCount > 0 ? [{ id: "employer_says_wrong" as const, label: `Employer says SSN on file is wrong (${ackCount})` }] : []),
-                      ...(ssnCount > 0 ? [{ id: "ssn" as const, label: `SSN verification (${ssnCount})` }] : []),
-                      ...(dupCount > 0 ? [{ id: "duplicate" as const, label: `Possible duplicates (${dupCount})` }] : []),
-                      ...(nameCount > 0 ? [{ id: "name" as const, label: `Name variations (${nameCount})` }] : []),
+                      { id: "all" as const, label: fc ? `All (${allCount})` : `All on page (${items.length})` },
+                      ...(waitingCount > 0 || filter === "waiting" ? [{ id: "waiting" as const, label: `Employer waiting (${waitingCount})` }] : []),
+                      ...(ackCount > 0 || filter === "employer_says_wrong" ? [{ id: "employer_says_wrong" as const, label: `Employer says SSN on file is wrong (${ackCount})` }] : []),
+                      ...(ssnCount > 0 || filter === "ssn" ? [{ id: "ssn" as const, label: `SSN verification (${ssnCount})` }] : []),
+                      ...(dupCount > 0 || filter === "duplicate" ? [{ id: "duplicate" as const, label: `Possible duplicates (${dupCount})` }] : []),
+                      ...(nameCount > 0 || filter === "name" ? [{ id: "name" as const, label: `Name variations (${nameCount})` }] : []),
                     ] as const
                   ).map((tab) => (
                     <button
                       key={tab.id}
                       type="button"
-                      onClick={() => setFilter(tab.id)}
+                      onClick={() => {
+                        setFilter(tab.id);
+                        setPage(1);
+                      }}
                       data-testid={`filter-review-${tab.id}`}
                       className={`rounded-full px-3 py-1 text-xs font-medium transition-colors border ${
                         filter === tab.id
@@ -417,7 +440,7 @@ export default function WorkerIdentityReviewPage() {
                         )}
                       </div>
                       <Button asChild size="sm" variant={item.employerWaiting && isOpen ? "default" : "outline"} className="shrink-0">
-                        <Link href={`/workers/identity-review/${item.id}`} data-testid={`button-open-${item.id}`}>
+                        <Link href={`/workers/identity-review/${item.id}${queueSearch}`} data-testid={`button-open-${item.id}`}>
                           {isOpen ? "Review case" : "View case"} <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                         </Link>
                       </Button>

@@ -58,6 +58,10 @@ import {
   type IdentityReviewDetail,
   type IdentityReviewListItem,
   type IdentityReviewListResponse,
+  type IdentityReviewNeighbors,
+  type IdentityReviewQueueFilter,
+  type IdentityReviewSort,
+  type IdentityReviewStatusFilter,
   type IdentityReviewUploaded,
   type IdentityReviewWorkerSummary,
   type RecentSsnChange,
@@ -213,7 +217,9 @@ function toListItem(item: WorkerIdentityReviewView, identities: Map<string, Work
 export async function listOpenIdentityReviewItems(
   canAct: boolean,
   options?: {
-    status?: "open" | "closed" | "withdrawn" | "all";
+    status?: IdentityReviewStatusFilter;
+    filter?: IdentityReviewQueueFilter;
+    sort?: IdentityReviewSort;
     search?: string;
     workerId?: string;
     page?: number;
@@ -221,16 +227,24 @@ export async function listOpenIdentityReviewItems(
   },
 ): Promise<IdentityReviewListResponse> {
   const status = options?.status ?? "open";
+  const queueFilter = options?.filter ?? "all";
+  const sort = status === "open" ? (options?.sort ?? "urgent") : "urgent";
   const search = options?.search?.trim() || undefined;
   const workerId = options?.workerId?.trim() || undefined;
   const page = Math.max(1, Math.floor(options?.page ?? 1));
   const pageSize = Math.min(100, Math.max(1, Math.floor(options?.pageSize ?? 50)));
   const offset = (page - 1) * pageSize;
-  const filter = { status, ...(search ? { search } : {}), ...(workerId ? { workerId } : {}) };
+  const query = {
+    status,
+    ...(queueFilter !== "all" ? { filter: queueFilter } : {}),
+    ...(status === "open" && sort !== "urgent" ? { sort } : {}),
+    ...(search ? { search } : {}),
+    ...(workerId ? { workerId } : {}),
+  };
   const [items, counts] = await Promise.all([
-    storage.workerIdentityReview.listView({ ...filter, limit: pageSize, offset }),
+    storage.workerIdentityReview.listView({ ...query, limit: pageSize, offset }),
     typeof storage.workerIdentityReview.countView === "function"
-      ? storage.workerIdentityReview.countView(filter)
+      ? storage.workerIdentityReview.countView(query)
       : Promise.resolve(null),
   ]);
   const identityIds = [...new Set(items.flatMap((i) => [workerIdOf(i), ssnWorkerIdOf(i)]).filter((id): id is string => !!id))];
@@ -241,11 +255,36 @@ export async function listOpenIdentityReviewItems(
     items: list,
     total: counts ? counts.total : list.length,
     waiting: counts ? counts.waiting : list.filter((i) => i.employerWaiting).length,
+    ...(counts?.filterCounts ? { filterCounts: counts.filterCounts } : {}),
     page,
     pageSize,
     status,
     canAct,
   };
+}
+
+export async function getIdentityReviewNeighbors(
+  id: string,
+  options?: {
+    status?: IdentityReviewStatusFilter;
+    filter?: IdentityReviewQueueFilter;
+    sort?: IdentityReviewSort;
+    search?: string;
+    workerId?: string;
+  },
+): Promise<IdentityReviewNeighbors> {
+  const status = options?.status ?? "open";
+  const queueFilter = options?.filter ?? "all";
+  const sort = status === "open" ? (options?.sort ?? "urgent") : "urgent";
+  const search = options?.search?.trim() || undefined;
+  const workerId = options?.workerId?.trim() || undefined;
+  return storage.workerIdentityReview.getNeighbors(id, {
+    status,
+    ...(queueFilter !== "all" ? { filter: queueFilter } : {}),
+    ...(status === "open" && sort !== "urgent" ? { sort } : {}),
+    ...(search ? { search } : {}),
+    ...(workerId ? { workerId } : {}),
+  });
 }
 
 async function loadView(id: string): Promise<WorkerIdentityReviewView> {

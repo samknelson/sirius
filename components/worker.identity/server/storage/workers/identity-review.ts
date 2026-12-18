@@ -1,6 +1,12 @@
-import { and, asc, desc, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, notInArray, sql, type SQL } from "drizzle-orm";
 import { workerIdentityReview, workerNotDuplicate, type WorkerIdentityReview } from "@shared/schema";
 import type { IdentityReviewStatus } from "@shared/worker-identity";
+import type {
+  IdentityReviewFilterCounts,
+  IdentityReviewNeighbors,
+  IdentityReviewQueueFilter,
+  IdentityReviewSort,
+} from "../../../shared/worker-identity-review";
 import { getClient } from "../../../../../server/storage/transaction-context";
 import type { StorageLoggingConfig } from "../../../../../server/storage/middleware/logging";
 import { orderedWorkerPair } from "../../../../worker.duplicates/server/services/worker-match/score";
@@ -90,6 +96,8 @@ export interface WorkerIdentityReviewView extends WorkerIdentityReview {
 export interface ListIdentityReviewViewOptions {
   id?: string;
   status?: "open" | "closed" | "withdrawn" | "all";
+  filter?: IdentityReviewQueueFilter;
+  sort?: IdentityReviewSort;
   search?: string;
   workerId?: string;
   limit?: number;
@@ -98,12 +106,19 @@ export interface ListIdentityReviewViewOptions {
 
 export interface WorkerIdentityReviewStorage {
   /**
-   * Items filtered by status (default open), optional search/workerId, and
+   * Items filtered by status (default open), optional queue filter/sort/search/workerId, and
    * pagination (or one item by id, any status).
    */
   listView(options?: ListIdentityReviewViewOptions): Promise<WorkerIdentityReviewView[]>;
-  /** Total and employer-waiting counts for the same filter (ignoring limit/offset). */
-  countView(options?: Omit<ListIdentityReviewViewOptions, "limit" | "offset">): Promise<{ total: number; waiting: number }>;
+  /** Total, employer-waiting, and per-filter counts for the same query (ignoring limit/offset). */
+  countView(
+    options?: Omit<ListIdentityReviewViewOptions, "limit" | "offset">,
+  ): Promise<{ total: number; waiting: number; filterCounts?: IdentityReviewFilterCounts }>;
+  /** Resolve previous/next item IDs and 1-based queue position for an item under the given queue criteria. */
+  getNeighbors(
+    id: string,
+    options?: Omit<ListIdentityReviewViewOptions, "id" | "limit" | "offset">,
+  ): Promise<IdentityReviewNeighbors>;
   /** Whether a merge note exists on this worker written since the item was opened. */
   hasMergeSinceItem(workerId: string, itemId: string): Promise<boolean>;
   /** Create, or refresh, the one OPEN item for this wizard row. Returns its id. */
@@ -165,6 +180,59 @@ export interface WorkerIdentityReviewStorage {
 export function reviewItemCandidates(item: WorkerIdentityReview | undefined | null): IdentityReviewCandidate[] {
   const p = (item?.provisional ?? {}) as IdentityReviewProvisional;
   return Array.isArray(p.candidates) ? p.candidates : [];
+}
+
+function buildQueueFilterConditionSql(filter?: IdentityReviewQueueFilter): SQL {
+  if (filter === "waiting") return sql`r.employer_waiting`;
+  if (filter === "employer_says_wrong") {
+    return sql`(jsonb_typeof(r.provisional->'employerAcknowledgment') = 'object' AND jsonb_typeof(r.provisional->'employerAcknowledgment'->'acknowledgedAt') = 'string')`;
+  }
+  if (filter === "ssn") return sql`r.scenario IN ('A', 'B', 'C')`;
+  if (filter === "duplicate") return sql`r.scenario = 'new_worker'`;
+  if (filter === "name") return sql`r.scenario = 'D'`;
+  return sql`TRUE`;
+}
+
+function buildViewQueryParts(options: ListIdentityReviewViewOptions = {}): {
+  baseWhereSql: SQL;
+  filterCondSql: SQL;
+  whereSql: SQL;
+  orderSql: SQL;
+} {
+  const status = options.status ?? "open";
+  const sort = options.sort ?? "urgent";
+  const search = options.search?.trim() || "";
+  const like = search ? `%${search}%` : null;
+  const whereParts: SQL[] = [];
+  if (options.id) {
+    whereParts.push(sql`r.id = ${options.id}`);
+  } else {
+    if (status === "open") whereParts.push(sql`r.status = 'open'`);
+    else if (status === "closed") whereParts.push(sql`r.status IN ('confirmed', 'changed')`);
+    else if (status === "withdrawn") whereParts.push(sql`r.status = 'withdrawn'`);
+  }
+  if (options.workerId) {
+    whereParts.push(sql`(r.worker_id = ${options.workerId} OR r.provisional->>'workerId' = ${options.workerId})`);
+  }
+  if (like) {
+    whereParts.push(sql`(
+      COALESCE(e.name, '') ILIKE ${like}
+      OR COALESCE(c.display_name, '') ILIKE ${like}
+      OR COALESCE(r.payload->>'firstName', '') || ' ' || COALESCE(r.payload->>'lastName', '') ILIKE ${like}
+      OR (m.year IS NOT NULL AND m.month IS NOT NULL AND (m.year::text || '-' || lpad(m.month::text, 2, '0')) ILIKE ${like})
+    )`);
+  }
+  const baseWhereSql = whereParts.length > 0 ? sql.join(whereParts, sql` AND `) : sql`TRUE`;
+  const filterCondSql = options.id ? sql`TRUE` : buildQueueFilterConditionSql(options.filter);
+  const whereSql = !options.id && options.filter && options.filter !== "all"
+    ? sql`(${baseWhereSql}) AND (${filterCondSql})`
+    : baseWhereSql;
+  const orderSql = status === "open"
+    ? sort === "oldest"
+      ? sql`r.created_at ASC, r.id ASC`
+      : sql`r.employer_waiting DESC, r.created_at ASC, r.id ASC`
+    : sql`COALESCE(r.resolved_at, r.created_at) DESC, r.created_at DESC, r.id ASC`;
+  return { baseWhereSql, filterCondSql, whereSql, orderSql };
 }
 
 export function createWorkerIdentityReviewStorage(): WorkerIdentityReviewStorage {
@@ -247,34 +315,7 @@ export function createWorkerIdentityReviewStorage(): WorkerIdentityReviewStorage
     },
 
     async listView(options = {}) {
-      const status = options.status ?? "open";
-      const search = options.search?.trim() || "";
-      const like = search ? `%${search}%` : null;
-      const whereParts = [];
-      if (options.id) {
-        whereParts.push(sql`r.id = ${options.id}`);
-      } else {
-        if (status === "open") whereParts.push(sql`r.status = 'open'`);
-        else if (status === "closed") whereParts.push(sql`r.status IN ('confirmed', 'changed')`);
-        else if (status === "withdrawn") whereParts.push(sql`r.status = 'withdrawn'`);
-      }
-      if (options.workerId) {
-        whereParts.push(sql`(r.worker_id = ${options.workerId} OR r.provisional->>'workerId' = ${options.workerId})`);
-      }
-      if (like) {
-        whereParts.push(sql`(
-          COALESCE(e.name, '') ILIKE ${like}
-          OR COALESCE(c.display_name, '') ILIKE ${like}
-          OR COALESCE(r.payload->>'firstName', '') || ' ' || COALESCE(r.payload->>'lastName', '') ILIKE ${like}
-          OR (m.year IS NOT NULL AND m.month IS NOT NULL AND (m.year::text || '-' || lpad(m.month::text, 2, '0')) ILIKE ${like})
-        )`);
-      }
-      const whereSql = whereParts.length > 0
-        ? sql.join(whereParts, sql` AND `)
-        : sql`TRUE`;
-      const orderSql = status === "open"
-        ? sql`r.employer_waiting DESC, r.created_at ASC, r.id ASC`
-        : sql`COALESCE(r.resolved_at, r.created_at) DESC, r.created_at DESC, r.id ASC`;
+      const { whereSql, orderSql } = buildViewQueryParts(options);
       const limitSql = typeof options.limit === "number" ? sql`LIMIT ${options.limit}` : sql``;
       const offsetSql = typeof options.offset === "number" ? sql`OFFSET ${options.offset}` : sql``;
 
@@ -303,42 +344,81 @@ export function createWorkerIdentityReviewStorage(): WorkerIdentityReviewStorage
     },
 
     async countView(options = {}) {
-      const status = options.status ?? "open";
-      const search = options.search?.trim() || "";
-      const like = search ? `%${search}%` : null;
-      const whereParts = [];
-      if (options.id) {
-        whereParts.push(sql`r.id = ${options.id}`);
-      } else {
-        if (status === "open") whereParts.push(sql`r.status = 'open'`);
-        else if (status === "closed") whereParts.push(sql`r.status IN ('confirmed', 'changed')`);
-        else if (status === "withdrawn") whereParts.push(sql`r.status = 'withdrawn'`);
-      }
-      if (options.workerId) {
-        whereParts.push(sql`(r.worker_id = ${options.workerId} OR r.provisional->>'workerId' = ${options.workerId})`);
-      }
-      if (like) {
-        whereParts.push(sql`(
-          COALESCE(e.name, '') ILIKE ${like}
-          OR COALESCE(c.display_name, '') ILIKE ${like}
-          OR COALESCE(r.payload->>'firstName', '') || ' ' || COALESCE(r.payload->>'lastName', '') ILIKE ${like}
-          OR (m.year IS NOT NULL AND m.month IS NOT NULL AND (m.year::text || '-' || lpad(m.month::text, 2, '0')) ILIKE ${like})
-        )`);
-      }
-      const whereSql = whereParts.length > 0
-        ? sql.join(whereParts, sql` AND `)
-        : sql`TRUE`;
+      const { baseWhereSql, filterCondSql } = buildViewQueryParts(options);
       const result = await getClient().execute(sql`
-        SELECT count(*)::int AS total,
-               count(*) FILTER (WHERE r.employer_waiting)::int AS waiting
+        SELECT count(*) FILTER (WHERE ${filterCondSql})::int AS total,
+               count(*) FILTER (WHERE ${filterCondSql} AND r.employer_waiting)::int AS waiting,
+               count(*)::int AS fc_all,
+               count(*) FILTER (WHERE r.employer_waiting)::int AS fc_waiting,
+               count(*) FILTER (WHERE jsonb_typeof(r.provisional->'employerAcknowledgment') = 'object' AND jsonb_typeof(r.provisional->'employerAcknowledgment'->'acknowledgedAt') = 'string')::int AS fc_employer_says_wrong,
+               count(*) FILTER (WHERE r.scenario IN ('A', 'B', 'C'))::int AS fc_ssn,
+               count(*) FILTER (WHERE r.scenario = 'new_worker')::int AS fc_duplicate,
+               count(*) FILTER (WHERE r.scenario = 'D')::int AS fc_name
         FROM worker_identity_review r
         LEFT JOIN employers e ON e.id = r.employer_id
         LEFT JOIN wizard_employer_monthly m ON m.wizard_id = r.wizard_id
         LEFT JOIN workers w ON w.id = COALESCE(r.worker_id, NULLIF(r.provisional->>'workerId', ''))
         LEFT JOIN contacts c ON c.id = w.contact_id
-        WHERE ${whereSql}`);
-      const row = result.rows[0] as { total?: number; waiting?: number } | undefined;
-      return { total: Number(row?.total ?? 0), waiting: Number(row?.waiting ?? 0) };
+        WHERE ${baseWhereSql}`);
+      const row = result.rows[0] as {
+        total?: number;
+        waiting?: number;
+        fc_all?: number;
+        fc_waiting?: number;
+        fc_employer_says_wrong?: number;
+        fc_ssn?: number;
+        fc_duplicate?: number;
+        fc_name?: number;
+      } | undefined;
+      return {
+        total: Number(row?.total ?? 0),
+        waiting: Number(row?.waiting ?? 0),
+        filterCounts: {
+          all: Number(row?.fc_all ?? 0),
+          waiting: Number(row?.fc_waiting ?? 0),
+          employer_says_wrong: Number(row?.fc_employer_says_wrong ?? 0),
+          ssn: Number(row?.fc_ssn ?? 0),
+          duplicate: Number(row?.fc_duplicate ?? 0),
+          name: Number(row?.fc_name ?? 0),
+        },
+      };
+    },
+
+    async getNeighbors(id, options = {}) {
+      const { whereSql, orderSql } = buildViewQueryParts(options);
+      const result = await getClient().execute(sql`
+        WITH ordered AS (
+          SELECT
+            r.id,
+            LAG(r.id) OVER (ORDER BY ${orderSql}) AS prev_id,
+            LEAD(r.id) OVER (ORDER BY ${orderSql}) AS next_id,
+            ROW_NUMBER() OVER (ORDER BY ${orderSql})::int AS position
+          FROM worker_identity_review r
+          LEFT JOIN employers e ON e.id = r.employer_id
+          LEFT JOIN wizard_employer_monthly m ON m.wizard_id = r.wizard_id
+          LEFT JOIN workers w ON w.id = COALESCE(r.worker_id, NULLIF(r.provisional->>'workerId', ''))
+          LEFT JOIN contacts c ON c.id = w.contact_id
+          WHERE ${whereSql}
+        )
+        SELECT
+          (SELECT count(*)::int FROM ordered) AS total,
+          o.prev_id,
+          o.next_id,
+          o.position
+        FROM (SELECT 1) AS _anchor
+        LEFT JOIN ordered o ON o.id = ${id}`);
+      const row = result.rows[0] as {
+        total?: number;
+        prev_id?: string | null;
+        next_id?: string | null;
+        position?: number | null;
+      } | undefined;
+      return {
+        prevId: row?.prev_id ?? null,
+        nextId: row?.next_id ?? null,
+        position: typeof row?.position === "number" ? row.position : (row?.position != null ? Number(row.position) : null),
+        total: Number(row?.total ?? 0),
+      };
     },
 
     async hasMergeSinceItem(workerId, itemId) {

@@ -7,7 +7,12 @@ import { requireComponent } from "../../../../../server/modules/components";
 import { getEffectiveUser } from "../../../../../server/modules/masquerade";
 import { logger } from "../../../../../server/logger";
 import { WORKER_MERGE_PERMISSION } from "../../../../worker.merge/shared/worker-merge";
-import { RECENT_SSN_CHANGE_DAYS } from "../../../shared/worker-identity-review";
+import {
+  RECENT_SSN_CHANGE_DAYS,
+  parseIdentityReviewQueueFilter,
+  parseIdentityReviewSort,
+  parseIdentityReviewStatus,
+} from "../../../shared/worker-identity-review";
 import { WorkerMergeError } from "../../../../worker.merge/server/storage/merge";
 import { WorkerSsnIdentityError } from "../../storage/workers/ssn-identity";
 import { registerMenuBadge } from "../../../../../server/plugins/menu/badges";
@@ -17,6 +22,7 @@ import {
   confirmIdentityReviewSsn,
   getEmployerSsnChangeEligibility,
   getIdentityReviewDetail,
+  getIdentityReviewNeighbors,
   listOpenIdentityReviewItems,
   listRecentSsnChanges,
   previewIdentityReviewMove,
@@ -113,16 +119,17 @@ export function registerWorkerIdentityReviewRoutes(
 
   app.get(`${prefix}/items`, ...view, handle("Could not load the review list.", async (req, res) => {
     const user = await viewer(req);
-    const rawStatus = typeof req.query.status === "string" ? req.query.status : "open";
-    const status = (rawStatus === "open" || rawStatus === "closed" || rawStatus === "withdrawn" || rawStatus === "all")
-      ? rawStatus
-      : "open";
+    const status = parseIdentityReviewStatus(req.query.status);
+    const filter = parseIdentityReviewQueueFilter(req.query.filter);
+    const sort = parseIdentityReviewSort(req.query.sort);
     const search = typeof req.query.search === "string" ? req.query.search.trim() : undefined;
     const workerId = typeof req.query.workerId === "string" ? req.query.workerId.trim() : undefined;
     const page = typeof req.query.page === "string" ? Number.parseInt(req.query.page, 10) : 1;
     const pageSize = typeof req.query.pageSize === "string" ? Number.parseInt(req.query.pageSize, 10) : 50;
     res.json(await listOpenIdentityReviewItems(await canAct(user?.id), {
       status,
+      filter,
+      sort,
       search,
       workerId,
       page: Number.isFinite(page) && page >= 1 ? page : 1,
@@ -132,6 +139,21 @@ export function registerWorkerIdentityReviewRoutes(
 
   app.get(`${prefix}/count`, ...view, handle("Could not count review items.", async (_req, res) => {
     res.json({ open: await storage.workerIdentityReview.countOpen() });
+  }));
+
+  app.get(`${prefix}/items/:id/neighbors`, ...view, handle("Could not load queue navigation.", async (req, res) => {
+    const status = parseIdentityReviewStatus(req.query.status);
+    const filter = parseIdentityReviewQueueFilter(req.query.filter);
+    const sort = parseIdentityReviewSort(req.query.sort);
+    const search = typeof req.query.search === "string" ? req.query.search.trim() : undefined;
+    const workerId = typeof req.query.workerId === "string" ? req.query.workerId.trim() : undefined;
+    res.json(await getIdentityReviewNeighbors(req.params.id, {
+      status,
+      filter,
+      sort,
+      search,
+      workerId,
+    }));
   }));
 
   app.get(`${prefix}/items/:id`, ...view, handle("Could not load the review item.", async (req, res) => {
