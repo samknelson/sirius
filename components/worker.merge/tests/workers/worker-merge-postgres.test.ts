@@ -49,7 +49,7 @@ import * as coreSchema from "../../../../shared/schema";
 import * as compSchema from "../../../../shared/generated/component-schema";
 import { SYSTEM_WORKER_ID_TYPE_BY_KIND } from "../../../../shared/worker-identity";
 import { FK_RULES } from "../../server/storage/catalog";
-import { compareWorkers, previewWorkerMerge, runWorkerMerge } from "../../server/storage/merge";
+import { projectMerge, compareWorkers, previewWorkerMerge, runWorkerMerge } from "../../server/storage/merge";
 import { executeChargePlugins } from "../../../../server/plugins/ledger/charge/executor";
 import { TriggerType } from "../../../../server/plugins/ledger/charge/types";
 
@@ -738,6 +738,168 @@ describe("worker merge engine against PostgreSQL", () => {
     } finally {
       await pool.query(`DROP TABLE IF EXISTS employer_contacts, ${tosTbl}, ${relTbl}, ${relTypeTbl} CASCADE`);
     }
+  });
+  describe("staff approval", () => {
+    const wmb = ["trust", "wmb"].join("_");
+    const actor = "operator";
+    const choices = { ssn: { option: "keep" }, sirius: { option: "keep" } };
+    beforeAll(async () => {
+      await pool.query(`CREATE TABLE roles (id varchar PRIMARY KEY); INSERT INTO roles VALUES ('staff');
+          CREATE TABLE user_roles(user_id varchar,role_id varchar); INSERT INTO user_roles VALUES ('operator','staff');
+          CREATE TABLE role_permissions(role_id varchar,permission_key varchar);
+          CREATE TABLE snapshots(id varchar DEFAULT gen_random_uuid(),entity_type varchar,entity_id varchar,author_id varchar,label text,data jsonb);
+          CREATE TABLE ${wmb}(id varchar PRIMARY KEY,worker_id varchar REFERENCES workers ON DELETE CASCADE,year int,month int,benefit_id varchar,employer_id varchar,UNIQUE(worker_id,month,year,benefit_id,employer_id));
+          ALTER TABLE ledger_accounts ADD COLUMN currency_code varchar DEFAULT 'USD';
+          ALTER TABLE ledger ADD COLUMN charge_plugin varchar,ADD COLUMN charge_plugin_key varchar,ADD COLUMN charge_plugin_config_id varchar,ADD COLUMN reference_type varchar,ADD COLUMN statement_ymd date,ADD COLUMN memo text,ADD COLUMN date timestamp,ADD COLUMN data jsonb;`);
+    });
+    beforeEach(async () => {
+      await pool.query(`TRUNCATE role_permissions,snapshots; INSERT INTO role_permissions SELECT 'staff', unnest(ARRAY['staff','admin','worker.merge','workers.ssn']);
+          INSERT INTO users(id) VALUES ('operator');UPDATE employers SET name='TEST EVENT CENTER' WHERE name='Acme'`);
+      await q(`INSERT INTO ${wmb} VALUES ('k',$1,2026,6,'medical',$3),('r',$2,2026,6,'medical',$3)`, [
+        keep,
+        remove,
+        empA,
+      ]);
+    });
+    const post = (id: string, amount = 30) =>
+      q(
+        `INSERT INTO ledger(ea_id,amount,reference_id,reference_type,charge_plugin,statement_ymd) SELECT id,$2,$1,'wmb','s1-import','2026-06-01' FROM ledger_ea WHERE entity_id=$3`,
+        [id, amount, empA],
+      );
+    const preview = async (option: string) =>
+      projectMerge(keep, remove, { actor, choices: { ...choices, "finance:r": { option } } });
+    const confirm = (p: Awaited<ReturnType<typeof preview>>, fail = false) =>
+      run({
+        actorUserId: actor,
+        expectedFingerprint: p.fingerprint,
+        proposal: { actor, choices: p.choices, sourceHash: p.sourceHash },
+        hooks: fail
+          ? {
+              afterRepoint: async () => {
+                throw Error("rollback probe");
+              },
+            }
+          : undefined,
+      });
+    it("stages hours and benefit edits, rejects an unchanged-count edit and only applies a refreshed plan", async () => {
+      const el = ["worker", "trust", "elections"].join("_");
+      await q(
+        `CREATE TABLE ${el}(id varchar PRIMARY KEY,worker_id varchar REFERENCES workers ON DELETE CASCADE,employer_id varchar,benefit_ids varchar[],start_ymd date,end_ymd date)`,
+      );
+      try {
+        await q(
+          `INSERT INTO ${el} VALUES ('first',$1,$3,ARRAY['med','dental'],'2025-01-01',NULL),('second',$2,$3,ARRAY['med'],'2025-01-01',NULL)`,
+          [keep, remove, empA],
+        );
+        const [k] = await hours(keep, empA, 10),
+          [r] = await hours(remove, empA, 12);
+        const proposal = {
+          actor,
+          choices: {
+            ...choices,
+            [`worker_hours:${r.id}:${k.id}`]: { option: "edit-remove", value: "20" },
+            "election:first:second": { option: "prune:first" },
+          },
+        };
+        const p = await projectMerge(keep, remove, proposal);
+        expect(p.canMerge).toBe(true);
+        expect(await q("SELECT hours FROM worker_hours ORDER BY hours")).toEqual([{ hours: 10 }, { hours: 12 }]);
+        expect((await q(`SELECT benefit_ids FROM ${el} WHERE id='first'`))[0].benefit_ids).toEqual([
+          "med",
+          "dental",
+        ]);
+        await q("UPDATE worker_hours SET hours=8 WHERE id=$1", [k.id]);
+        await expect(confirm(p)).rejects.toThrow();
+        const resumed = await projectMerge(keep, remove, { ...proposal, sourceHash: p.sourceHash });
+        expect(resumed.stale).toBe(true);
+        expect(resumed.choices).toEqual({});
+        await confirm(await projectMerge(keep, remove, proposal));
+        expect(await q("SELECT hours,worker_id FROM worker_hours")).toEqual([{ hours: 20, worker_id: keep }]);
+        expect((await q(`SELECT benefit_ids FROM ${el} WHERE id='first'`))[0].benefit_ids).toEqual(["dental"]);
+      } finally {
+        await q(`DROP TABLE ${el}`);
+      }
+    });
+    it("projects a duplicate primary and disables the previous phone only at confirmation", async () => {
+      await q(
+        "CREATE TABLE contact_phone(id varchar PRIMARY KEY,contact_id varchar REFERENCES contacts ON DELETE CASCADE,phone_number text,is_active boolean,is_primary boolean)",
+      );
+      try {
+        await q(`INSERT INTO contact_phone VALUES ('old',$1,'123',true,true),('new',$2,'456',true,true)`, [
+          keepContact,
+          removeContact,
+        ]);
+        const p = await projectMerge(keep, remove, {
+          actor,
+          choices: { ...choices, contact_phone: { option: "new" }, "contact_phone:old": { option: "deactivate" } },
+        });
+        expect(await q("SELECT id FROM contact_phone WHERE is_primary")).toHaveLength(2);
+        expect(JSON.stringify(p.choices)).not.toContain("456");
+        await confirm(p);
+        expect(await q("SELECT id,contact_id FROM contact_phone WHERE is_active AND is_primary")).toEqual([
+          { id: "new", contact_id: keepContact },
+        ]);
+      } finally {
+        await q("DROP TABLE contact_phone");
+      }
+    });
+    it.each(["k", "r"])("preserves sole charged %s without writing during preview", async (side) => {
+      await post(side);
+      const p = await preview("preserve");
+      expect(p.canMerge).toBe(true);
+      expect(await q(`SELECT id FROM ${wmb}`)).toHaveLength(2);
+      expect((await confirm(p)).ledger.unchanged).toBe(true);
+      expect(await q(`SELECT id,worker_id FROM ${wmb}`)).toEqual([{ id: side, worker_id: keep }]);
+    });
+    it("archives both sources, rolls back a correction on failure and admits exactly one concurrent confirmation", async () => {
+      await post("k");
+      await post("r");
+      const before = await ledgerSnapshot();
+      const p = await preview("reverse");
+      expect(p.corrections[0]?.amount).toBe("-30.00");
+      expect(await ledgerSnapshot()).toEqual(before);
+      await expect(confirm(p, true)).rejects.toThrow("rollback probe");
+      expect(await ledgerSnapshot()).toEqual(before);
+      expect(await q("SELECT * FROM snapshots")).toHaveLength(0);
+      const results = await Promise.allSettled([confirm(p), confirm(p)]);
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      expect(await q(`SELECT amount FROM ledger WHERE charge_plugin='worker-merge-adjustment'`)).toEqual([
+        { amount: "-30.00" },
+      ]);
+      expect((await q("SELECT data FROM snapshots"))[0].data).toMatchObject({
+        kept: { id: "k" },
+        duplicate: { id: "r" },
+      });
+    });
+    it("invalidates stale evidence and never reverses offset liability again", async () => {
+      await post("k");
+      await post("r");
+      const old = await preview("reverse");
+      await post("r", -30);
+      await expect(confirm(old)).rejects.toThrow();
+      const p = await preview("archive");
+      expect(p.corrections).toEqual([]);
+      expect((await confirm(p)).ledger.unchanged).toBe(true);
+    });
+    it("refuses mismatched amounts and loss of correction authority", async () => {
+      await post("k");
+      await post("r", 25);
+      expect((await preview("reverse")).canMerge).toBe(false);
+      await q(`UPDATE ledger SET amount=30 WHERE reference_id='r'`);
+      const p = await preview("reverse");
+      await q(`DELETE FROM role_permissions WHERE permission_key='admin'`);
+      await expect(confirm(p)).rejects.toThrow();
+      expect(await q("SELECT id FROM workers")).toHaveLength(2);
+    });
+    it("keeps the S1 charged-source safeguard and draft records intact", async () => {
+      await post("r");
+      await q(`INSERT INTO wizards(type,data) VALUES ('worker_merge',jsonb_build_object('removeId',$1::text))`, [
+        remove,
+      ]);
+      await expect(run({ source: "s1-follow" })).rejects.toThrow(/ledger entries/);
+      await confirm(await preview("preserve"));
+      expect((await q("SELECT data FROM wizards"))[0].data.removeId).toBe(remove);
+    });
   });
 });
 

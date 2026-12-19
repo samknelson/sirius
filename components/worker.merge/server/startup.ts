@@ -1,3 +1,4 @@
+import { registerMergeWizard } from "./wizard";
 import { alterHooks } from "@shared/alter";
 import { systemHelpEntriesHook } from "../../../server/help/system";
 import { workerMergeHelp } from "./help/system/worker-merge";
@@ -13,6 +14,7 @@ export const registerRoutes: NonNullable<ComponentStartup["registerRoutes"]> = (
 };
 
 export function register(): void {
+  registerMergeWizard();
   alterHooks.registerSync(systemHelpEntriesHook, {
     id: "worker.merge.system-help",
     component: "worker.merge",

@@ -6,33 +6,11 @@ import { WORKER_MERGE_PERMISSION } from "../../../shared/worker-merge";
 import {
   WorkerMergeError,
   compareWorkers,
-  previewWorkerMerge,
-  runWorkerMerge,
   searchWorkersForMerge,
 } from "../../storage/merge";
 
 type Middleware = (req: Request, res: Response, next: NextFunction) => unknown;
 type PermissionMiddleware = (permission: string) => Middleware;
-
-const pairSchema = z.object({ keepId: z.string().min(1), removeId: z.string().min(1) });
-const runSchema = pairSchema.extend({
-  note: z.string().trim().min(1, "A reason is required.").max(2000),
-  fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
-});
-
-const uploadMoveSchema = z.object({
-  wizardId: z.string().min(1),
-  rowIndex: z.number().int().min(0),
-  fromWorkerId: z.string().min(1),
-  to: z.union([
-    z.object({ workerId: z.string().min(1) }).strict(),
-    z.object({ newWorker: z.object({ given: z.string().trim().max(200).nullable(), family: z.string().trim().max(200).nullable() }) }).strict(),
-  ]),
-});
-const uploadMoveRunSchema = uploadMoveSchema.extend({
-  note: z.string().trim().min(1, "A reason is required.").max(2000),
-  fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
-});
 
 function fail(res: Response, error: unknown, fallback: string) {
   if (error instanceof WorkerMergeError) {
@@ -88,31 +66,5 @@ export function registerWorkerMergeRoutes(
       fail(res, error, "Could not compare the workers.");
     }
   });
-
-  app.post("/api/worker-merge/preview", ...guard, async (req, res) => {
-    try {
-      const { keepId, removeId } = pairSchema.parse(req.body);
-      res.json(await previewWorkerMerge(keepId, removeId));
-    } catch (error) {
-      fail(res, error, "The merge preview could not be built. Nothing was changed.");
-    }
-  });
-
-  app.post("/api/worker-merge/run", ...guard, async (req, res) => {
-    try {
-      const input = runSchema.parse(req.body);
-      const user = await actor(req);
-      const result = await runWorkerMerge(input.keepId, input.removeId, {
-        actorUserId: user?.id ?? null,
-        note: input.note,
-        source: "s2-wizard",
-        expectedFingerprint: input.fingerprint,
-      });
-      res.json(result);
-    } catch (error) {
-      fail(res, error, "The merge could not complete safely. Nothing was changed.");
-    }
-  });
-
 
 }
