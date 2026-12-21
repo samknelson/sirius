@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'async_hooks';
-import { FeedWizard, FeedConfig, FeedData, createMonthlyDateRange, getCurrentMonth, FeedField, ValidationError, type SsnWarning, type ValidationResults } from '../../../../../../../server/plugins/wizards/engine/feed.js';
+import { FeedWizard, FeedConfig, FeedData, createMonthlyDateRange, getCurrentMonth, FeedField, ValidationError, type ValidationResults } from '../../../../../../../server/plugins/wizards/engine/feed.js';
 import { WizardStep, type LaunchArgument } from '../../../../../../../server/plugins/wizards/engine/base.js';
 import { getPreviousCalendarMonth } from '../../../../../../../server/plugins/wizards/plugins/monthly-launch-schema';
 import { defaultBlankHours } from '../../../../../../../server/plugins/wizards/engine/blank-hours';
@@ -15,13 +15,12 @@ import { logger } from '../../../../../../../server/logger.js';
 import { withChargeConfigCache } from '../../../../../../../server/middleware/request-context.js';
 import { withChargeBatchCollector } from '../../../../../../../server/plugins/ledger/charge/charge-batch.js';
 import type { ManagedProcessRun } from '../../../../../../../server/plugins/wizards/process-run';
-import { currentVerifyMode, planRow, readScan, type VerifyMode } from './bao-verify-workers';
+import { planRow, readScan } from './bao-verify-workers';
 import { applyVerifySideEffects } from './bao-verify-effects';
 import { WORKER_MATCH_CONFIG } from '../../../../../../worker.duplicates/server/services/worker-match/config';
 import { normalizeIdentity, normalizeName, normalizeSsn, type NormalizedIdentity } from '../../../../../../worker.duplicates/server/services/worker-match/normalize';
 import { compareMatchScores, scoreWorkerMatch } from '../../../../../../worker.duplicates/server/services/worker-match/score';
 import { SCENARIO_STOP_MESSAGES } from '../../../../../../worker.duplicates/server/services/worker-match/scenario';
-import { getWorkerMatchSettings } from '../../../../../../worker.duplicates/server/services/worker-match/settings';
 import { loadWorkerMatchExtras } from '../../../../../../worker.duplicates/server/storage/workers/match-index';
 import { validateSSN } from '@shared/utils/ssn';
 import { getTodayYmd } from '@shared/utils/date';
@@ -90,9 +89,6 @@ export function isPlaceholderOrFutureBirthDate(ymd: string, todayYmd: string = g
 const validationSettings = new AsyncLocalStorage<{
   employerId?: string | null;
   retiredMode?: Awaited<ReturnType<typeof getDcRetiredDisabilityRowMode>>;
-  uploadMode?: VerifyMode;
-  allowInvalidTaxId?: boolean;
-  dobWarnings: SsnWarning[];
   todayYmd: string;
   invalidSsnMatchMemo: Map<string, Promise<boolean>>;
   ssnHolders?: Map<string, { id: string }>;
@@ -280,7 +276,6 @@ export class BaoMonthlyHoursWizard extends FeedWizard {
       validationSettings.run(
         {
           employerId: wizard.entityId ?? null,
-          dobWarnings: [],
           todayYmd: getTodayYmd(),
           invalidSsnMatchMemo: new Map(),
           holderIdentityMemo: new Map(),
@@ -317,10 +312,6 @@ export class BaoMonthlyHoursWizard extends FeedWizard {
   protected finalizeValidationResults(results: ValidationResults): void {
     monthlyHoursPolicy.finalizeValidation(results);
     super.finalizeValidationResults(results);
-    const settings = validationSettings.getStore();
-    if (settings && settings.dobWarnings.length > 0) {
-      results.dobWarnings = settings.dobWarnings;
-    }
   }
 
   /**
@@ -533,36 +524,25 @@ export class BaoMonthlyHoursWizard extends FeedWizard {
     }
 
     // Placeholder (before 1901-01-01, e.g. 1900-01-01) or future dates of birth:
-    // warning in post_and_flag (or unset mode), blocking error in stop_and_resolve.
+    // blocking error (upload mode is hardcoded to stop_and_resolve).
     if (row.dateOfBirth !== undefined && row.dateOfBirth !== null && String(row.dateOfBirth).trim() !== ''
       && !errors.some((e) => e.field === 'dateOfBirth')) {
       const parsedDob = this.normalizeUploadedDate(row.dateOfBirth);
       const settings = validationSettings.getStore();
       if (parsedDob && isPlaceholderOrFutureBirthDate(parsedDob, settings?.todayYmd)) {
-        const uploadMode = settings
-          ? (settings.uploadMode !== undefined ? settings.uploadMode : (settings.uploadMode = await currentVerifyMode()))
-          : await currentVerifyMode();
-        if (uploadMode === 'stop_and_resolve') {
-          errors.push({
-            rowIndex,
-            field: 'dateOfBirth',
-            message: DOB_PLACEHOLDER_OR_FUTURE_MESSAGE,
-            value: row.dateOfBirth,
-          });
-        } else if (settings) {
-          settings.dobWarnings.push({
-            rowIndex,
-            value: row.dateOfBirth,
-            message: DOB_PLACEHOLDER_OR_FUTURE_MESSAGE,
-          });
-        }
+        errors.push({
+          rowIndex,
+          field: 'dateOfBirth',
+          message: DOB_PLACEHOLDER_OR_FUTURE_MESSAGE,
+          value: row.dateOfBirth,
+        });
       }
     }
 
-    // Unmatched invalid SSN / ITIN / placeholder SSN: reject at validation in
-    // every upload mode unless workerMatch.allowInvalidTaxId is turned on.
-    // Matched rows (by alternate/system ID or strong name+DOB) pass validation
-    // and continue to Verify/Process as Scenario C.
+    // Unmatched invalid SSN / ITIN / placeholder SSN: always rejected at
+    // validation (allowInvalidTaxId is hardcoded false). Matched rows (by
+    // alternate/system ID or strong name+DOB) pass validation and continue
+    // to Verify/Process as Scenario C.
     const rawSsn = row.ssn !== undefined && row.ssn !== null ? String(row.ssn).trim() : '';
     if (rawSsn !== '' && !errors.some((e) => e.field === 'ssn')) {
       const digits = rawSsn.replace(/\D/g, '');
@@ -571,51 +551,46 @@ export class BaoMonthlyHoursWizard extends FeedWizard {
       const isValidSsn = !!normalizedSsn && validateSSN(normalizedSsn).valid;
       if (!isValidSsn) {
         const settings = validationSettings.getStore();
-        const allowInvalidTaxId = settings
-          ? (settings.allowInvalidTaxId ??= (await getWorkerMatchSettings()).allowInvalidTaxId)
-          : (await getWorkerMatchSettings()).allowInvalidTaxId;
-        if (!allowInvalidTaxId) {
-          const firstName = row.firstName?.toString().trim() || null;
-          const lastName = row.lastName?.toString().trim() || null;
-          const parsedDob = row.dateOfBirth !== undefined && row.dateOfBirth !== null && String(row.dateOfBirth).trim() !== ''
-            ? this.normalizeUploadedDate(row.dateOfBirth)
-            : null;
-          const checkMatch = async (): Promise<boolean> => {
-            const candidates = await storage.workers.findWorkerMatchCandidates(
-              { given: firstName, family: lastName, ssn: padded, birthDate: parsedDob },
-              { scope: 'all', today: settings?.todayYmd },
-            );
-            return candidates.some((c) =>
-              c.score.ssnSource === 'incorrectly_reported'
-              || c.score.ssnSource === 'previous'
-              || c.score.ssnSource === 'alt_tax_id'
-              || (c.score.level === 'strong' && c.score.ssnSource === 'actual'),
-            );
-          };
-          let matchesExisting: boolean;
-          if (settings) {
-            const normalized = normalizeName({ given: firstName, family: lastName });
-            const memoKey = JSON.stringify([padded, normalized.given, normalized.family, parsedDob]);
-            let pending = settings.invalidSsnMatchMemo.get(memoKey);
-            if (!pending) {
-              pending = checkMatch().catch((err) => {
-                settings.invalidSsnMatchMemo.delete(memoKey);
-                throw err;
-              });
-              settings.invalidSsnMatchMemo.set(memoKey, pending);
-            }
-            matchesExisting = await pending;
-          } else {
-            matchesExisting = await checkMatch();
-          }
-          if (!matchesExisting) {
-            errors.push({
-              rowIndex,
-              field: 'ssn',
-              message: UNMATCHED_INVALID_SSN_MESSAGE,
-              value: padded ? `${padded.slice(0, 3)}-${padded.slice(3, 5)}-${padded.slice(5)}` : row.ssn,
+        const firstName = row.firstName?.toString().trim() || null;
+        const lastName = row.lastName?.toString().trim() || null;
+        const parsedDob = row.dateOfBirth !== undefined && row.dateOfBirth !== null && String(row.dateOfBirth).trim() !== ''
+          ? this.normalizeUploadedDate(row.dateOfBirth)
+          : null;
+        const checkMatch = async (): Promise<boolean> => {
+          const candidates = await storage.workers.findWorkerMatchCandidates(
+            { given: firstName, family: lastName, ssn: padded, birthDate: parsedDob },
+            { scope: 'all', today: settings?.todayYmd },
+          );
+          return candidates.some((c) =>
+            c.score.ssnSource === 'incorrectly_reported'
+            || c.score.ssnSource === 'previous'
+            || c.score.ssnSource === 'alt_tax_id'
+            || (c.score.level === 'strong' && c.score.ssnSource === 'actual'),
+          );
+        };
+        let matchesExisting: boolean;
+        if (settings) {
+          const normalized = normalizeName({ given: firstName, family: lastName });
+          const memoKey = JSON.stringify([padded, normalized.given, normalized.family, parsedDob]);
+          let pending = settings.invalidSsnMatchMemo.get(memoKey);
+          if (!pending) {
+            pending = checkMatch().catch((err) => {
+              settings.invalidSsnMatchMemo.delete(memoKey);
+              throw err;
             });
+            settings.invalidSsnMatchMemo.set(memoKey, pending);
           }
+          matchesExisting = await pending;
+        } else {
+          matchesExisting = await checkMatch();
+        }
+        if (!matchesExisting) {
+          errors.push({
+            rowIndex,
+            field: 'ssn',
+            message: UNMATCHED_INVALID_SSN_MESSAGE,
+            value: padded ? `${padded.slice(0, 3)}-${padded.slice(3, 5)}-${padded.slice(5)}` : row.ssn,
+          });
         }
       } else if (normalizedSsn) {
         // B3 and D8 hard rejects: in EVERY upload mode (null, post_and_flag,

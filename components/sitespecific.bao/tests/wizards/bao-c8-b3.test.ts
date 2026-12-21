@@ -11,8 +11,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  uploadMode: "post_and_flag" as "post_and_flag" | "stop_and_resolve" | null,
-  allowInvalidTaxId: false,
   candidates: [] as any[],
   reviewItem: null as any,
   identities: new Map<string, any>(),
@@ -23,15 +21,6 @@ vi.mock("../../../../server/logger", () => ({
   storageLogger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
   logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
 }));
-vi.mock("../../../worker.duplicates/server/services/worker-match/settings", async (original) => {
-  const real = await original<any>();
-  const current = () => ({
-    ...real.DEFAULT_WORKER_MATCH_SETTINGS,
-    uploadMode: state.uploadMode,
-    allowInvalidTaxId: state.allowInvalidTaxId,
-  });
-  return { ...real, getWorkerMatchSettings: async () => current(), getWorkerMatchSettingsSync: () => current() };
-});
 vi.mock("../../server/services/sitespecific/bao/dc-settings", async (original) => ({
   ...(await original<any>()),
   getDcRetiredDisabilityRowMode: async () => "flag",
@@ -83,8 +72,6 @@ function validRow(extra: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
-  state.uploadMode = "post_and_flag";
-  state.allowInvalidTaxId = false;
   state.candidates = [];
   state.reviewItem = null;
   state.identities = new Map();
@@ -101,51 +88,32 @@ beforeEach(() => {
 });
 
 describe("C8: unmatched invalid SSN validation", () => {
-  for (const mode of ["post_and_flag", "stop_and_resolve", null] as const) {
-    it(`rejects unmatched ITIN, placeholder, and zero-segment SSNs in mode=${String(mode)} when allowInvalidTaxId is off`, async () => {
-      state.uploadMode = mode;
-      state.allowInvalidTaxId = false;
-      const wizard = new BaoMonthlyHoursWizard();
-      const rows = [
-        validRow({ ssn: "912-70-1234" }), // ITIN
-        validRow({ ssn: "000-00-0000" }), // placeholder all zeros
-        validRow({ ssn: "123-45-6789" }), // placeholder sequence
-        validRow({ ssn: "666-12-3456" }), // reserved area
-        validRow({ ssn: "512-00-1234" }), // zero group
-        validRow({ ssn: "512-34-0000" }), // zero serial
-        validRow({ ssn: "512-34-5678" }), // valid SSN
-      ];
-      vi.spyOn(wizard, "loadMappedRows").mockResolvedValue({ mappedRows: rows, mode: "create" } as any);
-      const res = await wizard.validateFeedData("wiz-1");
-      expect(res.invalidRows).toBe(6);
-      expect(res.validRows).toBe(1);
-      for (let i = 0; i < 6; i++) {
-        expect(res.errors).toContainEqual(
-          expect.objectContaining({
-            rowIndex: i,
-            field: "ssn",
-            message: UNMATCHED_INVALID_SSN_MESSAGE,
-          }),
-        );
-      }
-      expect(res.errors.some((e) => e.rowIndex === 6)).toBe(false);
-    });
-
-    it(`allows unmatched invalid SSNs in mode=${String(mode)} when allowInvalidTaxId is on`, async () => {
-      state.uploadMode = mode;
-      state.allowInvalidTaxId = true;
-      const wizard = new BaoMonthlyHoursWizard();
-      const rows = [
-        validRow({ ssn: "912-70-1234" }),
-        validRow({ ssn: "000-00-0000" }),
-        validRow({ ssn: "123-45-6789" }),
-      ];
-      vi.spyOn(wizard, "loadMappedRows").mockResolvedValue({ mappedRows: rows, mode: "create" } as any);
-      const res = await wizard.validateFeedData("wiz-1");
-      expect(res.invalidRows).toBe(0);
-      expect(res.validRows).toBe(3);
-    });
-  }
+  it("always rejects unmatched ITIN, placeholder, and zero-segment SSNs (allowInvalidTaxId hardcoded false)", async () => {
+    const wizard = new BaoMonthlyHoursWizard();
+    const rows = [
+      validRow({ ssn: "912-70-1234" }), // ITIN
+      validRow({ ssn: "000-00-0000" }), // placeholder all zeros
+      validRow({ ssn: "123-45-6789" }), // placeholder sequence
+      validRow({ ssn: "666-12-3456" }), // reserved area
+      validRow({ ssn: "512-00-1234" }), // zero group
+      validRow({ ssn: "512-34-0000" }), // zero serial
+      validRow({ ssn: "512-34-5678" }), // valid SSN
+    ];
+    vi.spyOn(wizard, "loadMappedRows").mockResolvedValue({ mappedRows: rows, mode: "create" } as any);
+    const res = await wizard.validateFeedData("wiz-1");
+    expect(res.invalidRows).toBe(6);
+    expect(res.validRows).toBe(1);
+    for (let i = 0; i < 6; i++) {
+      expect(res.errors).toContainEqual(
+        expect.objectContaining({
+          rowIndex: i,
+          field: "ssn",
+          message: UNMATCHED_INVALID_SSN_MESSAGE,
+        }),
+      );
+    }
+    expect(res.errors.some((e) => e.rowIndex === 6)).toBe(false);
+  });
 
   it("allows an invalid SSN that matches an existing worker by Alternate Tax ID or Strong name+DOB", async () => {
     const rosa = normalizeIdentity({ given: "Rosa", family: "Delgado", birthDate: "1988-02-09", ssn: null });
@@ -411,71 +379,67 @@ describe("B3 and D8 hard validation rejects across all upload modes + employer-s
     ssn: "523456789",
   };
 
-  for (const mode of [null, "post_and_flag", "stop_and_resolve"] as const) {
-    it(`rejects D8 on Validate in mode=${String(mode)} and appends hint ONLY when matched worker is reported by uploading employer`, async () => {
-      state.uploadMode = mode;
-      const incoming = normalizeIdentity({
-        given: "P", family: "Lindqvist", birthDate: "1971-11-30", ssn: "199111112",
-      });
-      const yNorm = normalizeIdentity({
-        given: WORKER_Y.given, family: WORKER_Y.family, birthDate: WORKER_Y.birthDate, ssn: WORKER_Y.ssn,
-      });
-      state.candidates = [{ workerId: WORKER_Y.workerId, score: scoreWorkerMatch(incoming, yNorm) }];
-      state.identities = new Map([
-        [WORKER_X.workerId, WORKER_X],
-        [WORKER_Y.workerId, WORKER_Y],
-      ]);
-      vi.mocked(storage.workers.getWorkersBySSNs).mockResolvedValue(new Map([[WORKER_X.ssn, { id: WORKER_X.workerId }]]) as any);
+  it("rejects D8 on Validate and appends hint ONLY when matched worker is reported by uploading employer", async () => {
+    const incoming = normalizeIdentity({
+      given: "P", family: "Lindqvist", birthDate: "1971-11-30", ssn: "199111112",
+    });
+    const yNorm = normalizeIdentity({
+      given: WORKER_Y.given, family: WORKER_Y.family, birthDate: WORKER_Y.birthDate, ssn: WORKER_Y.ssn,
+    });
+    state.candidates = [{ workerId: WORKER_Y.workerId, score: scoreWorkerMatch(incoming, yNorm) }];
+    state.identities = new Map([
+      [WORKER_X.workerId, WORKER_X],
+      [WORKER_Y.workerId, WORKER_Y],
+    ]);
+    vi.mocked(storage.workers.getWorkersBySSNs).mockResolvedValue(new Map([[WORKER_X.ssn, { id: WORKER_X.workerId }]]) as any);
 
-      // Case 1: Uploading employer does NOT report worker Y -> no hint, no worker name leak.
-      vi.mocked(storage.workerIdentityReview.workersReportedByEmployer).mockResolvedValue(new Set());
-      const wizard = new BaoMonthlyHoursWizard();
-      const row = validRow({ ssn: "199-11-1112", firstName: "P", lastName: "Lindqvist", dateOfBirth: "1971-11-30" });
+    // Case 1: Uploading employer does NOT report worker Y -> no hint, no worker name leak.
+    vi.mocked(storage.workerIdentityReview.workersReportedByEmployer).mockResolvedValue(new Set());
+    const wizard = new BaoMonthlyHoursWizard();
+    const row = validRow({ ssn: "199-11-1112", firstName: "P", lastName: "Lindqvist", dateOfBirth: "1971-11-30" });
+    vi.spyOn(wizard, "loadMappedRows").mockResolvedValue({ mappedRows: [row], mode: "create" } as any);
+    const resNoHint = await wizard.validateFeedData("wiz-1");
+    expect(resNoHint.invalidRows).toBe(1);
+    expect(resNoHint.errors[0].message).toBe(SSN_BELONGS_TO_DIFFERENT_PERSON_MESSAGE);
+    expect(resNoHint.errors[0].message).not.toContain("Patricia");
+    expect(resNoHint.errors[0].message).not.toContain("Michael");
+    expect((resNoHint.errors[0] as any).hintWorkerId).toBeUndefined();
+
+    // Case 2: Uploading employer DOES report worker Y -> appends hint with name + SSN last 4 + hintWorkerId.
+    vi.mocked(storage.workerIdentityReview.workersReportedByEmployer).mockResolvedValue(new Set([WORKER_Y.workerId]));
+    const resWithHint = await wizard.validateFeedData("wiz-1");
+    expect(resWithHint.invalidRows).toBe(1);
+    expect(resWithHint.errors[0].message).toBe(
+      `${SSN_BELONGS_TO_DIFFERENT_PERSON_MESSAGE} A worker you report, Patricia Lindqvist, SSN ending 6789, has this name and date of birth. Did you mean their SSN?`,
+    );
+    expect((resWithHint.errors[0] as any).hintWorkerId).toBe(WORKER_Y.workerId);
+  });
+
+  it("rejects B3 on Validate for both monthly uploads and corrections", async () => {
+    const incoming = normalizeIdentity({
+      given: "Patricia", family: "Lindqvist", birthDate: "1971-11-30", ssn: "199111112",
+    });
+    const yNorm = normalizeIdentity({
+      given: WORKER_Y.given, family: WORKER_Y.family, birthDate: WORKER_Y.birthDate, ssn: WORKER_Y.ssn,
+    });
+    state.candidates = [{ workerId: WORKER_Y.workerId, score: scoreWorkerMatch(incoming, yNorm) }];
+    state.identities = new Map([
+      [WORKER_X.workerId, WORKER_X],
+      [WORKER_Y.workerId, WORKER_Y],
+    ]);
+    vi.mocked(storage.workers.getWorkersBySSNs).mockResolvedValue(new Map([[WORKER_X.ssn, { id: WORKER_X.workerId }]]) as any);
+    vi.mocked(storage.workerIdentityReview.workersReportedByEmployer).mockResolvedValue(new Set());
+
+    const row = validRow({ ssn: "199-11-1112", firstName: "Patricia", lastName: "Lindqvist", dateOfBirth: "1971-11-30" });
+    for (const wizard of [new BaoMonthlyHoursWizard(), new BaoMonthlyHoursCorrectionWizard()]) {
       vi.spyOn(wizard, "loadMappedRows").mockResolvedValue({ mappedRows: [row], mode: "create" } as any);
-      const resNoHint = await wizard.validateFeedData("wiz-1");
-      expect(resNoHint.invalidRows).toBe(1);
-      expect(resNoHint.errors[0].message).toBe(SSN_BELONGS_TO_DIFFERENT_PERSON_MESSAGE);
-      expect(resNoHint.errors[0].message).not.toContain("Patricia");
-      expect(resNoHint.errors[0].message).not.toContain("Michael");
-      expect((resNoHint.errors[0] as any).hintWorkerId).toBeUndefined();
-
-      // Case 2: Uploading employer DOES report worker Y -> appends hint with name + SSN last 4 + hintWorkerId.
-      vi.mocked(storage.workerIdentityReview.workersReportedByEmployer).mockResolvedValue(new Set([WORKER_Y.workerId]));
-      const resWithHint = await wizard.validateFeedData("wiz-1");
-      expect(resWithHint.invalidRows).toBe(1);
-      expect(resWithHint.errors[0].message).toBe(
-        `${SSN_BELONGS_TO_DIFFERENT_PERSON_MESSAGE} A worker you report, Patricia Lindqvist, SSN ending 6789, has this name and date of birth. Did you mean their SSN?`,
-      );
-      expect((resWithHint.errors[0] as any).hintWorkerId).toBe(WORKER_Y.workerId);
-    });
-
-    it(`rejects B3 on Validate in mode=${String(mode)} for both monthly uploads and corrections`, async () => {
-      state.uploadMode = mode;
-      const incoming = normalizeIdentity({
-        given: "Patricia", family: "Lindqvist", birthDate: "1971-11-30", ssn: "199111112",
+      const res = await wizard.validateFeedData("wiz-1");
+      expect(res.invalidRows).toBe(1);
+      expect(res.errors[0]).toMatchObject({
+        rowIndex: 0,
+        field: "ssn",
+        message: B3_SSN_BELONGS_TO_DIFFERENT_WORKER_MESSAGE,
       });
-      const yNorm = normalizeIdentity({
-        given: WORKER_Y.given, family: WORKER_Y.family, birthDate: WORKER_Y.birthDate, ssn: WORKER_Y.ssn,
-      });
-      state.candidates = [{ workerId: WORKER_Y.workerId, score: scoreWorkerMatch(incoming, yNorm) }];
-      state.identities = new Map([
-        [WORKER_X.workerId, WORKER_X],
-        [WORKER_Y.workerId, WORKER_Y],
-      ]);
-      vi.mocked(storage.workers.getWorkersBySSNs).mockResolvedValue(new Map([[WORKER_X.ssn, { id: WORKER_X.workerId }]]) as any);
-      vi.mocked(storage.workerIdentityReview.workersReportedByEmployer).mockResolvedValue(new Set());
-
-      const row = validRow({ ssn: "199-11-1112", firstName: "Patricia", lastName: "Lindqvist", dateOfBirth: "1971-11-30" });
-      for (const wizard of [new BaoMonthlyHoursWizard(), new BaoMonthlyHoursCorrectionWizard()]) {
-        vi.spyOn(wizard, "loadMappedRows").mockResolvedValue({ mappedRows: [row], mode: "create" } as any);
-        const res = await wizard.validateFeedData("wiz-1");
-        expect(res.invalidRows).toBe(1);
-        expect(res.errors[0]).toMatchObject({
-          rowIndex: 0,
-          field: "ssn",
-          message: B3_SSN_BELONGS_TO_DIFFERENT_WORKER_MESSAGE,
-        });
-      }
-    });
-  }
+    }
+  });
 });
