@@ -152,7 +152,7 @@ describe("scenario D: name variation", () => {
         hardRejectCode: "D8",
         stops: true,
         openReview: false,
-        stopReason: "This SSN is on file for someone with a different name and date of birth. Please correct your file. A date of birth can't be changed without documentation; contact the fund if our records are wrong.",
+        stopReason: "This SSN is in Sirius for someone with a different name and date of birth. Please correct your file. A date of birth can't be changed without documentation; contact the fund if our records are wrong.",
         decision: { action: "reject", workerId: null, recordAlias: false, recordSystemId: null },
       });
     }

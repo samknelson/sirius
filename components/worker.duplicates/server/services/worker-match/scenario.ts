@@ -148,9 +148,9 @@ export const SCENARIO_REVIEW_REASONS = {
 
 export const SCENARIO_STOP_MESSAGES = {
   invalidSsn: "This SSN isn't valid. Please check your file.",
-  differentPerson: "This SSN is on file for someone with a different name and date of birth. Please correct your file. A date of birth can't be changed without documentation; contact the fund if our records are wrong.",
+  differentPerson: "This SSN is in Sirius for someone with a different name and date of birth. Please correct your file. A date of birth can't be changed without documentation; contact the fund if our records are wrong.",
   ssnBelongsToDifferentWorker: "This SSN belongs to a different worker in our records. Please correct the SSN in your file.",
-  keyingError: "This SSN differs slightly from a worker already on file. Please check your file.",
+  keyingError: "This SSN differs slightly from a worker already in Sirius. Please check your file.",
   possibleDuplicate: "This worker may already be in our system. Please check your file or contact the fund.",
   incorrectlyReportedConfirm: "This SSN was confirmed wrong for a worker in our records. Please fix your file, or confirm the worker.",
   altIdMismatch: "This SSN doesn't match the name and date of birth we have. Please check your file or contact the fund.",

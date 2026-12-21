@@ -28,6 +28,7 @@ function makeRow(overrides: Record<string, unknown> = {}) {
   return {
     rowIndex: 0,
     rowReference: "Row 1",
+    ssn: "199-11-1113",
     ssnMasked: "***-**-1113",
     firstName: "Michael",
     lastName: "Alvarez",
@@ -189,7 +190,7 @@ describe("VerifyNewWorkers employer row UI", () => {
           rowIndex: 0,
           rowReference: "Row 1",
           options: ["fix_file", "acknowledge_a"],
-          target: { workerId: "w-1", name: "Michael Alvarez", ssnLast4: "1112" },
+          target: { workerId: "w-1", name: "Michael Alvarez", ssn: "199-11-1112", ssnLast4: "1112", birthDate: "1985-03-02" },
         }),
       ],
     }));
@@ -222,6 +223,44 @@ describe("VerifyNewWorkers employer row UI", () => {
       "Contact the fund and mention Row 1 of this upload.",
     );
   });
+  it("shows Worker in Sirius, full SSNs with 9-digit diff highlighting, always-visible birth date (including Not recorded), and no alternate-ID or on-file copy", async () => {
+    await renderStep(makeStepData({
+      rows: [
+        makeRow({
+          rowIndex: 0,
+          rowReference: "Row 1",
+          ssn: "299-11-1112",
+          ssnMasked: "***-**-1112",
+          options: ["fix_file", "acknowledge_a"],
+          // Same last 4 digits as uploaded row, different first digit -> must still highlight SSN mismatch.
+          target: { workerId: "w-1", name: "Michael Alvarez", ssn: "199-11-1112", ssnLast4: "1112", birthDate: "1985-03-02" },
+        }),
+        makeRow({
+          rowIndex: 1,
+          rowReference: "Row 2",
+          ssn: "534-12-9876",
+          ssnMasked: "***-**-9876",
+          options: ["fix_file"],
+          target: { workerId: "w-2", name: "Elena Torres", ssn: "534-12-9876", ssnLast4: "9876", birthDate: null },
+        }),
+      ],
+    }));
+
+    const comparison0 = container.querySelector('[data-testid="comparison-0"]');
+    expect(comparison0?.textContent).toContain("Worker in Sirius");
+    expect(comparison0?.textContent).not.toContain("Worker on file");
+    expect(comparison0?.textContent).not.toContain("SSN ending");
+    expect(container.querySelector('[data-testid="uploaded-ssn-0"]')?.textContent).toBe("299-11-1112");
+    expect(container.querySelector('[data-testid="uploaded-ssn-0"]')?.className).toContain("text-rose-700");
+    expect(container.querySelector('[data-testid="target-ssn-0"]')?.textContent).toBe("199-11-1112");
+    expect(container.querySelector('[data-testid="target-ssn-0"]')?.className).toContain("bg-muted");
+    expect(container.querySelector('[data-testid="target-birth-date-0"]')?.textContent).toBe("1985-03-02");
+
+    // Row 1 has no recorded DOB on the worker in Sirius -> Birth date row still renders with "Not recorded".
+    expect(container.querySelector('[data-testid="target-birth-date-1"]')?.textContent).toBe("Not recorded");
+    expect(container.querySelector('[data-testid="uploaded-ssn-1"]')?.className).not.toContain("text-rose-700");
+    expect(container.textContent).not.toMatch(/worker on file|ssn on file|ssn ending|alternate\s+(?:tax\s+)?id|reported ssn \(unconfirmed\)|previous ssn/i);
+  });
 });
 
 describe("VerifyNewWorkers Mask Mode", () => {
@@ -232,12 +271,13 @@ describe("VerifyNewWorkers Mask Mode", () => {
         makeRow({
           rowIndex: 0,
           rowReference: "Row 1",
+          ssn: "199-11-1113",
           ssnMasked: "***-**-1113",
           firstName: "Michael",
           lastName: "Alvarez",
           dateOfBirth: "1985-03-02",
           options: ["fix_file", "acknowledge_a", "ssn_changed", "create_new_b", "create_new_possible_dup"],
-          target: { workerId: "w-1", name: "Michael Alvarez", ssnLast4: "1112" },
+          target: { workerId: "w-1", name: "Michael Alvarez", ssn: "199-11-1112", ssnLast4: "1112", birthDate: "1985-03-02" },
           earlierUploads: [{ wizardId: "wiz-prev", year: 2026, month: 10, monthLabel: "Oct 2026", href: "/wizards/wiz-prev" }],
           reasons: ["Same name, same date of birth, SSN differs by one digit"],
           reasonParts: [[{ text: "Same name, same date of birth, SSN differs by one digit" }]],
@@ -246,12 +286,12 @@ describe("VerifyNewWorkers Mask Mode", () => {
             workerRecord: [
               "Posts to Michael Alvarez",
               'Saves "Mike Alvarez" as another name the worker is known by',
-              "Adds Reported SSN ending 1113 as an alternate ID",
+              "Flags the uploaded SSN (199-11-1113) for fund review",
             ],
             workerRecordParts: [
               [{ text: "Posts to " }, { text: "Michael Alvarez", kind: "name" }],
               [{ text: 'Saves "' }, { text: "Mike Alvarez", kind: "name" }, { text: '" as another name the worker is known by' }],
-              [{ text: "Adds Reported SSN ending " }, { text: "1113", kind: "ssn" }, { text: " as an alternate ID" }],
+              [{ text: "Flags the uploaded SSN (" }, { text: "199-11-1113", kind: "ssn" }, { text: ") for fund review" }],
             ],
             hours: "143.5 hours for Nov 2026 go to Michael Alvarez",
             hoursParts: [{ text: "143.5 hours for Nov 2026 go to " }, { text: "Michael Alvarez", kind: "name" }],
@@ -267,6 +307,7 @@ describe("VerifyNewWorkers Mask Mode", () => {
         makeRow({
           rowIndex: 1,
           rowReference: "Row 2",
+          ssn: "534-12-9876",
           ssnMasked: "***-**-9876",
           firstName: null,
           lastName: null,
@@ -280,15 +321,16 @@ describe("VerifyNewWorkers Mask Mode", () => {
           rowReference: "Row 3",
           flagged: false,
           stopped: false,
+          ssn: "311-22-4455",
           ssnMasked: "***-**-4455",
           firstName: "Elena",
           lastName: "Torres",
           impact: {
             ...makeRow().impact,
-            workerRecord: ["Posts to Elena Torres", "Adds Reported SSN ending 4455 as an alternate ID"],
+            workerRecord: ["Posts to Elena Torres", "Flags the uploaded SSN (311-22-4455) for fund review"],
             workerRecordParts: [
               [{ text: "Posts to " }, { text: "Elena Torres", kind: "name" }],
-              [{ text: "Adds Reported SSN ending " }, { text: "4455", kind: "ssn" }, { text: " as an alternate ID" }],
+              [{ text: "Flags the uploaded SSN (" }, { text: "311-22-4455", kind: "ssn" }, { text: ") for fund review" }],
             ],
           },
         }),
@@ -308,11 +350,16 @@ describe("VerifyNewWorkers Mask Mode", () => {
 
     // Flagged row 0 header & description.
     expect(container.querySelector('[data-testid="text-row-title-0"]')?.textContent).toBe("Row 1: M****** A******");
-    expect(container.querySelector('[data-testid="text-row-description-0"]')?.textContent).toBe("SSN ***-**-**** · born 1***-**-**");
+    expect(container.querySelector('[data-testid="text-row-description-0"]')?.textContent).toBe("SSN 1**-**-**** · born 1***-**-**");
+
+    // Comparison card masks both full SSNs and target birth date.
+    expect(container.querySelector('[data-testid="uploaded-ssn-0"]')?.textContent).toBe("1**-**-****");
+    expect(container.querySelector('[data-testid="target-ssn-0"]')?.textContent).toBe("1**-**-****");
+    expect(container.querySelector('[data-testid="target-birth-date-0"]')?.textContent).toBe("1***-**-**");
 
     // Structured impact fields mask personal segments without garbling prose.
     expect(container.querySelector('[data-testid="impact-record-0"]')?.textContent).toBe(
-      'Posts to M****** A******. Saves "M*** A******" as another name the worker is known by. Adds Reported SSN ending 1*** as an alternate ID.',
+      'Posts to M****** A******. Saves "M*** A******" as another name the worker is known by. Flags the uploaded SSN (1**-**-****) for fund review.',
     );
     expect(container.querySelector('[data-testid="impact-hours-0"]')?.textContent).toBe(
       "143.5 hours for Nov 2026 go to M****** A******",
@@ -321,32 +368,33 @@ describe("VerifyNewWorkers Mask Mode", () => {
       "Counts toward M****** A******'s eligibility for Dec 2026",
     );
 
-    // Employer options mask target name, target SSN last-4, and uploaded SSN.
+    // Employer options mask target name, target full SSN, and uploaded full SSN.
     const ackText = container.querySelector('[data-testid="option-acknowledge-a-0"]')?.textContent ?? "";
-    expect(ackText).toContain("The SSN on file for M****** A******, SSN ending 1*** is wrong. Use the SSN in this file (ending 1***) for this worker from now on.");
-    expect(ackText).toContain("saves the uploaded SSN (***-**-****) as Reported SSN (unconfirmed)");
-    expect(ackText).toContain("Earlier uploads from your organization reporting M****** A****** (SSN ending 1***):");
-    expect(ackText).toContain("The SSN on file is wrong — use ending 1*** for M****** A******");
+    expect(ackText).toContain("The SSN in Sirius for M****** A******, SSN 1**-**-**** is wrong. Use the SSN in this file (1**-**-****) for this worker from now on.");
+    expect(ackText).toContain("sends the uploaded SSN (1**-**-****) to the fund for review");
+    expect(ackText).toContain("Earlier uploads from your organization reporting M****** A****** (SSN 1**-**-****):");
+    expect(ackText).toContain("The SSN in Sirius is wrong — use 1**-**-**** for M****** A******");
     expect(ackText).not.toContain("Michael Alvarez");
     expect(ackText).not.toContain("1112");
     expect(ackText).not.toContain("1113");
+    expect(ackText).not.toMatch(/on file|reported ssn \(unconfirmed\)|alternate/i);
 
     const ssnChangedText = container.querySelector('[data-testid="option-ssn-changed-0"]')?.textContent ?? "";
-    expect(ssnChangedText).toContain("Posts these hours to M****** A******, saves the uploaded SSN (***-**-****)");
+    expect(ssnChangedText).toContain("Posts these hours to M****** A****** and sends the SSN change (1**-**-****) to the fund for review. This does not replace the worker's SSN in Sirius until the fund confirms it.");
     const createNewBText = container.querySelector('[data-testid="option-create-new-b-0"]')?.textContent ?? "";
-    expect(createNewBText).toContain("uploaded SSN (***-**-****) and records that they are not a duplicate of M****** A******");
+    expect(createNewBText).toContain("uploaded SSN (1**-**-****) and records that they are not a duplicate of M****** A******");
     const createNewDupText = container.querySelector('[data-testid="option-create-new-possible-dup-0"]')?.textContent ?? "";
-    expect(createNewDupText).toContain("uploaded SSN (***-**-****)");
+    expect(createNewDupText).toContain("uploaded SSN (1**-**-****)");
 
     // Fallback placeholders remain unmasked.
     expect(container.querySelector('[data-testid="text-row-title-1"]')?.textContent).toBe("Row 2: (no name)");
     expect(container.querySelector('[data-testid="option-acknowledge-a-1"]')?.textContent).toContain(
-      "The SSN on file for this worker is wrong. Use the SSN in this file (ending 9***) for this worker from now on.",
+      "The SSN in Sirius for this worker is wrong. Use the SSN in this file (5**-**-****) for this worker from now on.",
     );
 
-    // Automatic match row masks uploaded name, SSN, and workerRecord parts.
+    // Automatic match row masks uploaded name, full SSN, and workerRecord parts.
     expect(container.querySelector('[data-testid="row-automatic-2"]')?.textContent).toBe(
-      "Row 3: E**** T***** (***-**-****) — Posts to E**** T*****; Adds Reported SSN ending 4*** as an alternate ID",
+      "Row 3: E**** T***** (3**-**-****) — Posts to E**** T*****; Flags the uploaded SSN (3**-**-****) for fund review",
     );
 
     // Non-personal fund contact info & totals remain unmasked.
@@ -364,10 +412,13 @@ describe("VerifyNewWorkers Mask Mode", () => {
     await act(async () => { toggle0.click(); });
 
     expect(container.querySelector('[data-testid="text-row-title-0"]')?.textContent).toBe("Row 1: Michael Alvarez");
-    expect(container.querySelector('[data-testid="text-row-description-0"]')?.textContent).toBe("SSN ***-**-1113 · born 1985-03-02");
+    expect(container.querySelector('[data-testid="text-row-description-0"]')?.textContent).toBe("SSN 199-11-1113 · born 1985-03-02");
+    expect(container.querySelector('[data-testid="uploaded-ssn-0"]')?.textContent).toBe("199-11-1113");
+    expect(container.querySelector('[data-testid="target-ssn-0"]')?.textContent).toBe("199-11-1112");
+    expect(container.querySelector('[data-testid="target-birth-date-0"]')?.textContent).toBe("1985-03-02");
     expect(container.querySelector('[data-testid="impact-hours-0"]')?.textContent).toBe("143.5 hours for Nov 2026 go to Michael Alvarez");
-    expect(container.querySelector('[data-testid="option-acknowledge-a-0"]')?.textContent).toContain("Michael Alvarez, SSN ending 1112");
-    expect(container.querySelector('[data-testid="row-automatic-2"]')?.textContent).toContain("Elena Torres (***-**-4455)");
+    expect(container.querySelector('[data-testid="option-acknowledge-a-0"]')?.textContent).toContain("Michael Alvarez, SSN 199-11-1112");
+    expect(container.querySelector('[data-testid="row-automatic-2"]')?.textContent).toContain("Elena Torres (311-22-4455)");
   });
 
   it("produces no implicit Vite personal-display rewrites or double-masking on VerifyNewWorkers.tsx", () => {

@@ -297,7 +297,7 @@ export function planRow(data: any, rowIndex: number): VerifyRowPlan | null {
 }
 
 export function scenarioShortLabel(s: VerifyScenario): string {
-  return s === "exact" ? "Matched by an alternate ID" : s === "new_worker" ? "Possible duplicate" : `Scenario ${s}`;
+  return s === "exact" ? "Matched automatically" : s === "new_worker" ? "Possible duplicate" : `Scenario ${s}`;
 }
 
 /** Stopped rows with no decision yet (stop_and_resolve, plus any hard-reject row in every mode). */

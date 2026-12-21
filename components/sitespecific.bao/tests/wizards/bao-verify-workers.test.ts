@@ -196,6 +196,8 @@ describe("stop_and_resolve (hardcoded)", () => {
     expect(view.summary).toMatchObject({ flaggedRows: 1, byScenario: { A: 1 }, hours: 143.5, dollars: "286.99", blockingRows: 1 });
     const text = JSON.stringify(view);
     for (const leak of ["Michael Alvarez", "1112", MICHAEL.siriusId]) expect(text).not.toContain(leak);
+    expect(view.rows[0].ssn).toBe("199-11-1113");
+    expect(view.rows[0].target).toBeNull();
     await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "attach", workerId: MICHAEL.id })))
       .rejects.toMatchObject({ status: 403 });
     await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" })))
@@ -210,7 +212,21 @@ describe("stop_and_resolve (hardcoded)", () => {
     const view = (await step.getData!(ctxFor(storage, data))) as any;
     expect(view.rows[0].options).toEqual(["fix_file", "acknowledge_a"]);
     expect(view.rows[0].impact.stop?.resolve).toBe("Fix the file and upload it again, or open other ways to resolve this.");
-    expect(view.rows[0].workers[0]).toEqual({ workerId: MICHAEL.id, name: "Michael Alvarez", ssnLast4: "1112" });
+    expect(view.rows[0].ssn).toBe("199-11-1113");
+    expect(view.rows[0].workers[0]).toEqual({
+      workerId: MICHAEL.id,
+      name: "Michael Alvarez",
+      ssn: "199-11-1112",
+      ssnLast4: "1112",
+      birthDate: "1985-03-02",
+    });
+    expect(view.rows[0].target).toEqual({
+      workerId: MICHAEL.id,
+      name: "Michael Alvarez",
+      ssn: "199-11-1112",
+      ssnLast4: "1112",
+      birthDate: "1985-03-02",
+    });
     expect(view.rows[0].earlierUploads).toEqual([
       expect.objectContaining({ wizardId: "wiz-prev-1", monthLabel: "Oct 2026", href: "/wizards/wiz-prev-1" }),
     ]);
@@ -629,7 +645,7 @@ describe("round 1 duplicate-matching fixes", () => {
     expect(uploadEntityAttachment).not.toHaveBeenCalled();
   });
 
-  it("matched Scenario C on a worker with a valid SSN does not stop in stop_and_resolve and keeps SSN on file (C1-C6)", async () => {
+  it("matched Scenario C on a worker with a valid SSN does not stop in stop_and_resolve and keeps SSN in Sirius (C1-C6)", async () => {
     const storage = makeStorage();
     const itinRow = { ...keyingRow, ssn: "912-70-1234" };
     const { step, data } = await scan(storage, [itinRow]);
@@ -644,8 +660,9 @@ describe("round 1 duplicate-matching fixes", () => {
     expect(verifyProcessBlocker(data)).toBeUndefined();
     const view = (await step.getData!(ctxFor(storage, data))) as any;
     expect(view.rows[0].impact.workerRecord.join(". ")).toContain(
-      "Worker's SSN on file is kept. The reported number is saved as an alternate tax ID",
+      "The worker's SSN in Sirius is kept",
     );
+    expect(JSON.stringify(view)).not.toMatch(/alternate\s+(?:tax\s+)?id|on file/i);
   });
 
   it("cross-employer Scenario D opens a fund review item and keeps the panel minimal for all users (H1)", async () => {
@@ -758,12 +775,12 @@ describe("structured display parts for Mask Mode", () => {
     expect(row.impact.workerRecordParts).toEqual([
       [{ text: "Posts to " }, { text: "Michael Alvarez", kind: "name" }],
       [{ text: 'Saves "' }, { text: "Mike Alvarez", kind: "name" }, { text: '" as another name the worker is known by' }],
-      [{ text: "Adds Reported SSN ending " }, { text: "1113", kind: "ssn" }, { text: " as an alternate ID" }],
+      [{ text: "Flags the uploaded SSN (" }, { text: "199-11-1113", kind: "ssn" }, { text: ") for fund review" }],
     ]);
     expect(row.impact.workerRecord).toEqual([
       "Posts to Michael Alvarez",
       'Saves "Mike Alvarez" as another name the worker is known by',
-      "Adds Reported SSN ending 1113 as an alternate ID",
+      "Flags the uploaded SSN (199-11-1113) for fund review",
     ]);
     expect(row.impact.hoursParts).toEqual([
       { text: "143.5 hours for Nov 2026 go to " },
@@ -938,5 +955,43 @@ describe("structured display parts for Mask Mode", () => {
 
     await expect(step2.submit!(ctxFor(storage, data2, { rowIndex: 0, action: "create" })))
       .rejects.toMatchObject({ status: 403 });
+  });
+
+  it("returns full uploaded SSNs (including same-file rows) at read time without persisting them, omits alternate-ID and on-file wording, and preserves cross-employer privacy", async () => {
+    const storage = makeStorage();
+    // 1. Same-file duplicate: full SSNs returned at read time, never persisted into wizard.data.
+    storage.workers.findWorkerMatchCandidates.mockResolvedValue([]);
+    const walter1 = { ssn: "199-74-1616", firstName: "Walter", lastName: "Twice", dateOfBirth: "1984-05-12", numberOfHours: "80", employmentStatus: "Active" };
+    const walter2 = { ssn: "199-75-1717", firstName: "Walter", lastName: "Twice", dateOfBirth: "1984-05-12", numberOfHours: "40", employmentStatus: "Active" };
+    const { step: sfStep, data: sfData } = await scan(storage, [walter1, walter2]);
+    expect(JSON.stringify(sfData)).not.toContain("199741616");
+    expect(JSON.stringify(sfData)).not.toContain("199-74-1616");
+    expect(JSON.stringify(sfData)).not.toContain("199751717");
+    expect(JSON.stringify(sfData)).not.toContain("199-75-1717");
+    const sfView = (await sfStep.getData!(ctxFor(storage, sfData))) as any;
+    expect(sfView.rows[0].ssn).toBe("199-75-1717");
+    expect(sfView.rows[0].sameFileRowSummary.ssn).toBe("199-74-1616");
+
+    // 2. Alternate-ID mismatch review reason stays intact on the staff review item,
+    //    but is sanitized in Verify Workers getData (no "alternate", "on file", "Reported SSN (unconfirmed)", or "Previous SSN").
+    const storage2 = makeStorage();
+    const mismatchRow = { ssn: "199-11-1113", firstName: "Patricia", lastName: "Lindqvist", dateOfBirth: "1971-11-30", numberOfHours: "100", employmentStatus: "Active" };
+    storage2.workers.findWorkerMatchCandidates.mockImplementationOnce(async () => [{
+      workerId: MICHAEL.id,
+      score: scoreWorkerMatch(
+        normalizeIdentity({ given: "Patricia", family: "Lindqvist", ssn: "199111113", birthDate: "1971-11-30" }),
+        normalizeIdentity({ ...MICHAEL, altSsns: [{ kind: "previous", value: "199111113" }] }),
+      ),
+    }]);
+    const { step: altStep, data: altData } = await scan(storage2, [mismatchRow]);
+    // Staff review item still receives the internal review reason.
+    expect(storage2.reviewItems.get("review-1").provisional.reviewReason).toContain("Alternate SSN or tax ID");
+    // Verify Workers employer response hides alternate-ID and "on file" wording and hides unreported Michael's DOB/SSN/name.
+    const altView = (await altStep.getData!(ctxFor(storage2, altData))) as any;
+    const altJson = JSON.stringify(altView);
+    expect(altJson).not.toMatch(/alternate\s+(?:ssn|tax\s+id|id)|reported\s+ssn\s*\(unconfirmed\)|previous\s+ssn|\bon file\b/i);
+    expect(altJson).not.toContain(MICHAEL.birthDate);
+    expect(altJson).not.toContain("199-11-1112");
+    expect(altJson).not.toContain("Michael Alvarez");
   });
 });

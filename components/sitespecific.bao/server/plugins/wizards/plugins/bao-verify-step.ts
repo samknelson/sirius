@@ -113,6 +113,26 @@ function last4(ssn: string | null | undefined): string | null {
   return d.length >= 4 ? d.slice(-4) : null;
 }
 
+function formatSsnDisplay(ssn: string | null | undefined): string | null {
+  const digits = (ssn || "").replace(/\D/g, "");
+  if (digits.length === 0) return null;
+  if (digits.length <= 9) {
+    const padded = digits.padStart(9, "0");
+    return `${padded.slice(0, 3)}-${padded.slice(3, 5)}-${padded.slice(5, 9)}`;
+  }
+  return ssn?.trim() || null;
+}
+
+const INTERNAL_ALT_ID_PATTERN = /alternate\s+(?:ssn|tax\s+id|id)|reported\s+ssn\s*\(unconfirmed\)|previous\s+ssn/i;
+
+function sanitizeVerifyReason(reason: string | null): string | null {
+  if (!reason) return null;
+  if (reason === SCENARIO_REVIEW_REASONS.altIdMismatch || INTERNAL_ALT_ID_PATTERN.test(reason)) {
+    return "This SSN doesn't match the name and date of birth in Sirius";
+  }
+  return reason.replace(/\bon file\b/gi, "in Sirius");
+}
+
 export interface VerifyDisplayPart {
   text: string;
   kind?: "name" | "ssn" | "dob" | "identifier";
@@ -687,14 +707,18 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
       const mode = settings.uploadMode ?? null;
       const data = await reconcileResolvedReviews(ctx, ctx.wizard);
       const scan = readScan(data);
+      let parsedRows: ParsedRow[] | null = null;
       let currentInputHash: string | undefined;
-      if (scan && scan.inputHash) {
+      if (scan) {
         try {
           const { mappedRows } = await engine.loadMappedRows(ctx.wizardId);
-          const uploadedFileId = typeof data.uploadedFileId === "string" ? data.uploadedFileId : null;
-          currentInputHash = computeVerifyInputHash(uploadedFileId, parseRows(engine, mappedRows));
+          parsedRows = parseRows(engine, mappedRows);
+          if (scan.inputHash) {
+            const uploadedFileId = typeof data.uploadedFileId === "string" ? data.uploadedFileId : null;
+            currentInputHash = computeVerifyInputHash(uploadedFileId, parsedRows);
+          }
         } catch {
-          // If the file cannot be read in a unit test or transient error, fall back to uploadedFileId comparison.
+          // If the file cannot be read in a unit test or transient error, fall back to masked values and uploadedFileId comparison.
         }
       }
       const outdated = scan ? verifyScanOutdated(data, currentInputHash) : !!data.verifyNewWorkers;
@@ -725,7 +749,13 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         const ident = identities.get(id);
         if (!ident) return null;
         const name = ident.displayName || [ident.given, ident.family].filter(Boolean).join(" ") || null;
-        return { workerId: id, name, ssnLast4: last4(ident.ssn) };
+        return {
+          workerId: id,
+          name,
+          ssn: formatSsnDisplay(ident.ssn),
+          ssnLast4: last4(ident.ssn),
+          birthDate: ident.birthDate ?? null,
+        };
       };
 
       // For Scenario A strong stopped rows, load earlier uploads by this
@@ -777,7 +807,23 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         const benefitsWorkerParts: VerifyDisplayPart[] = effective.action === "create"
           ? [{ text: "the new worker" }]
           : workerLabelParts;
-        const ssnEnd = row.ssnMasked.slice(-4);
+        const parsedRow = parsedRows?.[row.rowIndex];
+        const parsedRowMatches = !!parsedRow
+          && rowKeyOf(parsedRow.padded, parsedRow.firstName, parsedRow.lastName, parsedRow.dateOfBirth) === row.rowKey;
+        const uploadedSsn = (parsedRowMatches
+          ? (formatSsnDisplay(parsedRow.padded) ?? (parsedRow.raw?.ssn ? String(parsedRow.raw.ssn).trim() : null))
+          : null) ?? row.ssnMasked;
+        const earlierParsed = typeof row.sameFileRowIndex === "number" ? parsedRows?.[row.sameFileRowIndex] : undefined;
+        const earlierSsnMatches = !!earlierParsed && !!row.sameFileRowSummary
+          && maskSsnDigits(earlierParsed.padded ?? "") === row.sameFileRowSummary.ssnMasked;
+        const sameFileRowSummary = row.sameFileRowSummary
+          ? {
+            ...row.sameFileRowSummary,
+            ssn: (earlierSsnMatches
+              ? (formatSsnDisplay(earlierParsed.padded) ?? (earlierParsed.raw?.ssn ? String(earlierParsed.raw.ssn).trim() : null))
+              : null) ?? row.sameFileRowSummary.ssnMasked,
+          }
+          : undefined;
         const targetIdent = effective.action === "attach" && effective.workerId ? identities.get(effective.workerId) : undefined;
         const targetHasValidSsn = targetIdent
           ? !!(targetIdent.ssn && validateSSN(targetIdent.ssn).valid)
@@ -800,25 +846,26 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
           );
         }
         if (effective.replaceSsn) {
-          recordPartLines.push([
-            { text: "Replaces the worker's SSN with the SSN ending " },
-            ...(ssnEnd ? [{ text: ssnEnd, kind: "ssn" as const }] : []),
-            { text: " (the old SSN is kept as Previous SSN)" },
-          ]);
+          recordPartLines.push(
+            uploadedSsn
+              ? [{ text: "Updates the worker's SSN in Sirius to " }, { text: uploadedSsn, kind: "ssn" }]
+              : [{ text: "Updates the worker's SSN in Sirius" }],
+          );
         } else if (effective.recordSystemId?.kind === "reported_unconfirmed") {
-          recordPartLines.push([
-            { text: "Adds Reported SSN ending " },
-            ...(ssnEnd ? [{ text: ssnEnd, kind: "ssn" as const }] : []),
-            { text: " as an alternate ID" },
-          ]);
+          recordPartLines.push(
+            uploadedSsn
+              ? [{ text: "Flags the uploaded SSN (" }, { text: uploadedSsn, kind: "ssn" }, { text: ") for fund review" }]
+              : [{ text: "Flags the uploaded SSN for fund review" }],
+          );
         } else if (effective.recordSystemId?.kind === "alt_tax_id") {
           if (effective.action === "attach" && targetHasValidSsn) {
-            recordPartLines.push([{ text: "Worker's SSN on file is kept. The reported number is saved as an alternate tax ID" }]);
+            recordPartLines.push([{ text: "The worker's SSN in Sirius is kept" }]);
           } else {
-            recordPartLines.push([
-              { text: "Adds Alternate tax ID ending " },
-              ...(ssnEnd ? [{ text: ssnEnd, kind: "ssn" as const }] : []),
-            ]);
+            recordPartLines.push(
+              uploadedSsn
+                ? [{ text: "Flags the uploaded number (" }, { text: uploadedSsn, kind: "ssn" }, { text: ") for fund review" }]
+                : [{ text: "Flags the uploaded number for fund review" }],
+            );
           }
         }
         const recordLines = recordPartLines.map(joinDisplayParts);
@@ -831,28 +878,32 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
               ? `$${billed} billed now. Same as if this row had matched exactly.`
               : "Billed now at the employer's usual rate. Same as if this row had matched exactly.";
         const openReview = d ? d.openReview : row.openReview;
-        const rawEffectiveReviewReason = d ? d.reviewReason : row.reviewReason;
+        const rawEffectiveReviewReason = sanitizeVerifyReason(d ? d.reviewReason : row.reviewReason);
         const buildReasonParts = (reason: string | null): VerifyDisplayPart[] | null =>
           reason ? [{ text: reason }] : null;
         const effectiveReviewReasonParts = buildReasonParts(rawEffectiveReviewReason);
-        const displayRowReasonParts = buildReasonParts(row.reviewReason);
-        let effectiveStopReasonParts: VerifyDisplayPart[] | null = row.stopReason && stopped ? [{ text: row.stopReason }] : null;
+        const displayRowReasonParts = buildReasonParts(sanitizeVerifyReason(row.reviewReason));
+        let effectiveStopReasonParts: VerifyDisplayPart[] | null = row.stopReason && stopped
+          ? [{ text: row.stopReason.replace(/\bon file\b/gi, "in Sirius") }]
+          : null;
         if (row.incorrectlyReportedConfirm && stopped) {
           if (target?.name && reportedTarget) {
             effectiveStopReasonParts = [
               { text: "This SSN was confirmed wrong for " },
               { text: target.name, kind: "name" },
-              { text: ". Our records show a different SSN for them. Please fix your file, or confirm this row is " },
+              { text: ". Sirius shows a different SSN for them. Please fix your file, or confirm this row is " },
               { text: target.name, kind: "name" },
               { text: "." },
             ];
           } else {
             effectiveStopReasonParts = [
-              { text: "This SSN was confirmed wrong in our records. Please fix your file and upload it again." },
+              { text: "This SSN was confirmed wrong in Sirius. Please fix your file and upload it again." },
             ];
           }
         }
-        const effectiveStopReason = effectiveStopReasonParts ? joinDisplayParts(effectiveStopReasonParts) : row.stopReason;
+        const effectiveStopReason = effectiveStopReasonParts
+          ? joinDisplayParts(effectiveStopReasonParts)
+          : (row.stopReason ? row.stopReason.replace(/\bon file\b/gi, "in Sirius") : null);
         const reasonParts: VerifyDisplayPart[][] = isCrossEmployerD
           ? []
           : [displayRowReasonParts, effectiveStopReasonParts]
@@ -863,7 +914,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
             ? (openReview
                 ? [
                     { text: "Resolved by the fund. Opens a Worker Identity Review item: " },
-                    ...(effectiveReviewReasonParts ?? [{ text: ssnQuestionReviewReason(scenario, row.reviewReason) }]),
+                    ...(effectiveReviewReasonParts ?? [{ text: sanitizeVerifyReason(ssnQuestionReviewReason(scenario, row.reviewReason)) ?? ssnQuestionReviewReason(scenario, row.reviewReason) }]),
                   ]
                 : [{ text: "Resolved by the fund." }])
           : row.reviewItemId && scan.mode === "stop_and_resolve"
@@ -896,7 +947,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
           : isScenario
             ? IDENTITY_SCENARIO_LABELS[scenario as IdentityScenario]
             : scenario === "exact"
-              ? "Matched through an alternate ID"
+              ? "Matched automatically"
               : "Possible existing worker";
         const rowOptions = stopped
           ? employerOptions(row)
@@ -907,6 +958,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
         return {
           rowIndex: row.rowIndex,
           rowReference: `Row ${row.rowIndex + 1}`,
+          ssn: uploadedSsn,
           ssnMasked: row.ssnMasked,
           firstName: row.firstName,
           lastName: row.lastName,
@@ -947,7 +999,7 @@ export function buildVerifyStep(engine: BaoMonthlyHoursWizard): WizardStepHandle
           hardReject: isHardReject,
           ...(row.incorrectlyReportedConfirm ? { incorrectlyReportedConfirm: true } : {}),
           ...(row.sameFileRow != null ? { sameFileRow: row.sameFileRow } : {}),
-          ...(row.sameFileRowSummary ? { sameFileRowSummary: row.sameFileRowSummary } : {}),
+          ...(sameFileRowSummary ? { sameFileRowSummary } : {}),
           earlierUploads: stopped && !isHardReject && row.scenario === "A" && row.level === "strong" && row.provisional.workerId && reportedTarget
             ? (earlierUploadsByWorker.get(row.provisional.workerId) ?? [])
             : [],

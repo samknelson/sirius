@@ -45,6 +45,7 @@ interface WorkerView {
   name: string | null;
   siriusId?: string | null;
   birthDate?: string | null;
+  ssn?: string | null;
   ssnLast4: string | null;
 }
 
@@ -76,6 +77,7 @@ interface EarlierUploadView {
 interface RowView {
   rowIndex: number;
   rowReference: string;
+  ssn?: string;
   ssnMasked: string;
   firstName: string | null;
   lastName: string | null;
@@ -96,6 +98,7 @@ interface RowView {
     rowNumber: number;
     firstName: string | null;
     lastName: string | null;
+    ssn?: string;
     ssnMasked: string;
     dateOfBirth: string | null;
     nearSsnMatch?: boolean;
@@ -142,7 +145,7 @@ const SCENARIO_SHORT: Record<string, string> = {
   C: "Scenario C",
   D: "Scenario D",
   new_worker: "Possible duplicate",
-  exact: "Alternate ID match",
+  exact: "Matched automatically",
 };
 
 const EMPLOYER_ALTERNATIVE_OPTIONS = new Set([
@@ -606,7 +609,7 @@ export function VerifyNewWorkers({ wizardId, step }: WizardStepComponentProps) {
                   Matched automatically ({otherRows.length})
                 </CardTitle>
                 <CardDescription>
-                  These rows match a worker through an ID or name already on file. They post to that worker with no follow-up.
+                  These rows match a worker already in Sirius. They post to that worker with no follow-up.
                 </CardDescription>
               </div>
               {autoExpanded ? (
@@ -620,10 +623,11 @@ export function VerifyNewWorkers({ wizardId, step }: WizardStepComponentProps) {
             <CardContent className="space-y-1 text-sm">
               {otherRows.map((r) => {
                 const uploadedName = [r.firstName, r.lastName].filter(Boolean).join(" ");
+                const uploadedSsn = r.ssn || r.ssnMasked;
                 return (
                   <div key={r.rowIndex} data-testid={`row-automatic-${r.rowIndex}`}>
                     {r.rowReference}: {uploadedName ? <PersonalText kind="name">{uploadedName}</PersonalText> : ""} (
-                    <PersonalText kind="ssn">{r.ssnMasked}</PersonalText>) —{" "}
+                    <PersonalText kind="ssn">{uploadedSsn}</PersonalText>) —{" "}
                     {r.impact.workerRecordParts ? (
                       r.impact.workerRecordParts.map((parts, idx) => (
                         <Fragment key={idx}>
@@ -690,11 +694,16 @@ function RowPanel({
   const expandableEmployerOptions = row.options.filter((o) => EMPLOYER_ALTERNATIVE_OPTIONS.has(o));
   const canExpandOtherOptions = !row.hardReject && expandableEmployerOptions.length > 0;
   const uploadedName = [row.firstName, row.lastName].filter(Boolean).join(" ");
-  const uploadedSsnLast4 = row.ssnMasked.slice(-4);
+  const uploadedSsn = row.ssn || row.ssnMasked;
+  const targetSsn = row.target?.ssn ?? row.target?.ssnLast4 ?? null;
+  const uploadedSsnDigits = (row.ssn || "").replace(/\D/g, "");
+  const targetSsnDigits = (row.target?.ssn || "").replace(/\D/g, "");
   const id = row.rowIndex;
   const minimalEmployer = !!row.minimalEmployerPanel;
   const employerResolved = !row.stopped && !!row.decision;
-  const ssnDiffers = !!row.target?.ssnLast4 && row.target.ssnLast4 !== uploadedSsnLast4;
+  const ssnDiffers = uploadedSsnDigits && targetSsnDigits
+    ? uploadedSsnDigits !== targetSsnDigits
+    : !!row.target?.ssnLast4 && row.target.ssnLast4 !== row.ssnMasked.slice(-4);
   const nameDiffers = !!row.target?.name && !!uploadedName && row.target.name.toLowerCase() !== uploadedName.toLowerCase();
 
   const cardClassName = employerResolved
@@ -714,7 +723,7 @@ function RowPanel({
               {row.rowReference}: {uploadedName ? <PersonalText kind="name">{uploadedName}</PersonalText> : "(no name)"}
             </CardTitle>
             <CardDescription data-testid={`text-row-description-${id}`}>
-              SSN <PersonalText kind="ssn">{row.ssnMasked}</PersonalText>
+              SSN <PersonalText kind="ssn">{uploadedSsn}</PersonalText>
               {row.dateOfBirth ? (
                 <>
                   {" · born "}
@@ -790,7 +799,7 @@ function RowPanel({
               </span>
               <span className="text-muted-foreground">SSN</span>
               <span className="font-mono">
-                <PersonalText kind="ssn">{row.sameFileRowSummary.ssnMasked}</PersonalText>
+                <PersonalText kind="ssn">{row.sameFileRowSummary.ssn || row.sameFileRowSummary.ssnMasked}</PersonalText>
               </span>
               {row.sameFileRowSummary.dateOfBirth && (
                 <>
@@ -804,7 +813,7 @@ function RowPanel({
           </div>
         )}
 
-        {/* Employer side-by-side comparison when a matched worker on file is visible. */}
+        {/* Employer side-by-side comparison when a matched worker in Sirius is visible. */}
         {!minimalEmployer && row.target && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3" data-testid={`comparison-${id}`}>
             <div className="rounded-lg border bg-muted/30 p-3 space-y-1.5">
@@ -818,13 +827,14 @@ function RowPanel({
                 </span>
                 <span className="text-muted-foreground">SSN</span>
                 <span
+                  data-testid={`uploaded-ssn-${id}`}
                   className={`font-mono ${
                     ssnDiffers
                       ? "font-semibold text-rose-700 bg-rose-50 dark:text-rose-200 dark:bg-rose-950/60 px-1.5 py-0.5 rounded w-fit"
                       : ""
                   }`}
                 >
-                  <PersonalText kind="ssn">{row.ssnMasked}</PersonalText>
+                  <PersonalText kind="ssn">{uploadedSsn}</PersonalText>
                 </span>
                 {row.dateOfBirth && (
                   <>
@@ -837,33 +847,36 @@ function RowPanel({
 
             <div className="rounded-lg border bg-card p-3 space-y-1.5">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Worker on file
+                Worker in Sirius
               </p>
               <div className="grid grid-cols-[5.5rem_1fr] gap-y-1 text-sm">
                 <span className="text-muted-foreground">Name</span>
                 <span className="font-medium">
                   {row.target.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "Unnamed worker"}
                 </span>
-                {row.target.ssnLast4 && (
+                {targetSsn && (
                   <>
-                    <span className="text-muted-foreground">SSN ending</span>
+                    <span className="text-muted-foreground">SSN</span>
                     <span
+                      data-testid={`target-ssn-${id}`}
                       className={`font-mono ${
                         ssnDiffers
                           ? "font-semibold bg-muted px-1.5 py-0.5 rounded w-fit"
                           : ""
                       }`}
                     >
-                      <PersonalText kind="ssn">{row.target.ssnLast4}</PersonalText>
+                      <PersonalText kind="ssn">{targetSsn}</PersonalText>
                     </span>
                   </>
                 )}
-                {row.target.birthDate && (
-                  <>
-                    <span className="text-muted-foreground">Birth date</span>
-                    <span><PersonalText kind="dob">{row.target.birthDate}</PersonalText></span>
-                  </>
-                )}
+                <span className="text-muted-foreground">Birth date</span>
+                <span data-testid={`target-birth-date-${id}`}>
+                  {row.target.birthDate ? (
+                    <PersonalText kind="dob">{row.target.birthDate}</PersonalText>
+                  ) : (
+                    <span className="text-muted-foreground">Not recorded</span>
+                  )}
+                </span>
               </div>
             </div>
           </div>
@@ -959,7 +972,7 @@ function RowPanel({
                       <div className="rounded-lg border bg-background p-3 space-y-2" data-testid={`option-ssn-changed-${id}`}>
                         <p className="font-medium">This is the same worker, and the SSN changed</p>
                         <p className="text-muted-foreground">
-                          Posts these hours to {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}, saves the uploaded SSN (<PersonalText kind="ssn">{row.ssnMasked}</PersonalText>) as unconfirmed, and sends the change to the fund for review. This does not replace the worker's SSN on file until the fund confirms it.
+                          Posts these hours to {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"} and sends the SSN change (<PersonalText kind="ssn">{uploadedSsn}</PersonalText>) to the fund for review. This does not replace the worker's SSN in Sirius until the fund confirms it.
                         </p>
                         <div className="space-y-1">
                           <label className="text-xs font-medium text-muted-foreground block" htmlFor={`employer-ssn-doc-${id}`}>
@@ -1012,7 +1025,7 @@ function RowPanel({
                       <div className="rounded-lg border bg-background p-3 space-y-2" data-testid={`option-create-new-b-${id}`}>
                         <p className="font-medium">This is a different person, create a new worker</p>
                         <p className="text-muted-foreground">
-                          Creates a new worker with the uploaded SSN (<PersonalText kind="ssn">{row.ssnMasked}</PersonalText>) and records that they are not a duplicate of {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "the matched worker"}.
+                          Creates a new worker with the uploaded SSN (<PersonalText kind="ssn">{uploadedSsn}</PersonalText>) and records that they are not a duplicate of {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "the matched worker"}.
                         </p>
                         <Button
                           size="sm"
@@ -1030,7 +1043,7 @@ function RowPanel({
                       <div className="rounded-lg border bg-background p-3 space-y-2" data-testid={`option-create-new-possible-dup-${id}`}>
                         <p className="font-medium">This is a new worker</p>
                         <p className="text-muted-foreground">
-                          Creates a new worker with the uploaded SSN (<PersonalText kind="ssn">{row.ssnMasked}</PersonalText>).
+                          Creates a new worker with the uploaded SSN (<PersonalText kind="ssn">{uploadedSsn}</PersonalText>).
                         </p>
                         <Button
                           size="sm"
@@ -1050,7 +1063,7 @@ function RowPanel({
                           Yes, this is {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}
                         </p>
                         <p className="text-muted-foreground">
-                          Posts these hours to <strong>{row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}</strong> without changing their SSN on file, and logs your confirmation on the worker record.
+                          Posts these hours to <strong>{row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}</strong> without changing their SSN in Sirius, and logs your confirmation on the worker record.
                         </p>
                         <Button
                           size="sm"
@@ -1067,24 +1080,24 @@ function RowPanel({
                     {has("acknowledge_a") && (
                       <div className="rounded-lg border bg-background p-3 space-y-2" data-testid={`option-acknowledge-a-${id}`}>
                         <p className="font-medium">
-                          The SSN on file for {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}
-                          {row.target?.ssnLast4 ? (
+                          The SSN in Sirius for {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}
+                          {targetSsn ? (
                             <>
-                              , SSN ending <PersonalText kind="ssn">{row.target.ssnLast4}</PersonalText>
+                              , SSN <PersonalText kind="ssn">{targetSsn}</PersonalText>
                             </>
-                          ) : null} is wrong. Use the SSN in this file (ending <PersonalText kind="ssn">{uploadedSsnLast4}</PersonalText>) for this worker from now on.
+                          ) : null} is wrong. Use the SSN in this file (<PersonalText kind="ssn">{uploadedSsn}</PersonalText>) for this worker from now on.
                         </p>
                         <p className="text-muted-foreground">
-                          Choosing this posts these hours to <strong>{row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}</strong>, saves the uploaded SSN (<strong><PersonalText kind="ssn">{row.ssnMasked}</PersonalText></strong>) as Reported SSN (unconfirmed), records your name and the time you confirmed on the review item and this worker's log, and opens a fund review item ("Which SSN is right?").
+                          Choosing this posts these hours to <strong>{row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}</strong>, records your name and the time you confirmed on the review item and this worker's log, and sends the uploaded SSN (<strong><PersonalText kind="ssn">{uploadedSsn}</PersonalText></strong>) to the fund for review ("Which SSN is right?").
                         </p>
                         {row.earlierUploads && row.earlierUploads.length > 0 && (
                           <div className="text-xs text-muted-foreground space-y-1" data-testid={`earlier-uploads-${id}`}>
                             <p className="font-medium">
                               Earlier uploads from your organization reporting {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}
-                              {row.target?.ssnLast4 ? (
+                              {targetSsn ? (
                                 <>
-                                  {" (SSN ending "}
-                                  <PersonalText kind="ssn">{row.target.ssnLast4}</PersonalText>
+                                  {" (SSN "}
+                                  <PersonalText kind="ssn">{targetSsn}</PersonalText>
                                   {")"}
                                 </>
                               ) : null}:
@@ -1107,7 +1120,7 @@ function RowPanel({
                           onClick={() => onAct(id, "acknowledge_a")}
                           data-testid={`button-acknowledge-a-${id}`}
                         >
-                          <UserCheck className="mr-2 h-4 w-4" /> The SSN on file is wrong — use ending <PersonalText kind="ssn">{uploadedSsnLast4}</PersonalText> for {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}
+                          <UserCheck className="mr-2 h-4 w-4" /> The SSN in Sirius is wrong — use <PersonalText kind="ssn">{uploadedSsn}</PersonalText> for {row.target?.name ? <PersonalText kind="name">{row.target.name}</PersonalText> : "this worker"}
                         </Button>
                       </div>
                     )}
