@@ -6,9 +6,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ hasPermission: () => false }),
-}));
 vi.mock("@/lib/queryClient", () => ({
   queryClient: { invalidateQueries: vi.fn() },
   apiRequest: vi.fn(),
@@ -211,14 +208,19 @@ describe("VerifyNewWorkers employer row UI", () => {
     expect(card0Text.match(/Contact the fund/g)?.length).toBe(1);
   });
 
-  it("does not render the employer contact line in staff view", async () => {
+  it("renders the unified employer UI with no staff action panel or settings link", async () => {
     await renderStep(makeStepData({
-      viewer: "staff",
-      rows: [makeRow({ rowIndex: 0, options: ["attach", "create", "ssn_changed"] })],
+      fundContact: { phone: null, email: null },
+      rows: [makeRow({ rowIndex: 0, options: ["fix_file"] })],
     }));
 
-    expect(container.querySelector('[data-testid="fund-contact-0"]')).toBeNull();
-    expect(container.querySelector('[data-testid="staff-actions-0"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="staff-actions-0"]')).toBeNull();
+    expect(container.querySelector('[data-testid="link-duplicate-worker-uploads-settings"]')).toBeNull();
+    expect(container.querySelector('[data-testid="badge-mode"]')?.textContent).toBe("Stop and resolve");
+    expect(container.querySelector('[data-testid="employer-progress-bar"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="fund-contact-0"]')?.textContent).toBe(
+      "Contact the fund and mention Row 1 of this upload.",
+    );
   });
 });
 
@@ -366,69 +368,6 @@ describe("VerifyNewWorkers Mask Mode", () => {
     expect(container.querySelector('[data-testid="impact-hours-0"]')?.textContent).toBe("143.5 hours for Nov 2026 go to Michael Alvarez");
     expect(container.querySelector('[data-testid="option-acknowledge-a-0"]')?.textContent).toContain("Michael Alvarez, SSN ending 1112");
     expect(container.querySelector('[data-testid="row-automatic-2"]')?.textContent).toContain("Elena Torres (***-**-4455)");
-  });
-
-  it("masks staff candidate worker fields individually and masks embedded other SSN-holder names in reasons and follow-up", async () => {
-    const staffData = makeStepData({
-      viewer: "staff",
-      rows: [
-        makeRow({
-          rowIndex: 0,
-          options: ["attach", "create", "ssn_changed"],
-          reasons: ["Reported SSN belongs to another worker (Ana Ruiz)"],
-          reasonParts: [[{ text: "Reported SSN belongs to another worker (" }, { text: "Ana Ruiz", kind: "name" }, { text: ")" }]],
-          impact: {
-            ...makeRow().impact,
-            followUp: "Opens a Worker Identity Review item: Reported SSN belongs to another worker (Ana Ruiz).",
-            followUpParts: [
-              { text: "Opens a Worker Identity Review item: " },
-              { text: "Reported SSN belongs to another worker (" },
-              { text: "Ana Ruiz", kind: "name" },
-              { text: ")" },
-              { text: "." },
-            ],
-          },
-          workers: [
-            { workerId: "w-1", name: "Michael Alvarez", ssnLast4: "1112", siriusId: "4242", birthDate: "1985-03-02" },
-            { workerId: "w-2", name: null, ssnLast4: "9876", siriusId: null, birthDate: null },
-          ],
-        }),
-      ],
-    });
-
-    await renderStep(staffData, "on");
-
-    // Embedded other SSN-holder name masked in both reasons and follow-up.
-    expect(container.querySelector('[data-testid="list-reasons-0"]')?.textContent).toBe(
-      "Reported SSN belongs to another worker (A** R***)",
-    );
-    expect(container.querySelector('[data-testid="impact-followup-0"]')?.textContent).toBe(
-      "Opens a Worker Identity Review item: Reported SSN belongs to another worker (A** R***).",
-    );
-
-    // Staff candidate buttons mask each field individually while preserving labels.
-    const attach1 = container.querySelector('[data-testid="button-attach-0-w-1"]')?.textContent?.trim();
-    expect(attach1).toBe("Attach to M****** A****** · SSN ending 1*** · ID 4*** · born 1***-**-**");
-    const ssnChanged1 = container.querySelector('[data-testid="button-ssn-changed-0-w-1"]')?.textContent?.trim();
-    expect(ssnChanged1).toBe("SSN changed: M****** A****** · SSN ending 1*** · ID 4*** · born 1***-**-** (no document)");
-    const uploadSsn1 = container.querySelector('[data-testid="button-staff-upload-ssn-0-w-1"]')?.textContent?.trim();
-    expect(uploadSsn1).toBe("SSN changed: M****** A****** · SSN ending 1*** · ID 4*** · born 1***-**-**, upload SSN document");
-
-    // Unnamed worker fallback stays unmasked.
-    const attach2 = container.querySelector('[data-testid="button-attach-0-w-2"]')?.textContent?.trim();
-    expect(attach2).toBe("Attach to Unnamed worker · SSN ending 9***");
-
-    // Turning Mask Mode OFF restores all staff candidate fields and embedded names.
-    await act(async () => root.unmount());
-    root = createRoot(container);
-    await renderStep(staffData, "off");
-
-    expect(container.querySelector('[data-testid="list-reasons-0"]')?.textContent).toBe(
-      "Reported SSN belongs to another worker (Ana Ruiz)",
-    );
-    expect(container.querySelector('[data-testid="button-attach-0-w-1"]')?.textContent?.trim()).toBe(
-      "Attach to Michael Alvarez · SSN ending 1112 · ID 4242 · born 1985-03-02",
-    );
   });
 
   it("produces no implicit Vite personal-display rewrites or double-masking on VerifyNewWorkers.tsx", () => {

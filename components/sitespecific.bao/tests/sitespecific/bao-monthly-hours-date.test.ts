@@ -1,12 +1,6 @@
 import * as XLSX from "xlsx";
 import { describe, expect, it, vi } from "vitest";
 
-const uploadModeRef = vi.hoisted(() => ({ mode: "post_and_flag" as "post_and_flag" | "stop_and_resolve" | null }));
-vi.mock("../../server/plugins/wizards/engine/types/bao-verify-workers", async (original) => {
-  const real = await original<any>();
-  return { ...real, currentVerifyMode: async () => uploadModeRef.mode };
-});
-
 import { FeedWizard } from "../../../../server/plugins/wizards/engine/feed";
 import { storage } from "../../../../server/storage/index";
 import { parseFileToRows } from "../../../../server/plugins/wizards/feed-upload-rows";
@@ -122,37 +116,21 @@ describe("placeholder and future DOB validation (F3, F4)", () => {
   });
 
   it.each(["1900-01-01", "1900-12-31", "2099-05-01"])(
-    "produces a blocking validation error for %s in stop_and_resolve",
+    "always produces a blocking validation error for %s",
     async (dob) => {
-      uploadModeRef.mode = "stop_and_resolve";
       const wizard = new BaoMonthlyHoursWizard();
       const errors = await wizard.validateRow({ dateOfBirth: dob }, 0, "create");
       expect(errors.some((e) => e.field === "dateOfBirth" && e.message === DOB_PLACEHOLDER_OR_FUTURE_MESSAGE)).toBe(true);
     },
   );
 
-  it("allows 1901-01-01 in stop_and_resolve", async () => {
-    uploadModeRef.mode = "stop_and_resolve";
+  it("allows 1901-01-01", async () => {
     const wizard = new BaoMonthlyHoursWizard();
     const errors = await wizard.validateRow({ dateOfBirth: "1901-01-01" }, 0, "create");
     expect(errors.some((e) => e.field === "dateOfBirth")).toBe(false);
   });
 
-  it.each(["post_and_flag", null] as const)(
-    "does not produce a blocking error for placeholder or future DOB when mode is %s",
-    async (mode) => {
-      uploadModeRef.mode = mode;
-      const wizard = new BaoMonthlyHoursWizard();
-      const placeholderErrors = await wizard.validateRow({ dateOfBirth: "1900-01-01" }, 0, "create");
-      const boundaryErrors = await wizard.validateRow({ dateOfBirth: "1900-12-31" }, 1, "create");
-      const futureErrors = await wizard.validateRow({ dateOfBirth: "2099-05-01" }, 2, "create");
-      expect(placeholderErrors.some((e) => e.field === "dateOfBirth")).toBe(false);
-      expect(boundaryErrors.some((e) => e.field === "dateOfBirth")).toBe(false);
-      expect(futureErrors.some((e) => e.field === "dateOfBirth")).toBe(false);
-    },
-  );
-
-  it("handles F3 (1/1/1900) in both .xlsx (serial 1) and .csv across post_and_flag and stop_and_resolve", async () => {
+  it("rejects F3 (1/1/1900) in both .xlsx (serial 1) and .csv", async () => {
     // Build a real .xlsx buffer where 1/1/1900 is stored as Excel serial 1
     const ws = XLSX.utils.aoa_to_sheet([
       ["DOB"],
@@ -193,27 +171,12 @@ describe("placeholder and future DOB validation (F3, F4)", () => {
     vi.spyOn(storage.wizards, "getById").mockResolvedValue({ id: "wiz-f3", entityId: "emp-f3", data: {} } as any);
     vi.spyOn(storage.wizards, "mergeData").mockResolvedValue({ id: "wiz-f3" } as any);
     for (const rawDob of [xlsxRows[1][0], csvRows[1][0]]) {
-      // stop_and_resolve: blocking error on dateOfBirth, no dobWarnings
-      uploadModeRef.mode = "stop_and_resolve";
       const stopWizard = new F3ValidationHarness([{ dateOfBirth: rawDob }]);
       const stopResults = await stopWizard.validateFeedData("wiz-f3", 100, undefined, "run-stop");
       expect(
         stopResults.errors.some((e) => e.field === "dateOfBirth" && e.message === DOB_PLACEHOLDER_OR_FUTURE_MESSAGE),
       ).toBe(true);
       expect(stopResults.dobWarnings ?? []).toHaveLength(0);
-
-      // post_and_flag: non-blocking placeholder warning surfaced in results.dobWarnings
-      uploadModeRef.mode = "post_and_flag";
-      const flagWizard = new F3ValidationHarness([{ dateOfBirth: rawDob }]);
-      const flagResults = await flagWizard.validateFeedData("wiz-f3", 100, undefined, "run-flag");
-      expect(flagResults.errors.some((e) => e.field === "dateOfBirth")).toBe(false);
-      expect(flagResults.dobWarnings).toEqual([
-        expect.objectContaining({
-          rowIndex: 0,
-          value: "1900-01-01",
-          message: DOB_PLACEHOLDER_OR_FUTURE_MESSAGE,
-        }),
-      ]);
     }
   });
 });

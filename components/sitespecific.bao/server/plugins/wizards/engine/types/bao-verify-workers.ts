@@ -15,7 +15,7 @@
  * SSN last 4 and staff reasons are added per viewer when the step's data is
  * read. Never the row's SSN digits: Process re-reads them from the file.
  */
-import { getWorkerMatchSettings, getWorkerMatchSettingsSync } from "../../../../../../worker.duplicates/server/services/worker-match/settings";
+import { HARDCODED_WORKER_MATCH_SETTINGS } from "../../../../../../worker.duplicates/server/services/worker-match/settings";
 import type { AltSsnKind, AltTaxIdSubtype, WorkerMatchUploadMode } from "@shared/worker-identity";
 
 export const VERIFY_SCAN_VERSION = 3;
@@ -24,13 +24,13 @@ export type VerifyMode = WorkerMatchUploadMode | null;
 export type VerifyScenario = "A" | "B" | "C" | "D" | "exact" | "new_worker";
 export type VerifyLevel = "strong" | "medium";
 
-/** The upload mode now (fresh read; also primes the sync cache). */
+/** The upload mode (hardcoded to stop_and_resolve). */
 export async function currentVerifyMode(): Promise<VerifyMode> {
-  return (await getWorkerMatchSettings()).uploadMode ?? null;
+  return HARDCODED_WORKER_MATCH_SETTINGS.uploadMode;
 }
 
 export function currentVerifyModeSync(): VerifyMode {
-  return getWorkerMatchSettingsSync().uploadMode ?? null;
+  return HARDCODED_WORKER_MATCH_SETTINGS.uploadMode;
 }
 
 /** What Process does with a row's worker. The SSN value is re-read from the file. */

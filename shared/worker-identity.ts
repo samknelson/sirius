@@ -171,12 +171,3 @@ export type WorkerMatchUploadMode = (typeof WORKER_MATCH_UPLOAD_MODES)[number];
 
 export const WORKER_MATCH_STOP_LEVELS = ["strong", "medium"] as const;
 export type WorkerMatchStopLevel = (typeof WORKER_MATCH_STOP_LEVELS)[number];
-
-/** Variable names of the admin-only upload settings. */
-export const WORKER_MATCH_SETTING_VARIABLES = {
-  uploadMode: "workerMatch.uploadMode",
-  stopLevels: "workerMatch.stopLevels",
-  allowInvalidTaxId: "workerMatch.allowInvalidTaxId",
-  fundContactPhone: "workerMatch.fundContactPhone",
-  fundContactEmail: "workerMatch.fundContactEmail",
-} as const;

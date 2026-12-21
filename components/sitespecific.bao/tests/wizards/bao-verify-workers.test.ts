@@ -1,28 +1,17 @@
 /**
  * BAO monthly hours Verify Workers, v2 (duplicate workers v2, sections 3–5):
- * no row is held; post_and_flag posts every row under its provisional
- * decision; stop_and_resolve refuses Process until stopped rows are resolved;
- * unset mode keeps today's behaviour. Employers never see a worker they do
- * not report. No database: storage, settings and permissions are stubbed;
- * match scores come from the real match library.
+ * upload handling is hardcoded to stop_and_resolve with stopLevels
+ * ["strong", "medium"] and allowInvalidTaxId: false; all users see the
+ * unified employer-scoped view and follow employer submit rules.
+ * No database: storage is stubbed; match scores come from the real match library.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const env = vi.hoisted(() => ({ mode: "post_and_flag" as string | null, staff: false }));
 const fx = vi.hoisted(() => ({ storage: null as any }));
 const storageLoggerInfo = vi.hoisted(() => vi.fn());
 vi.mock("../../../../server/logger", () => ({
   storageLogger: { info: storageLoggerInfo, error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
   logger: { info: vi.fn(), error: vi.fn(), warn: vi.fn(), debug: vi.fn() },
-}));
-vi.mock("../../../worker.duplicates/server/services/worker-match/settings", async (original) => {
-  const real = await original<any>();
-  const current = () => ({ ...real.DEFAULT_WORKER_MATCH_SETTINGS, uploadMode: env.mode,
-    fundContactPhone: "555-0100", fundContactEmail: "fund@example.org" });
-  return { ...real, getWorkerMatchSettings: async () => current(), getWorkerMatchSettingsSync: () => current() };
-});
-vi.mock("../../../../server/services/access-policy-evaluator", () => ({
-  checkAccessInline: async (_req: unknown, policy: string) => ({ granted: policy === "staff" && env.staff }),
 }));
 vi.mock("../../../../server/modules/masquerade", () => ({
   getEffectiveUser: async () => ({
@@ -154,39 +143,26 @@ async function scan(storage: any, rows = [keyingRow], data: Record<string, unkno
 }
 
 beforeEach(() => {
-  env.mode = "post_and_flag";
-  env.staff = false;
   uploadEntityAttachment.mockClear();
   storageLoggerInfo.mockClear();
 });
 
-describe("post_and_flag", () => {
-  it("posts a Scenario A row to the matched worker, never holds it, and shows its impact", async () => {
+describe("hardcoded settings and older-mode scans", () => {
+  it("prompts for re-verification when an existing scan was made under an older mode", async () => {
     const storage = makeStorage();
     const { step, data } = await scan(storage);
-    const row = data.verifyNewWorkers.rows[0];
-    expect(row).toMatchObject({ scenario: "A", stops: false, openReview: true,
-      provisional: { action: "attach", workerId: MICHAEL.id, recordSystemId: { kind: "reported_unconfirmed" } } });
-    // No SSN digits of the row (beyond the last 4) are stored in the wizard.
-    expect(JSON.stringify(data)).not.toContain("199111113");
-    // Review items open at Process in this mode.
-    expect(storage.workerIdentityReview.upsertOpenForRow).not.toHaveBeenCalled();
-    expect(verifyProcessBlocker(data, "post_and_flag")).toBeUndefined();
-    expect(planRow(data, 0)).toMatchObject({ action: "use", workerId: MICHAEL.id });
+    const oldPostAndFlag = structuredClone(data);
+    oldPostAndFlag.verifyNewWorkers.mode = "post_and_flag";
+    expect(verifyProcessBlocker(oldPostAndFlag)).toMatch(/setting changed/);
+    const view = (await step.getData!(ctxFor(storage, oldPostAndFlag))) as any;
+    expect(view.modeChanged).toBe(true);
+    expect(view.mode).toBe("stop_and_resolve");
+    await expect(step.submit!(ctxFor(storage, oldPostAndFlag, { rowIndex: 0, action: "acknowledge_a" })))
+      .rejects.toMatchObject({ status: 400, message: expect.stringMatching(/setting changed/) });
 
-    const view = (await step.getData!(ctxFor(storage, data))) as any;
-    const shown = view.rows[0];
-    expect(shown.scenarioLabel).toBe("Scenario A: apparent SSN keying error");
-    expect(shown.employerNote).toBe("We matched this row to an existing worker. The fund may follow up.");
-    expect(shown.impact.workerRecord).toContain("Adds Reported SSN ending 1113 as an alternate ID");
-    expect(shown.impact.hours).toBe("143.5 hours for Nov 2026 go to an existing worker");
-    expect(shown.impact.benefits).toContain("Dec 2026");
-    expect(shown.impact.employerBalance).toBe("$286.99 billed now. Same as if this row had matched exactly.");
-    expect(view.summary).toMatchObject({ flaggedRows: 1, byScenario: { A: 1 }, hours: 143.5, dollars: "286.99", blockingRows: 0 });
-    // The employer does not report Michael: nothing names him.
-    const text = JSON.stringify(view);
-    for (const leak of ["Michael Alvarez", "1112", MICHAEL.siriusId]) expect(text).not.toContain(leak);
-    expect(shown.options).toEqual([]);
+    const oldNull = structuredClone(data);
+    oldNull.verifyNewWorkers.mode = null;
+    expect(verifyProcessBlocker(oldNull)).toMatch(/setting changed/);
   });
 
   it("says an ECHP row's amount depends on the worker", async () => {
@@ -198,21 +174,28 @@ describe("post_and_flag", () => {
   });
 });
 
-describe("stop_and_resolve", () => {
-  beforeEach(() => { env.mode = "stop_and_resolve"; });
-
-  it("stops the row with an Employer-is-waiting review item and refuses Process", async () => {
+describe("stop_and_resolve (hardcoded)", () => {
+  it("stops the row with an Employer-is-waiting review item, hides unreported worker identity, and refuses Process", async () => {
     const storage = makeStorage();
     const { step, data } = await scan(storage);
+    expect(data.verifyNewWorkers.mode).toBe("stop_and_resolve");
+    expect(JSON.stringify(data)).not.toContain("199111113");
     expect(storage.workerIdentityReview.upsertOpenForRow).toHaveBeenCalledWith(expect.objectContaining({
       rowIndex: 0, employerWaiting: true, scenario: "A" }));
-    expect(verifyProcessBlocker(data, "stop_and_resolve")).toMatch(/stopped in Verify Workers/);
+    expect(verifyProcessBlocker(data)).toMatch(/stopped in Verify Workers/);
     expect(planRow(data, 0)).toMatchObject({ action: "block" });
     const view = (await step.getData!(ctxFor(storage, data))) as any;
-    // Not reported: fix the file only (no contact_fund option).
+    expect(view.viewer).toBe("employer");
+    // Not reported: fix the file only, no name/SSN leak.
     expect(view.rows[0].options).toEqual(["fix_file"]);
     expect(view.rows[0].impact.stop?.resolve).toBe("Fix the file and upload it again.");
-    expect(view.fundContact).toEqual({ phone: "555-0100", email: "fund@example.org" });
+    expect(view.fundContact).toEqual({ phone: null, email: null });
+    expect(view.rows[0].impact.hours).toBe("143.5 hours for Nov 2026 go to an existing worker");
+    expect(view.rows[0].impact.benefits).toContain("Dec 2026");
+    expect(view.rows[0].impact.employerBalance).toBe("$286.99 billed now. Same as if this row had matched exactly.");
+    expect(view.summary).toMatchObject({ flaggedRows: 1, byScenario: { A: 1 }, hours: 143.5, dollars: "286.99", blockingRows: 1 });
+    const text = JSON.stringify(view);
+    for (const leak of ["Michael Alvarez", "1112", MICHAEL.siriusId]) expect(text).not.toContain(leak);
     await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "attach", workerId: MICHAEL.id })))
       .rejects.toMatchObject({ status: 403 });
     await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" })))
@@ -405,10 +388,9 @@ describe("stop_and_resolve", () => {
     for (const { row } of cases) {
       const storage = makeStorage();
       const { step, data } = await scan(storage, [row]);
-      expect(data.verifyNewWorkers.rows[0]).toMatchObject({ scenario: "new_worker", level: "medium" });
+      // Hardcoded stopLevels includes both strong and medium, so medium stops automatically.
+      expect(data.verifyNewWorkers.rows[0]).toMatchObject({ scenario: "new_worker", level: "medium", stops: true });
       expect(data.verifyNewWorkers.rows[0].nearSsnMatch).toBeUndefined();
-      // Simulate stopLevels including medium so the row stops in stop_and_resolve.
-      data.verifyNewWorkers.rows[0].stops = true;
       const view = (await step.getData!(ctxFor(storage, data))) as any;
       expect(view.rows[0].options).toEqual(["fix_file", "create_new_possible_dup"]);
       expect(view.rows[0].options).not.toContain("contact_fund");
@@ -431,9 +413,9 @@ describe("stop_and_resolve", () => {
       expect(data.verifyNewWorkers.rows[0]).toMatchObject({
         scenario: "new_worker",
         level,
+        stops: true,
         nearSsnMatch: true,
       });
-      data.verifyNewWorkers.rows[0].stops = true;
       const view = (await step.getData!(ctxFor(storage, data))) as any;
       expect(view.rows[0].options).toEqual(["fix_file"]);
       expect(view.rows[0].options).not.toContain("contact_fund");
@@ -506,24 +488,15 @@ describe("stop_and_resolve", () => {
   });
 });
 
-describe("upload mode unset (production)", () => {
-  it("only warns: no review items, no blocker, rows post as before", async () => {
-    env.mode = null;
-    const storage = makeStorage();
-    const { data } = await scan(storage);
-    expect(storage.workerIdentityReview.upsertOpenForRow).not.toHaveBeenCalled();
-    expect(verifyProcessBlocker(data, null)).toBeUndefined();
-    expect(planRow(data, 0)).toMatchObject({ action: "warn" });
-  });
-});
-
 describe("Process side effects", () => {
   it("an alternate ID already on another worker sends the row to review instead of failing", async () => {
     const storage = makeStorage();
     fx.storage = storage;
+    storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([MICHAEL.id]));
     storage.workerSsnIdentity.recordSystemId.mockResolvedValue({ ok: false, reason: "held_by_other_worker" } as any);
-    const { data } = await scan(storage);
-    const plan = planRow(data, 0) as any;
+    const { step, data } = await scan(storage);
+    await step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "acknowledge_a" }));
+    const plan = planRow(saved(storage), 0) as any;
     const problems = await applyVerifySideEffects(plan, { workerId: MICHAEL.id, rowIndex: 0, row: keyingRow,
       wizardId: "wiz-1", employerId: EMPLOYER, isNewWorker: false });
     expect(problems[0]).toMatch(/already on another worker's record/);
@@ -535,25 +508,28 @@ describe("Process side effects", () => {
   });
 });
 
-describe("staff decisions", () => {
-  it("a staff create on a row whose SSN another worker holds never posts to that worker", async () => {
-    // Scenario D shape: Michael's own SSN, different name.
+describe("unified employer submit rules and impact refresh", () => {
+  it("refuses staff-only overrides (attach, same_file_row, non-stopped rows)", async () => {
     const storage = makeStorage();
+    // Scenario D (non-stopped) row.
     const row = { ...keyingRow, ssn: "199-11-1112", firstName: "Mike" };
     const { step, data } = await scan(storage, [row]);
-    env.staff = true;
-    await step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" }));
-    const decided = saved(storage);
-    expect(planRow(decided, 0)).toMatchObject({ action: "create", withoutSsn: true });
+    await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" })))
+      .rejects.toMatchObject({ status: 403 });
+    await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "attach", workerId: MICHAEL.id })))
+      .rejects.toMatchObject({ status: 403 });
+    await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "same_file_row" })))
+      .rejects.toMatchObject({ status: 403 });
   });
 
-  it("refreshes the row's impact figures when a decision moves the row", async () => {
+  it("refreshes the row's impact figures when a decision moves the row or is resolved via review list", async () => {
     const storage = makeStorage();
+    storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([MICHAEL.id]));
+    const diffSsnRow = { ...keyingRow, ssn: "534-12-9876" };
     let billed = "286.99";
-    const step = buildVerifyStep(makeEngine([keyingRow], { billed: () => billed }));
+    const step = buildVerifyStep(makeEngine([diffSsnRow], { billed: () => billed }));
     const first = (await step.run!(ctxFor(storage, { launchArguments: { year: 2026, month: 11 } }))) as any;
     const data = { launchArguments: { year: 2026, month: 11 }, ...first.data };
-    env.staff = true;
     billed = "100.00";
     await step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" }));
     const out = { data: saved(storage) };
@@ -570,11 +546,14 @@ describe("staff decisions", () => {
 describe("saving decisions", () => {
   it("decisions on two rows saved from the same page both survive", async () => {
     const storage = makeStorage();
-    const rows = [keyingRow, { ...keyingRow, ssn: "199-11-1112", firstName: "Mike" }];
+    storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([MICHAEL.id]));
+    const rows = [
+      keyingRow,
+      { ...keyingRow, ssn: "534-12-9876" },
+    ];
     const { step, data } = await scan(storage, rows);
-    env.staff = true;
     // Both requests start from the page's (same, stale) copy of the upload.
-    await step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" }));
+    await step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "acknowledge_a" }));
     await step.submit!(ctxFor(storage, data, { rowIndex: 1, action: "create" }, { keepStore: true }));
     expect(Object.keys(saved(storage).newWorkerDecisions).sort()).toEqual(["0", "1"]);
     expect(storage.wizards.lockForUpdate).toHaveBeenCalledTimes(2);
@@ -582,11 +561,11 @@ describe("saving decisions", () => {
 
   it("refuses a decision when Verify Workers ran again meanwhile", async () => {
     const storage = makeStorage();
+    storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([MICHAEL.id]));
     const { step, data } = await scan(storage);
-    env.staff = true;
     ctxFor(storage, data);
     storage.wizards.store.data = { ...data, verifyNewWorkers: { ...(data as any).verifyNewWorkers, completedAt: "later" } };
-    await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" }, { keepStore: true })))
+    await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "acknowledge_a" }, { keepStore: true })))
       .rejects.toMatchObject({ status: 400, message: expect.stringMatching(/ran again/) });
   });
 });
@@ -600,15 +579,20 @@ describe("round 1 duplicate-matching fixes", () => {
     const row = data.verifyNewWorkers.rows[0];
     expect(row).toMatchObject({
       scenario: "B",
+      stops: true,
       openReview: true,
       reviewReason: "New SSN reported for this worker: SSN changed or a different person?",
       provisional: { action: "attach", workerId: MICHAEL.id, recordSystemId: { kind: "reported_unconfirmed" } },
     });
-    env.staff = true;
     const view = (await step.getData!(ctxFor(storage, data))) as any;
     expect(view.rows[0].scenarioLabel).toBe("Scenario B: Possible changed SSN");
 
-    const plan = planRow(data, 0) as any;
+    // Once resolved via Worker Identity Review (confirmed), Process opens the review with the preserved title.
+    storage.reviewItems.get("review-1").status = "confirmed";
+    storage.wizards.store.data = structuredClone(data);
+    const { reconcileResolvedReviews } = await import("../../server/plugins/wizards/plugins/bao-verify-step");
+    const reconciled = await reconcileResolvedReviews({ storage, wizardId: "wiz-1" } as any, { data });
+    const plan = planRow(reconciled, 0) as any;
     await applyVerifySideEffects(plan, {
       workerId: MICHAEL.id, rowIndex: 0, row: diffSsnRow,
       wizardId: "wiz-1", employerId: EMPLOYER, isNewWorker: false,
@@ -622,7 +606,7 @@ describe("round 1 duplicate-matching fixes", () => {
     }));
   });
 
-  it("B3 refusal returns mergeUrl and does NOT upload a stray SSN document", async () => {
+  it("B3 hard reject refuses SSN document upload and does NOT upload a stray SSN document", async () => {
     const OTHER = { id: "worker-ana", given: "Ana", middle: null, family: "Ruiz", displayName: "Ana Ruiz",
       ssn: "523456789", birthDate: "1979-01-01", siriusId: "9999" };
     const storage = makeStorage();
@@ -635,25 +619,17 @@ describe("round 1 duplicate-matching fixes", () => {
       return m;
     });
     const { step, data } = await scan(storage, [row]);
-    env.staff = true;
     await expect(step.submit!(ctxFor(storage, data, {}, {
       file: { originalname: "card.pdf", mimetype: "application/pdf", size: 3, buffer: Buffer.from("pdf") },
       req: { session: {}, user: {}, body: { rowIndex: "0", workerId: MICHAEL.id } },
     }))).rejects.toMatchObject({
-      status: 400,
-      message: expect.stringMatching(/another worker/),
-      details: expect.objectContaining({
-        code: "ssn_belongs_to_other_worker",
-        workerId: MICHAEL.id,
-        conflictingWorkerId: OTHER.id,
-        mergeUrl: `/workers/merge?keep=${MICHAEL.id}&remove=${OTHER.id}`,
-      }),
+      status: 403,
+      message: expect.stringMatching(/fixed in your file/),
     });
     expect(uploadEntityAttachment).not.toHaveBeenCalled();
   });
 
   it("matched Scenario C on a worker with a valid SSN does not stop in stop_and_resolve and keeps SSN on file (C1-C6)", async () => {
-    env.mode = "stop_and_resolve";
     const storage = makeStorage();
     const itinRow = { ...keyingRow, ssn: "912-70-1234" };
     const { step, data } = await scan(storage, [itinRow]);
@@ -665,15 +641,14 @@ describe("round 1 duplicate-matching fixes", () => {
       reviewReason: "Employer reported an invalid SSN for this worker",
       provisional: { action: "attach", workerId: MICHAEL.id, recordSystemId: { kind: "alt_tax_id", subtype: "itin" } },
     });
-    expect(verifyProcessBlocker(data, "stop_and_resolve")).toBeUndefined();
-    env.staff = true;
+    expect(verifyProcessBlocker(data)).toBeUndefined();
     const view = (await step.getData!(ctxFor(storage, data))) as any;
     expect(view.rows[0].impact.workerRecord.join(". ")).toContain(
       "Worker's SSN on file is kept. The reported number is saved as an alternate tax ID",
     );
   });
 
-  it("cross-employer Scenario D opens a fund review item and keeps the employer panel minimal (H1)", async () => {
+  it("cross-employer Scenario D opens a fund review item and keeps the panel minimal for all users (H1)", async () => {
     const storage = makeStorage();
     // Employer has NOT reported Michael (default workersReportedByEmployer returns empty set).
     const crossRow = { ...keyingRow, ssn: "199-11-1112", firstName: "Mike" };
@@ -685,90 +660,78 @@ describe("round 1 duplicate-matching fixes", () => {
       stops: false,
     });
 
-    // Employer view: minimal panel, no alias-saving details, no internal review reason.
-    env.staff = false;
-    const empView = (await step.getData!(ctxFor(storage, data))) as any;
-    expect(empView.rows[0].minimalEmployerPanel).toBe(true);
-    expect(empView.rows[0].employerNote).toBe("We matched this row to an existing worker. The fund may follow up.");
-    expect(empView.rows[0].reasons).toEqual([]);
-    expect(empView.rows[0].impact.followUp).toBeNull();
-    expect(empView.rows[0].impact.workerRecord.join(" ")).not.toMatch(/another name/i);
-
-    // Staff view: full details including review reason and alias-saving line.
-    env.staff = true;
-    const staffView = (await step.getData!(ctxFor(storage, data))) as any;
-    expect(staffView.rows[0].minimalEmployerPanel).toBe(false);
-    expect(staffView.rows[0].reasons).toContain("SSN matches a worker this employer hasn't reported before, under a different name");
-    expect(staffView.rows[0].impact.workerRecord.join(" ")).toMatch(/another name/i);
+    const view = (await step.getData!(ctxFor(storage, data))) as any;
+    expect(view.viewer).toBe("employer");
+    expect(view.rows[0].minimalEmployerPanel).toBe(true);
+    expect(view.rows[0].employerNote).toBe("We matched this row to an existing worker. The fund may follow up.");
+    expect(view.rows[0].reasons).toEqual([]);
+    expect(view.rows[0].impact.followUp).toBeNull();
+    expect(view.rows[0].impact.workerRecord.join(" ")).not.toMatch(/another name/i);
   });
 });
 
 describe("hard rejects (B3 and D8) on Verify Workers", () => {
-  it("B3 is a hard reject in every upload mode with no expandable employer options and never attaches to Y or X", async () => {
+  it("B3 is a hard reject with no expandable options and never attaches to Y or X", async () => {
     const OTHER_X = { id: "worker-ana", given: "Ana", middle: null, family: "Ruiz", displayName: "Ana Ruiz",
       ssn: "523456789", birthDate: "1979-01-01", siriusId: "9999" };
-    for (const mode of [null, "post_and_flag", "stop_and_resolve"] as const) {
-      env.mode = mode;
-      env.staff = false;
-      const storage = makeStorage();
-      fx.storage = storage;
-      const row = { ...keyingRow, ssn: "523-45-6789" };
-      storage.workers.getWorkersBySSNs.mockResolvedValue(new Map([[OTHER_X.ssn, { id: OTHER_X.id }]]));
-      storage.workerIdentityReview.loadWorkerIdentities.mockImplementation(async (ids: string[]) => {
-        const m = new Map<string, any>();
-        if (ids.includes(MICHAEL.id)) m.set(MICHAEL.id, { workerId: MICHAEL.id, ...MICHAEL });
-        if (ids.includes(OTHER_X.id)) m.set(OTHER_X.id, { workerId: OTHER_X.id, ...OTHER_X });
-        return m;
-      });
-      storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([MICHAEL.id]));
+    const storage = makeStorage();
+    fx.storage = storage;
+    const row = { ...keyingRow, ssn: "523-45-6789" };
+    storage.workers.getWorkersBySSNs.mockResolvedValue(new Map([[OTHER_X.ssn, { id: OTHER_X.id }]]));
+    storage.workerIdentityReview.loadWorkerIdentities.mockImplementation(async (ids: string[]) => {
+      const m = new Map<string, any>();
+      if (ids.includes(MICHAEL.id)) m.set(MICHAEL.id, { workerId: MICHAEL.id, ...MICHAEL });
+      if (ids.includes(OTHER_X.id)) m.set(OTHER_X.id, { workerId: OTHER_X.id, ...OTHER_X });
+      return m;
+    });
+    storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([MICHAEL.id]));
 
-      const { step, data } = await scan(storage, [row]);
-      const scanRow = data.verifyNewWorkers.rows[0];
-      expect(scanRow).toMatchObject({
-        scenario: "B",
-        hardReject: true,
-        stops: true,
-        openReview: false,
-        provisional: { action: "reject", workerId: null, recordAlias: false, recordSystemId: null },
-      });
-      expect(planRow(data, 0)).toMatchObject({ action: "block" });
-      expect(verifyProcessBlocker(data, mode)).toBeTruthy();
+    const { step, data } = await scan(storage, [row]);
+    const scanRow = data.verifyNewWorkers.rows[0];
+    expect(scanRow).toMatchObject({
+      scenario: "B",
+      hardReject: true,
+      stops: true,
+      openReview: false,
+      provisional: { action: "reject", workerId: null, recordAlias: false, recordSystemId: null },
+    });
+    expect(planRow(data, 0)).toMatchObject({ action: "block" });
+    expect(verifyProcessBlocker(data)).toBeTruthy();
 
-      const empView = (await step.getData!(ctxFor(storage, data))) as any;
-      expect(empView.rows[0].hardReject).toBe(true);
-      expect(empView.rows[0].options).toEqual(["fix_file"]);
-      expect(JSON.stringify(empView)).not.toContain("Ana Ruiz");
-    }
+    const empView = (await step.getData!(ctxFor(storage, data))) as any;
+    expect(empView.rows[0].hardReject).toBe(true);
+    expect(empView.rows[0].options).toEqual(["fix_file"]);
+    expect(JSON.stringify(empView)).not.toContain("Ana Ruiz");
+    await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" })))
+      .rejects.toMatchObject({ status: 403 });
   });
 
-  it("D8 is a hard reject in every upload mode with no expandable employer options and never posts to X or saves an alias", async () => {
-    for (const mode of [null, "post_and_flag", "stop_and_resolve"] as const) {
-      env.mode = mode;
-      env.staff = false;
-      const storage = makeStorage();
-      fx.storage = storage;
-      const strangerRow = { ...keyingRow, ssn: "199-11-1112", firstName: "Patricia", lastName: "Lindqvist", dateOfBirth: "1971-11-30" };
-      const { step, data } = await scan(storage, [strangerRow]);
-      const scanRow = data.verifyNewWorkers.rows[0];
-      expect(scanRow).toMatchObject({
-        scenario: "D",
-        hardReject: true,
-        stops: true,
-        openReview: false,
-        provisional: { action: "reject", workerId: null, recordAlias: false, recordSystemId: null },
-      });
-      expect(planRow(data, 0)).toMatchObject({ action: "block" });
-      expect(verifyProcessBlocker(data, mode)).toBeTruthy();
+  it("D8 is a hard reject with no expandable options and never posts to X or saves an alias", async () => {
+    const storage = makeStorage();
+    fx.storage = storage;
+    const strangerRow = { ...keyingRow, ssn: "199-11-1112", firstName: "Patricia", lastName: "Lindqvist", dateOfBirth: "1971-11-30" };
+    const { step, data } = await scan(storage, [strangerRow]);
+    const scanRow = data.verifyNewWorkers.rows[0];
+    expect(scanRow).toMatchObject({
+      scenario: "D",
+      hardReject: true,
+      stops: true,
+      openReview: false,
+      provisional: { action: "reject", workerId: null, recordAlias: false, recordSystemId: null },
+    });
+    expect(planRow(data, 0)).toMatchObject({ action: "block" });
+    expect(verifyProcessBlocker(data)).toBeTruthy();
 
-      const empView = (await step.getData!(ctxFor(storage, data))) as any;
-      expect(empView.rows[0].hardReject).toBe(true);
-      expect(empView.rows[0].options).toEqual(["fix_file"]);
-    }
+    const empView = (await step.getData!(ctxFor(storage, data))) as any;
+    expect(empView.rows[0].hardReject).toBe(true);
+    expect(empView.rows[0].options).toEqual(["fix_file"]);
+    await expect(step.submit!(ctxFor(storage, data, { rowIndex: 0, action: "create" })))
+      .rejects.toMatchObject({ status: 403 });
   });
 });
 
 describe("structured display parts for Mask Mode", () => {
-  it("tags matched worker names, uploaded aliases, SSN endings, and other SSN-holder names while keeping plain strings identical", async () => {
+  it("tags reported worker names, uploaded aliases, and SSN endings while never leaking unreported or other SSN-holder names", async () => {
     const OTHER = {
       id: "worker-ana", given: "Ana", middle: null, family: "Ruiz", displayName: "Ana Ruiz",
       ssn: "523456789", birthDate: "1979-01-01", siriusId: "9999",
@@ -780,22 +743,18 @@ describe("structured display parts for Mask Mode", () => {
       if (ids.includes(OTHER.id)) m.set(OTHER.id, { workerId: OTHER.id, ...OTHER });
       return m;
     });
+    storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([MICHAEL.id]));
     const { step, data } = await scan(storage, [keyingRow]);
-    // Simulate a staff-visible row with alias, reported SSN, and other SSN holder reason.
     data.verifyNewWorkers.rows[0].firstName = "Mike";
     data.verifyNewWorkers.rows[0].provisional.recordAlias = true;
     data.verifyNewWorkers.rows[0].ssnWorkerId = OTHER.id;
     data.verifyNewWorkers.rows[0].reviewReason = "Reported SSN belongs to another worker";
 
-    env.staff = true;
-    const staffView = (await step.getData!(ctxFor(storage, data))) as any;
-    const row = staffView.rows[0];
-    expect(row.reasonParts[0]).toEqual([
-      { text: "Reported SSN belongs to another worker (" },
-      { text: "Ana Ruiz", kind: "name" },
-      { text: ")" },
-    ]);
-    expect(row.reasons[0]).toBe("Reported SSN belongs to another worker (Ana Ruiz)");
+    const reportedView = (await step.getData!(ctxFor(storage, data))) as any;
+    const row = reportedView.rows[0];
+    // Never embeds another worker's name in reasons or follow-up.
+    expect(row.reasons[0]).toBe("Reported SSN belongs to another worker");
+    expect(JSON.stringify(row)).not.toContain("Ana Ruiz");
     expect(row.impact.workerRecordParts).toEqual([
       [{ text: "Posts to " }, { text: "Michael Alvarez", kind: "name" }],
       [{ text: 'Saves "' }, { text: "Mike Alvarez", kind: "name" }, { text: '" as another name the worker is known by' }],
@@ -817,18 +776,11 @@ describe("structured display parts for Mask Mode", () => {
       { text: "'s eligibility for Dec 2026" },
     ]);
     expect(row.impact.benefits).toBe("Counts toward Michael Alvarez's eligibility for Dec 2026");
-    expect(row.impact.followUpParts).toEqual([
-      { text: "Opens a Worker Identity Review item: " },
-      { text: "Reported SSN belongs to another worker (" },
-      { text: "Ana Ruiz", kind: "name" },
-      { text: ")" },
-      { text: "." },
-    ]);
-    expect(row.impact.followUp).toBe("Opens a Worker Identity Review item: Reported SSN belongs to another worker (Ana Ruiz).");
 
-    // Employer who does not report Michael gets untagged generic labels and no other-holder leak.
-    env.staff = false;
-    const empView = (await step.getData!(ctxFor(storage, data))) as any;
+    // When the employer does not report Michael, generic labels are shown with no name leak.
+    const unreportedData = structuredClone(data);
+    unreportedData.verifyNewWorkers.rows[0].reportedWorkerIds = [];
+    const empView = (await step.getData!(ctxFor(storage, unreportedData))) as any;
     const empRow = empView.rows[0];
     expect(empRow.impact.hoursParts).toEqual([
       { text: "143.5 hours for Nov 2026 go to " },
@@ -844,8 +796,6 @@ describe("structured display parts for Mask Mode", () => {
   });
 
   it("Item 2: re-upload invalidates scan via inputHash while preserving decisions on untouched rows across shifted indexes", async () => {
-    env.mode = "stop_and_resolve";
-    env.staff = false;
     const storage = makeStorage();
     storage.workerIdentityReview.workersReportedByEmployer.mockResolvedValue(new Set([MICHAEL.id]));
     const rowA = { ssn: "199-11-1113", firstName: "Michael", lastName: "Alvarez", dateOfBirth: "1985-03-02", numberOfHours: "100", employmentStatus: "Active" };
@@ -888,8 +838,7 @@ describe("structured display parts for Mask Mode", () => {
     expect(rescannedData.newWorkerDecisions["0"]).toMatchObject({ kind: "acknowledge_a" });
   });
 
-  it("Item 1: detects duplicate new workers within the same file (Walter Twice, near SSN, Medium, twins, identical SSN, staff same_file_row & scale)", async () => {
-    env.mode = "stop_and_resolve";
+  it("Item 1: detects duplicate new workers within the same file (Walter Twice, near SSN, Medium, twins, identical SSN)", async () => {
     const storage = makeStorage();
     storage.workers.findWorkerMatchCandidates.mockResolvedValue([]);
 
@@ -899,7 +848,7 @@ describe("structured display parts for Mask Mode", () => {
     // 2. Near SSN (1 digit apart) -> fix file only.
     const near1 = { ssn: "211-33-4444", firstName: "Sam", lastName: "Near", dateOfBirth: "1990-02-02", numberOfHours: "50", employmentStatus: "Active" };
     const near2 = { ssn: "211-33-4445", firstName: "Sam", lastName: "Near", dateOfBirth: "1990-02-02", numberOfHours: "50", employmentStatus: "Active" };
-    // 3. Misspelled first name, same last name + DOB, unrelated SSNs -> Medium, offers create_new_possible_dup.
+    // 3. Misspelled first name, same last name + DOB, unrelated SSNs -> Medium, stops and offers create_new_possible_dup.
     const med1 = { ssn: "311-12-3456", firstName: "Jonathan", lastName: "Unique", dateOfBirth: "1987-09-09", numberOfHours: "60", employmentStatus: "Active" };
     const med2 = { ssn: "422-98-7654", firstName: "Jonathon", lastName: "Unique", dateOfBirth: "1987-09-09", numberOfHours: "60", employmentStatus: "Active" };
     // 4. Twins (different first names, same last name + DOB, unrelated SSNs) -> no flag.
@@ -923,9 +872,9 @@ describe("structured display parts for Mask Mode", () => {
     expect(flaggedByIdx.get(3)).toMatchObject({ scenario: "new_worker", stops: true, sameFileRow: 3, nearSsnMatch: true });
     expect(employerOptions(flaggedByIdx.get(3))).toEqual(["fix_file"]);
 
-    // Medium misspelled first name: row 5 flagged Medium, allows create_new_possible_dup.
+    // Medium misspelled first name: row 5 flagged Medium, stops automatically, allows create_new_possible_dup.
     expect(flaggedByIdx.has(4)).toBe(false);
-    expect(flaggedByIdx.get(5)).toMatchObject({ scenario: "new_worker", level: "medium", sameFileRow: 5 });
+    expect(flaggedByIdx.get(5)).toMatchObject({ scenario: "new_worker", level: "medium", stops: true, sameFileRow: 5 });
     expect(employerOptions(flaggedByIdx.get(5))).toEqual(["fix_file", "create_new_possible_dup"]);
 
     // Twins & identical SSN: neither flagged.
@@ -934,60 +883,18 @@ describe("structured display parts for Mask Mode", () => {
     expect(flaggedByIdx.has(8)).toBe(false);
     expect(flaggedByIdx.has(9)).toBe(false);
 
-    // Staff chooses "Same person as Row 1" on row 1 -> planRow returns same_file_row targeting index 0.
-    env.staff = true;
-    await step.submit!(ctxFor(storage, data, { rowIndex: 1, action: "same_file_row" }));
-    const afterSameFile = { ...data, ...saved(storage) };
-    expect(planRow(afterSameFile, 1)).toMatchObject({ action: "same_file_row", sameFileTargetRowIndex: 0 });
-    expect(afterSameFile.newWorkerDecisions["1"].sameFileTargetRowKey).toBeTruthy();
+    // Staff-only same_file_row action is refused in the unified employer flow.
+    await expect(step.submit!(ctxFor(storage, data, { rowIndex: 1, action: "same_file_row" })))
+      .rejects.toMatchObject({ status: 403 });
 
-    // Staff chooses "create" on row 5 -> records notDuplicateWithRowIndex: 4.
-    await step.submit!(ctxFor(storage, afterSameFile, { rowIndex: 5, action: "create" }));
-    const afterCreate = { ...afterSameFile, ...saved(storage) };
-    expect(planRow(afterCreate, 5)).toMatchObject({ action: "create", notDuplicateWithRowIndex: 4 });
-
-    // Re-upload with a new row inserted BEFORE Walter Twice -> pair shifts from (0,1) to (1,2)
-    // and sameFileTargetRowIndex remaps cleanly from 0 to 1.
-    const filler = { ssn: "811-44-5555", firstName: "Filler", lastName: "Above", dateOfBirth: "1991-03-03", numberOfHours: "20", employmentStatus: "Active" };
-    const shiftedRows = [filler, walter1, walter2];
-    const shiftedWizardData = { ...afterSameFile };
-    delete shiftedWizardData.verifyNewWorkers;
-    const shiftedStep = buildVerifyStep({
-      ...makeEngine(shiftedRows),
-      loadMappedRows: async () => ({
-        mappedRows: shiftedRows,
-        wizard: { id: "wiz-1", entityId: EMPLOYER, data: { launchArguments: { year: 2026, month: 11 }, ...shiftedWizardData } },
-      }),
-    } as any);
-    const shiftedOut = await shiftedStep.run!(ctxFor(storage, shiftedWizardData));
-    const shiftedRescanned = { ...shiftedWizardData, ...(shiftedOut?.data as any) };
-    expect(shiftedRescanned.newWorkerDecisions["2"]).toMatchObject({
-      kind: "same_file_row",
-      sameFileTargetRowIndex: 1,
-    });
-    expect(planRow(shiftedRescanned, 2)).toMatchObject({ action: "same_file_row", sameFileTargetRowIndex: 1 });
-
-    // Re-upload where the earlier Walter Twice row is edited (different SSN) -> pair decision is dropped.
-    const editedWalter1 = { ...walter1, ssn: "199-76-1818" };
-    const editedRows = [editedWalter1, walter2];
-    const editedWizardData = { ...afterSameFile };
-    delete editedWizardData.verifyNewWorkers;
-    const editedStep = buildVerifyStep({
-      ...makeEngine(editedRows),
-      loadMappedRows: async () => ({
-        mappedRows: editedRows,
-        wizard: { id: "wiz-1", entityId: EMPLOYER, data: { launchArguments: { year: 2026, month: 11 }, ...editedWizardData } },
-      }),
-    } as any);
-    const editedOut = await editedStep.run!(ctxFor(storage, editedWizardData));
-    const editedRescanned = { ...editedWizardData, ...(editedOut?.data as any) };
-    expect(editedRescanned.newWorkerDecisions["1"]).toBeUndefined();
+    // Medium possible duplicate (row 5) can be resolved with "create".
+    await step.submit!(ctxFor(storage, data, { rowIndex: 5, action: "create" }));
+    const afterCreate = { ...data, ...saved(storage) };
+    expect(planRow(afterCreate, 5)).toMatchObject({ action: "create", withoutSsn: false });
   });
 
-  it("Item 4: Incorrectly reported SSN with matching name+DOB offers confirm_incorrect_ssn (no review item); mismatch removes entry on staff create", async () => {
-    env.mode = "stop_and_resolve";
+  it("Item 4: Incorrectly reported SSN with matching name+DOB offers confirm_incorrect_ssn (no review item); mismatch offers fix_file only", async () => {
     const storage = makeStorage();
-    (storage as any).workerSsnIdentity = { removeSystemId: vi.fn(async () => true) };
 
     // 1. Agreeing name+DOB on Incorrectly reported SSN -> flagged, employer confirms -> no review item.
     const repeatTypo = { ssn: "199-11-1113", firstName: "Michael", lastName: "Alvarez", dateOfBirth: "1985-03-02", numberOfHours: "100", employmentStatus: "Active" };
@@ -998,7 +905,6 @@ describe("structured display parts for Mask Mode", () => {
         normalizeIdentity({ ...MICHAEL, altSsns: [{ kind: "incorrectly_reported", value: "199111113" }] }),
       ),
     }]);
-    env.staff = false;
     const { step, data } = await scan(storage, [repeatTypo]);
     const row = data.verifyNewWorkers.rows[0];
     expect(row).toMatchObject({ incorrectlyReportedConfirm: true, stops: true, openReview: false });
@@ -1016,7 +922,7 @@ describe("structured display parts for Mask Mode", () => {
       result: { action: "attach", workerId: MICHAEL.id, replaceSsn: false, recordSystemId: null },
     });
 
-    // 2. Disagreeing name+DOB on Incorrectly reported SSN -> opens staff review item; staff create removes the system ID.
+    // 2. Disagreeing name+DOB on Incorrectly reported SSN -> opens review item, fix_file only, refuses create.
     const differentPerson = { ssn: "199-11-1113", firstName: "Patricia", lastName: "Lindqvist", dateOfBirth: "1971-11-30", numberOfHours: "100", employmentStatus: "Active" };
     storage.workers.findWorkerMatchCandidates.mockImplementationOnce(async () => [{
       workerId: MICHAEL.id,
@@ -1030,12 +936,7 @@ describe("structured display parts for Mask Mode", () => {
     expect(row2).toMatchObject({ incorrectlyReportedMismatchWorkerId: MICHAEL.id, stops: true, openReview: true });
     expect(employerOptions(row2)).toEqual(["fix_file"]);
 
-    env.staff = true;
-    await step2.submit!(ctxFor(storage, data2, { rowIndex: 0, action: "create" }));
-    expect((storage as any).workerSsnIdentity.removeSystemId).toHaveBeenCalledWith({
-      workerId: MICHAEL.id,
-      kind: "incorrectly_reported",
-      value: "199111113",
-    });
+    await expect(step2.submit!(ctxFor(storage, data2, { rowIndex: 0, action: "create" })))
+      .rejects.toMatchObject({ status: 403 });
   });
 });
