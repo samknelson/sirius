@@ -226,7 +226,14 @@ export function createUserStorage(contactsStorage?: ContactsStorage): UserStorag
           }
         }
 
-        if (user && contactSync) {
+        // Only an identity change reaches the contact: a status or login update
+        // must not copy the account's name over the contact's.
+        const identityChanged = !!user && !!previousUser && (
+          previousUser.email !== user.email ||
+          previousUser.firstName !== user.firstName ||
+          previousUser.lastName !== user.lastName
+        );
+        if (identityChanged && contactSync) {
           await contactSync.ensureContactForUser(user, previousEmail);
         }
 

@@ -1,5 +1,10 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { User } from "@shared/schema";
+// Type-only, no runtime load: keeps the `req.user` / `req.session` augmentations
+// early in the compile now that this file no longer imports the auth index.
+import type {} from "express-session";
+import type {} from "passport";
+import { providerRegistry } from "./provider-registry";
 
 // A request's reads are shared by restoration, Passport and policy helpers.
 // Never serialize this cache or reuse it between requests / socket deliveries.
@@ -31,7 +36,6 @@ export function accountVersion(value: unknown): number {
 
 export async function sessionProviderType(sessionUser?: any) {
   if (sessionUser?.providerType) return sessionUser.providerType;
-  const { providerRegistry } = await import("./index");
   return providerRegistry.getDefault()?.type ?? "replit";
 }
 

@@ -6,8 +6,6 @@ import { StorageSessionStore } from "./session-store";
 import { loadAuthConfig, getProviderConfig } from "./config";
 import type {
   AuthConfig,
-  AuthProvider,
-  ProviderRegistry,
   AuthenticatedUser,
   ProviderConfig,
 } from "./types";
@@ -22,44 +20,11 @@ import { createDeviceCookieMiddleware } from "./device-cookie";
 import { endSessionSocketAuthority } from "./socket-authority";
 import { withRequestAccounts, currentSessionAccounts } from "./account-authority";
 import { developmentAssets } from "../development-assets";
+import { providerRegistry } from "./provider-registry";
+
+export { providerRegistry };
 
 const getStorage = () => require("../storage").storage;
-
-class AuthProviderRegistry implements ProviderRegistry {
-  private providers = new Map<AuthProviderType, AuthProvider>();
-  private defaultProviderType: AuthProviderType | null = null;
-
-  register(provider: AuthProvider): void {
-    this.providers.set(provider.type, provider);
-    logger.info(`Auth provider registered: ${provider.type}`);
-  }
-
-  get(type: AuthProviderType): AuthProvider | undefined {
-    return this.providers.get(type);
-  }
-
-  getDefault(): AuthProvider | undefined {
-    if (this.defaultProviderType) {
-      return this.providers.get(this.defaultProviderType);
-    }
-    const firstProvider = this.providers.values().next().value;
-    return firstProvider;
-  }
-
-  getAll(): AuthProvider[] {
-    return Array.from(this.providers.values());
-  }
-
-  setDefault(type: AuthProviderType): void {
-    if (!this.providers.has(type)) {
-      throw new Error(`Cannot set default provider: ${type} is not registered`);
-    }
-    this.defaultProviderType = type;
-    logger.info(`Default auth provider set to: ${type}`);
-  }
-}
-
-export const providerRegistry = new AuthProviderRegistry();
 
 let authConfig: AuthConfig | null = null;
 

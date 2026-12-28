@@ -187,3 +187,4 @@
 - [Node BlockList IPv4 mapping](node-blocklist-ipv4-mapping.md) — an IPv6 `::ffff:0:0/96` block also rejects ordinary IPv4 addresses in Node; don't combine it with a public-IPv4 allow check.
 - [Extended memory index](extended-index.md) — additional durable topic pointers retained outside the first 200 entries.
 - [Contextual page help](contextual-page-help.md) — single-guide resolver (`wizardTier > patternScore > audienceTier`), strict audience precedence without cross-audience fallback, segment-bounded built-ins, same-dialog local supplements.
+- [Script-reachable auth imports](script-import-side-effects.md) — storage must not load the auth module (scripts close hook registration); import moves can break req.user types.

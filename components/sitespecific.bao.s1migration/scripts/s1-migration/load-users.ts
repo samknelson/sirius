@@ -59,6 +59,7 @@ import { s1Users } from '../../server/plugins/system/oneoff/plugins/s1-migration
  *   npx tsx scripts/s1-migration/load-users.ts [--dry-run] [--allow-rejects r1,r2]
  */
 import { storage } from "../../../../server/storage/database";
+import { getDatabaseError } from "../../../../shared/utils/database-error";
 import { withNotificationsSuppressed } from "../../../../server/middleware/request-context";
 import { buildLoaderResult, emitLoaderResult, loaderExitCode, emptySummary } from "./lib/sync";
 import {
@@ -119,6 +120,21 @@ const APPROVED_ROLE_BINDINGS = new Set<string>([]);
 const T27_ROLE_MARKER = "(T27)";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * Reject-sample detail for a failed write. Never include the error message:
+ * database messages can carry emails.
+ */
+function failureDetail(phase: "deactivate" | "update" | "create" | "roles", err: unknown) {
+  const database = getDatabaseError(err);
+  return {
+    code: "storage_error",
+    phase,
+    errorName: err instanceof Error ? err.name : typeof err,
+    ...(database ? { pgCode: database.code } : {}),
+    ...(database?.constraint ? { constraint: database.constraint } : {}),
+  };
+}
 
 async function main() {
   const startedAt = new Date();
@@ -397,6 +413,7 @@ async function main() {
     };
 
     const mapped = idMap.get(u.uid);
+    let phase: "update" | "create" = mapped ? "update" : "create";
     try {
       if (mapped) {
         stats.matched++;
@@ -484,6 +501,7 @@ async function main() {
       }
       if (clash) {
         // adopt (pre-existing admin account or prior crash) — enrich in place
+        phase = "update";
         await withNotificationsSuppressed(async () => {
           await storage.users.updateUser(clash.id, {
             email,
@@ -495,6 +513,7 @@ async function main() {
           await storage.users.updateUserData(clash.id, { ...clashData, ...userData });
         });
         s2Id = clash.id;
+        phase = "create";
       } else {
         const created = await withNotificationsSuppressed(() =>
           storage.users.createUser({
@@ -518,8 +537,7 @@ async function main() {
       if (workerS2Id) stats.workerLinked++;
       expected.set(u.uid, { email, isActive: true, roleIds, workerS2Id });
     } catch (err) {
-      rejects.add(mapped ? "user_update_failed" : "user_create_failed", { uid: u.uid, code: "storage_error" }, u.uid);
-      void err;
+      rejects.add(mapped ? "user_update_failed" : "user_create_failed", { uid: u.uid, ...failureDetail(phase, err) }, u.uid);
     }
   }
 
@@ -552,8 +570,8 @@ async function main() {
         stats.roleAssignments++;
       }
       stats.s2ExtraRolesKept += [...currentIds].filter((id) => !roleIds.includes(id)).length;
-    } catch {
-      rejects.add("role_assign_failed", { uid, code: "storage_error" }, uid);
+    } catch (err) {
+      rejects.add("role_assign_failed", { uid, ...failureDetail("roles", err) }, uid);
     }
   }
 
@@ -618,8 +636,8 @@ async function main() {
         });
         if (r.why === "blocked") stats.deactivatedBlocked++;
         else stats.deactivatedDeleted++;
-      } catch {
-        rejects.add("user_update_failed", { uid: r.uid, code: "storage_error" }, r.uid);
+      } catch (err) {
+        rejects.add("user_update_failed", { uid: r.uid, ...failureDetail("deactivate", err) }, r.uid);
       }
     }
     return { toRevoke, reservedUidRemediated };

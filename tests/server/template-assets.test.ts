@@ -74,7 +74,7 @@ vi.mock("@shared/schema", () => ({
     entityType: z.string(), entityId: z.string(), metadata: z.null(),
   }),
 }));
-vi.mock("../../server/auth/index", () => ({
+vi.mock("../../server/auth/provider-registry", () => ({
   providerRegistry: { getDefault: () => ({ type: "local" }) },
 }));
 vi.mock("../../server/middleware/request-context", () => ({ getRequestContext: () => null }));
