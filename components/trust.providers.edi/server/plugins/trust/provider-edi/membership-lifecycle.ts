@@ -37,6 +37,7 @@ export function withMembershipLifecycle(plugin: TrustProviderEdiPlugin): TrustPr
   const columns = plugin.getColumns.bind(plugin);
   const populations = new WeakMap<TrustProviderEdiContext, Map<string, TerminationCandidate>>();
   async function population(ctx: TrustProviderEdiContext) {
+    if (plugin.omitsTerminations) return new Map<string, TerminationCandidate>();
     const policy = ctx.terminationPolicy ?? readTerminationPolicy(ctx.configData);
     if (!policy.subscribers && !policy.dependents) return new Map<string, TerminationCandidate>();
     const cached = populations.get(ctx);
@@ -47,7 +48,7 @@ export function withMembershipLifecycle(plugin: TrustProviderEdiPlugin): TrustPr
     populations.set(ctx, map);
     return map;
   }
-  return {
+  const wrapped: TrustProviderEdiPlugin = {
     ...plugin,
     inputSchema: {
       ...plugin.inputSchema, type: "object",
@@ -121,4 +122,9 @@ export function withMembershipLifecycle(plugin: TrustProviderEdiPlugin): TrustPr
       return rows;
     },
   };
+  // Without termination rows there are no termination parameters or columns.
+  if (plugin.omitsTerminations) {
+    return { ...wrapped, inputSchema: plugin.inputSchema, getColumns: columns };
+  }
+  return wrapped;
 }

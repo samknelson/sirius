@@ -1,4 +1,5 @@
-import type { LegacyLayout } from "../../../../trust.providers.edi/tests/edi/fixtures/legacy-layouts";
+import type { AddressContract } from "../../../../trust.providers.edi/tests/edi/fixtures/address-cases";
+import type { LegacyCsvLayout, LegacyLayout } from "../../../../trust.providers.edi/tests/edi/fixtures/legacy-layouts";
 
 /** Independent legacy PHP layouts; do not derive these from the serializers. */
 export const BAO_LEGACY_LAYOUTS: Readonly<Record<string, LegacyLayout>> = {
@@ -51,5 +52,59 @@ export const BAO_LEGACY_LAYOUTS: Readonly<Record<string, LegacyLayout>> = {
       ["Current Premium Amount", 8], ["Retroactive Debit Amount", 8],
       ["Retroactive Credit Amount", 8], ["Record End Designator", 5],
     ],
+  },
+  // Carrier spec sheet, PLanID through RPDateOfBirth (custom field omitted; dates 10 wide).
+  "sitespecific-bao-liberty": {
+    totalWidth: 1019,
+    fields: [
+      ["PLanID", 30], ["SubscriberNumber", 30], ["Status", 30], ["TierName", 30],
+      ["LastName", 35], ["FirstName", 25], ["MiddleName", 25], ["Address1", 55],
+      ["Address2", 55], ["City", 30], ["State", 2], ["Zip", 15], ["County", 30],
+      ["HomePhone", 80], ["Email", 80], ["Gender", 1], ["DateOfBirth", 10],
+      ["RelationshipCode", 3], ["EffectiveDate", 10], ["TerminationDate", 10],
+      ["ReinstatementDate", 10], ["PrimaryLanguage", 7], ["Ethnicity", 3],
+      ["RPLastName", 35], ["RPFirstName", 25], ["RPMiddleName", 25], ["RPAddress1", 55],
+      ["RPAddress2", 55], ["RPCity", 30], ["RPState", 2], ["RPZip", 15],
+      ["RPHomePhone", 80], ["RPEmail", 80], ["RPGender", 1], ["RPDateOfBirth", 10],
+    ],
+  },
+};
+
+/** Column names transcribed from each carrier's spec sheet. */
+export const BAO_LEGACY_CSV_LAYOUTS: Readonly<Record<string, LegacyCsvLayout>> = {
+  "sitespecific-bao-omada": {
+    columns: [
+      "unique_id", "group_number", "dependent", "first_name", "middle_name", "last_name",
+      "dob", "gender", "primary_phone", "mobile_phone", "address_1", "address_2", "city",
+      "state", "zip", "email", "at_risk_htn", "at_risk_t1d", "at_risk_t2d", "at_risk_msk", "ssn",
+    ],
+  },
+  "sitespecific-bao-progyny": {
+    columns: [
+      "member_id", "subscriber_id", "first_name", "last_name", "street_1", "street_2", "city",
+      "postal_code", "date_of_birth", "coverage_start_date", "coverage_end_date", "gender",
+      "relationship", "state", "country", "email", "phone", "health_plan_id", "last_4_ssn",
+      "employment_start_date", "employment_end_date", "carrier_name", "health_plan_election",
+      "health_plan_tier", "full_part_time", "department", "level", "cobra_status",
+      "other_principal subdivision", "EEID", "account_key",
+    ],
+  },
+};
+
+const zipPlus4 = (postalCode: string) => postalCode.replace(/^(\d{5})-?(\d{4})$/, "$1-$2");
+
+export const BAO_ADDRESS_CONTRACTS: Record<string, AddressContract> = {
+  "sitespecific-bao-healthnet": { keys: ["street", "street2"], slots: [["Address Line 1", "Address Line 2"]], source: "own" },
+  "sitespecific-bao-kaiser": { keys: ["street", "street2"], slots: [["Address Line 1", "Address Line 2"]], source: "own" },
+  // Work status, then responsible parties of the QMSCO children.
+  "sitespecific-bao-liberty": {
+    keys: ["address1", "address2"], slots: [["Address1", "Address2"]], source: "qmsco-fallback", zip: zipPlus4, extraReads: 2,
+  },
+  // Worker ID types (the default sources include External ID).
+  "sitespecific-bao-omada": {
+    keys: ["address1", "address2"], slots: [["address_1", "address_2"]], source: "qmsco-fallback", zip: zipPlus4, extraReads: 1,
+  },
+  "sitespecific-bao-progyny": {
+    keys: ["street1", "street2"], slots: [["street_1", "street_2"]], source: "qmsco-fallback", zip: zipPlus4, lineLimit: 70,
   },
 };

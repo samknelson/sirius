@@ -1,6 +1,7 @@
 import type { ComponentStartup } from "../../../server/services/component/startup-types";
 import { initializeTrustProviderEdiSystem } from "./plugins/trust/provider-edi";
 import { registerTrustProviderEdiDashboardRoutes } from "./modules/trust/provider-edi-dashboard";
+import { registerTrustProviderEdiOptionRoutes } from "./modules/trust/provider-edi-options";
 import { alterHooks } from "@shared/alter";
 import { systemHelpEntriesHook } from "../../../server/help/system";
 import { ediPrerequisitesHelp } from "./help/system/edi-prerequisites";
@@ -21,7 +22,10 @@ export function register(): void {
   });
 }
 export const registerRoutes: NonNullable<ComponentStartup["registerRoutes"]> =
-  (app, auth) => registerTrustProviderEdiDashboardRoutes(app, auth);
+  (app, auth) => {
+    registerTrustProviderEdiDashboardRoutes(app, auth);
+    registerTrustProviderEdiOptionRoutes(app, auth);
+  };
 
 export async function start(): Promise<void> {
   const { isComponentEnabledSync } = await import("../../../server/services/component/cache");

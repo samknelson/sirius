@@ -7,19 +7,23 @@ import { ediReadFixture, segmentStartRow } from "./harness";
  * A missing row property or a newly registered feed must fail, not skip.
  * Extra reserved address blocks are intentionally NOT populated.
  */
-interface AddressContract {
+export interface AddressContract {
   keys: readonly string[];
   slots: readonly (readonly string[])[];
   source: "own" | "fallback" | "qmsco-fallback" | "none";
+  /** The feed's own zip format, when it is not the first five digits. */
+  zip?: (postalCode: string) => string;
+  /** A character limit the feed's specification puts on each street line. */
+  lineLimit?: number;
+  /** Reads the feed makes after member assembly (each answered with no rows). */
+  extraReads?: number;
 }
 export const ADDRESS_CONTRACTS: Record<string, AddressContract> = {
   "sitespecific-smf-carelon": { keys: ["address1", "address2"], slots: [["ADRLN1", "ADRLN2"]], source: "fallback" },
   "sitespecific-smf-delta": { keys: ["street", "street2"], slots: [["Mailing Address 1", "Mailing Address 2"]], source: "own" },
   "sitespecific-smf-dentwell": { keys: ["street", "street2"], slots: [["Address1", "Address2"]], source: "own" },
   "sitespecific-smf-expressscripts": { keys: ["street", "street2"], slots: [["Address #1", "Address #2"]], source: "own" },
-  "sitespecific-bao-healthnet": { keys: ["street", "street2"], slots: [["Address Line 1", "Address Line 2"]], source: "own" },
   "sitespecific-smf-hinge": { keys: ["address1", "address2"], slots: [["address1", "address2"]], source: "qmsco-fallback" },
-  "sitespecific-bao-kaiser": { keys: ["street", "street2"], slots: [["Address Line 1", "Address Line 2"]], source: "own" },
   "sitespecific-smf-local11": { keys: [], slots: [], source: "none" },
   "sitespecific-smf-mlk": { keys: ["address1"], slots: [["ADDR1"]], source: "qmsco-fallback" },
   "sitespecific-smf-vsp": { keys: ["street", "street2"], slots: [
@@ -35,8 +39,9 @@ export async function mappedAddressCase(
   plugin: TrustProviderEdiPlugin,
   variant: AddressVariant,
   qmscoOnly = false,
+  contracts: Readonly<Record<string, AddressContract>> = ADDRESS_CONTRACTS,
 ) {
-  const contract = ADDRESS_CONTRACTS[plugin.id];
+  const contract = contracts[plugin.id];
   if (!contract) throw new Error(`Missing address contract for ${plugin.id}`);
   const postal = (label: string, second: string): EdiPostal => ({
     street: variant === "overflow" ? `${label} ${"First line ".repeat(8)}` : `12 ${label}, "Oak's" Way`,
@@ -75,6 +80,7 @@ export async function mappedAddressCase(
     [subscriber], subscriberPostal ? [subscriberPostal] : [], [],
     ...depPostals.flatMap(p => [p ? [p] : [], []]),
     ...(/-(delta|expressscripts|carelon)$/.test(plugin.id) ? [[]] : []),
+    ...Array.from({ length: contract.extraReads ?? 0 }, () => []),
   ]);
   if (qmscoOnly) fixture.ctx.input.qmsco = "include";
   const rows = await plugin.processBatch([local11 ? "hours" : wmb.id], fixture.ctx);
@@ -91,9 +97,9 @@ export async function mappedAddressCase(
       plugin.id.endsWith("-carelon") ? (value ?? "").replace(/['"]/g, "") : value ?? "";
     const lines = contract.keys.length === 1
       ? [[selected?.street, selected?.street2].filter(Boolean).join(", ")]
-      : [clean(selected?.street), clean(selected?.street2)];
+      : [clean(selected?.street), clean(selected?.street2)].map(line => line.slice(0, contract.lineLimit));
     return { pk: m.pk, lines, city: clean(selected?.city), state: selected?.state ?? "",
-      zip: (selected?.postalCode ?? "").replace(/\D/g, "").slice(0,
+      zip: contract.zip ? contract.zip(selected?.postalCode ?? "") : (selected?.postalCode ?? "").replace(/\D/g, "").slice(0,
         plugin.id.endsWith("-delta") ? 15 : plugin.id.endsWith("-vsp") ? 10 : 5) };
   });
   return { ...fixture, rows, expected, contract };

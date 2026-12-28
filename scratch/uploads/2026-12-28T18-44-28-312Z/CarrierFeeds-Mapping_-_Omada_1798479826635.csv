@@ -1,0 +1,29 @@
+Omada Header,Sirius Source,Mapping Logic,Example,Notes
+unique_id,sirius_id,"Subscriber MEM ACCT for every member on the contract. If subscriber has legacy BPA ID, use that; otherwise use generated Sirius Member ID.",U12345678,Shared by subscriber and all dependents.
+group_number,BAO,Question for Omada. We propose using a constant value representing the Fund (or another identifier they recommend).,SMC,See questions below.
+dependent,"relationship type:
+
+Subscriber = 1; Spouse/Domestic Partner = 2; Children sequentially numbered beginning with 3.",,1,"Family ordinal, not relationship code."
+first_name,field_sirius_name:given,Direct,Michael,
+middle_name,field_sirius_name:middle,Optional,A,If included.
+last_name,field_sirius_name:family,,Jackson,
+dob,field_sirius_dob,YYYY-MM-DD,2001-06-30,
+gender,"field_sirius_gender
+
+M = male
+F = female
+N = unknown, nonbinary, etc",M/F/N,M,
+primary_phone,field_sirius_phone,Format ###-###-####,412-555-1212,Optional
+mobile_phone,[LEAVE BLANK],,,Optional
+address_1,Address - Thoroughfare,Direct,,
+address_2,Address - Premise,Direct,,
+city,Address - City,Direct,,
+state,Address - Administrative Area,USPS abbreviation,PA,
+zip,Address - Postal Code,##### or #####-####,15218,
+email,field_sirius_email,Direct,,Strongly Preferred
+at_risk_htn,[LEAVE BLANK],,,
+at_risk_t1d,[LEAVE BLANK],,,
+at_risk_t2d,[LEAVE BLANK],,,
+at_risk_msk,[LEAVE BLANK],,,
+ssn,"if self: field_sirius_ssn
+else: field_sirius_ssn (for dependent)",,,

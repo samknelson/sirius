@@ -18,6 +18,9 @@ export const terminationProperties: Record<string, JsonSchema> = {
   },
 };
 
+/** For a feed whose layout cannot carry a termination. */
+export const noTerminationPolicy = { subscribers: false, dependents: false, months: 1 };
+
 /** Written at creation only. Never use these defaults when reading old runs. */
 export const newRunTerminationPolicy = {
   explicitSubscriberTerminations: true,

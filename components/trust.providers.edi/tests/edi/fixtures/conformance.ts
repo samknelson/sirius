@@ -23,7 +23,7 @@ import { parse } from "csv-parse/sync";
 import { buildMemberUnits } from "../../../server/plugins/trust/provider-edi/base";
 import type { TrustProviderEdiPlugin } from "../../../server/plugins/trust/provider-edi/registry";
 import type { LegacyCsvLayout, LegacyLayout } from "./legacy-layouts";
-import { ADDRESS_CONTRACTS, mappedAddressCase } from "./address-cases";
+import { ADDRESS_CONTRACTS, mappedAddressCase, type AddressContract } from "./address-cases";
 import {
   encoderFor,
   ediReadFixture,
@@ -37,16 +37,17 @@ export function describeProviderConformance(
   plugins: readonly TrustProviderEdiPlugin[],
   LEGACY_LAYOUTS: Readonly<Record<string, LegacyLayout>>,
   LEGACY_CSV_LAYOUTS: Readonly<Record<string, LegacyCsvLayout>> = {},
+  addressContracts: Readonly<Record<string, AddressContract>> = ADDRESS_CONTRACTS,
 ) {
 
 describe("mapped postal lines through the complete carrier inventory", () => {
   it("requires an explicit address policy for exactly the registered feeds", () => {
-    expect(Object.keys(ADDRESS_CONTRACTS).sort()).toEqual(plugins.map(p => p.id).sort());
+    expect(Object.keys(addressContracts).sort()).toEqual(plugins.map(p => p.id).sort());
   });
   for (const plugin of plugins) {
     for (const variant of ["punctuation", "overflow", "no-source"] as const) {
       it(`${plugin.id} maps coherent address blocks (${variant}) into its pinned native slots`, async () => {
-        const { rows, expected, contract, ctx } = await mappedAddressCase(plugin, variant);
+        const { rows, expected, contract, ctx } = await mappedAddressCase(plugin, variant, false, addressContracts);
         if (contract.source === "none") {
           expect(rows).toHaveLength(1);
           expect((plugin.csvFields ?? plugin.ediFields).some(f => /address|street|postal|zip/i.test(f.name))).toBe(false);
@@ -89,8 +90,9 @@ describe("mapped postal lines through the complete carrier inventory", () => {
   }
 });
 
-describe("Dentwell carrier gender contract", () => {
-  const plugin = plugins.find(p => p.id === "sitespecific-smf-dentwell")!;
+const dentwell = plugins.find(p => p.id === "sitespecific-smf-dentwell");
+if (dentwell) describe("Dentwell carrier gender contract", () => {
+  const plugin = dentwell;
   const cases = [
     ["M", "M"], ["F", "F"], ["NB", "U"], ["UK", "U"], ["OTHER", "U"],
     [null, "U"], ["", "U"], [" \t\r\n ", "U"], [undefined, "U"],
@@ -190,6 +192,7 @@ describe("EDI-only personal field casing through every registered feed", () => {
           [subscriber], [postal], [{ phoneNumber: "2135550100" }],
           [postal], [], [postal], [], [postal], [],
           ...(needsExtraRead ? [[]] : []),
+          ...Array.from({ length: addressContracts[plugin.id]?.extraReads ?? 0 }, () => []),
         ]);
         // Check the shared model as well as the real provider mapper/serializer.
         // A fresh fixture is needed because scripted reads are consumed once.
@@ -258,7 +261,7 @@ describe("EDI-only personal field casing through every registered feed", () => {
             expect(row.hoursType).toBe("Regular");
           } else {
             expect(row.city).toBe("Los Angeles");
-            const contract = ADDRESS_CONTRACTS[plugin.id];
+            const contract = addressContracts[plugin.id];
             const expectedLines = contract.keys.length === 1
               ? [`${postal.street}, ${postal.street2}`] : [postal.street, postal.street2];
             for (const [j, key] of contract.keys.entries()) expect(row).toHaveProperty(key, expectedLines[j]);

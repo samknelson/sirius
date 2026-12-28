@@ -190,6 +190,12 @@ export function readAsOfYmd(ctx: TrustProviderEdiContext): string {
 // ---------------------------------------------------------------------------
 
 /**
+ * Registered by a feed that has no default benefit: the configuration must
+ * name one, and nothing falls back to another benefit.
+ */
+export const BENEFIT_FROM_CONFIG: readonly string[] = [""];
+
+/**
  * The benefit Sirius IDs a run should use: the config-level override
  * (`benefitSiriusIds` array or single `benefitSiriusId` in the config data
  * blob) when present, else the plugin's registered defaults.
@@ -208,7 +214,11 @@ export function effectiveBenefitSiriusIds(
   }
   const override = data.benefitSiriusId;
   if (typeof override === "string" && override) return [override];
-  return [...registeredSiriusIds];
+  const registered = registeredSiriusIds.filter(Boolean);
+  if (!registered.length) {
+    throw new Error("No benefit is configured. Set Benefit Sirius ID on this EDI configuration.");
+  }
+  return registered;
 }
 
 /** Resolve benefit Sirius IDs to row ids; throws when any is missing. */

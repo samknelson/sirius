@@ -15,7 +15,7 @@ import {
 import { logger } from "../../../../../../server/logger";
 import {
   effectiveRunTerminationPolicy, newRunTerminationPolicy, terminationPolicyFields,
-  readTerminationPolicy,
+  readTerminationPolicy, noTerminationPolicy,
 } from "../../trust/provider-edi/termination-policy";
 import { validateAgainstSchema } from "../../../../../../server/utils/json-schema-validator";
 import { peakStale } from "../../trust/provider-edi/coverage-readiness";
@@ -149,12 +149,17 @@ function resolvePlugin(pluginId: string): TrustProviderEdiPlugin {
   return plugin;
 }
 
+/** Whether the run's termination choices apply to this feed's file. */
+function usesTerminationPolicy(plugin: TrustProviderEdiPlugin): boolean {
+  return !!plugin.benefitSiriusIds?.length && !plugin.omitsTerminations;
+}
+
 function savedParameters(wizard: Wizard): Record<string, unknown> {
   const data = (wizard.data as any) ?? {};
   const plugin = readSelectedConfig(wizard);
   return {
     ...data.input,
-    ...(plugin && resolvePlugin(plugin.pluginId).benefitSiriusIds?.length
+    ...(plugin && usesTerminationPolicy(resolvePlugin(plugin.pluginId))
       ? terminationPolicyFields(effectiveRunTerminationPolicy(data)) : {}),
   };
 }
@@ -163,7 +168,7 @@ function parameterSchema(wizard: Wizard) {
   const selected = readSelectedConfig(wizard);
   const plugin = selected && resolvePlugin(selected.pluginId);
   const schema = plugin?.inputSchema ?? { type: "object", properties: {} };
-  if (!plugin?.benefitSiriusIds?.length) return schema;
+  if (!plugin || !usesTerminationPolicy(plugin)) return schema;
   // AJV/RJSF defaults must reflect this record, not activate an old run.
   const fields = terminationPolicyFields(effectiveRunTerminationPolicy((wizard.data as any) ?? {}));
   return { ...schema, properties: {
@@ -217,7 +222,9 @@ function buildEdiContext(
     providerId: selected.providerId,
     sftpClientId: selected.sftpClientId,
     input: (snapshot?.input ?? data.input ?? {}) as Record<string, unknown>,
-    terminationPolicy: snapshot?.terminationPolicy ?? effectiveRunTerminationPolicy(data),
+    terminationPolicy: trustProviderEdiPluginRegistry.get(selected.pluginId)?.omitsTerminations
+      ? noTerminationPolicy
+      : snapshot?.terminationPolicy ?? effectiveRunTerminationPolicy(data),
     storage: ctx.storage,
   };
 }
@@ -303,7 +310,7 @@ const paramsStep: WizardStepHandler = {
     if (!validation.valid) throw new Error(`Invalid parameters: ${validation.errors?.join("; ")}`);
     return { status: "draft", data: {
       ...invalidatedData(ctx.wizard), input,
-      ...(resolvePlugin(selected.pluginId).benefitSiriusIds?.length
+      ...(usesTerminationPolicy(resolvePlugin(selected.pluginId))
         ? { terminationPolicy: terminationPolicyFields(readTerminationPolicy(input)) } : {}),
     } };
   },
@@ -834,7 +841,7 @@ const runStep: WizardStepHandler = {
           familyWarnings,
           runWarnings,
           coverage,
-          terminationPolicy: plugin.benefitSiriusIds?.length ? ediCtx.terminationPolicy : null,
+          terminationPolicy: usesTerminationPolicy(plugin) ? ediCtx.terminationPolicy : null,
           generationContext: {
             input: ediCtx.input, configData: ediCtx.configData,
             terminationPolicy: ediCtx.terminationPolicy,

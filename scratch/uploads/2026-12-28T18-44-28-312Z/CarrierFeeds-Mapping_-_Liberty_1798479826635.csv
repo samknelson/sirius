@@ -1,0 +1,67 @@
+Field,Sirius Field Value,Data Type,Length,Required,Comments,
+PLanID,SMUHH,CHARACTER,30,YES,"Unique plan identifier, either a LIBERTY group number or a value that can be crosswalked.",
+SubscriberNumber,field_sirius_ssn (of subscriber),CHARACTER,30,YES,Primary key to uniquely identify a subscriber contract. It can be the subscriber’s SSN or another subscriber identifier. This value should also be shared by all associated dependents.,
+Status,field_sirius_work_status,CHARACTER,30,YES,"Employment status, such as ACTIVE or COBRA, if distinction needs to be made for administrative purposes.",
+TierName,"relationship type
+
+calculated field from relationship types
+
+IF  NOT Has Spouse/Partner  AND  NOT Has Child
+        ⇒ TierName = Employee Only
+
+ELSE IF  Has Spouse/Partner  AND  NOT Has Child
+        ⇒ TierName = Employee + Spouse
+
+ELSE IF  NOT Has Spouse/Partner  AND  Has Child
+        ⇒ TierName = Employee + Child
+
+ELSE IF  NOT Has Spouse/Partner  AND  Has Children
+        ⇒ TierName = Employee + Children
+
+ELSE IF Has both spouse/partner AND at least one child
+        ⇒ TierName = Employee + Family (Spouse +Child(ren))",CHARACTER,30,YES,Tier name/code that correlates with group benefit structure,
+LastName,field_sirius_name:family,CHARACTER,35,YES,Member Last Name,
+FirstName,field_sirius_name:given,CHARACTER,25,YES,Member First Name,
+MiddleName,field_sirius_name:middle,CHARACTER,25,NO,Member Middle Name,
+Address1,Address - Thoroughfare,CHARACTER,55,YES,Street Address (line 1),
+Address2,Address - Premise,CHARACTER,55,NO,Additional Address (line 2),
+City,Address - City,CHARACTER,30,YES,City,
+State,Address - Administrative Area,CHARACTER,2,YES,State,
+Zip,Address - Postal Code,CHARACTER,15,YES,Zip Code,
+County,,CHARACTER,30,NO,County in which the member resides,
+HomePhone,field_sirius_phone,CHARACTER,80,NO,"Phone number (no parentheses, dashes or hyphens)",
+Email,field_sirius_email,CHARACTER,80,NO,Member’s contact e-mail address,
+Gender,"field_sirius_gender
+
+M = M;
+F = F;
+U = NB, UK & OTHER;",CHARACTER,1,YES,"Gender, if not sent will be set to U = Unknown",
+DateOfBirth,field_sirius_dob,DATE,,YES,(mm/dd/ccyy) Member’s date of birth,
+RelationshipCode,"Relationship type:
+18 = Self (subscriber)
+01 = Spouse, Domestic Partner
+19 = Protected Person, Child, Adopted Child, Step Child, Handicapped Child
+G8 = QMSCO Child",CHARACTER,3,YES,"Relationship code, possible values are:
+18 = Self
+01 = Spouse or Partner
+19 = Child
+G8 = QMSCO Child",
+EffectiveDate,sirius_trust_worker_benefit:field_sirius_date_start,DATE,,YES,Member coverage Effective date (mm/dd/ccyy),
+TerminationDate,sirius_worker_benefit:field_sirius_date_end,DATE,,YES,"Date that will be used to terminate member (mm/dd/ccyy). If member is active with open-ended span, leave blank or populate with 12/31/9999.",
+ReinstatementDate,,DATE,,NO,Date that will be used to reinstate the member (mm/dd/ccyy),
+PrimaryLanguage,,CHARACTER,7,NO,"Three-character code representing individual’s primary language. If distinction between Spoken and Written usage is required, supply both codes separated by a slash:
+ “ENG/SPA” = English Spoken, Spanish Written.",
+Ethnicity,,CHARACTER,3,NO,Three-character code representing individual’s primary Ethnicity,
+RPLastName,,CHARACTER,35,NO,Responsible Party Last Name,"If additional identifiers are needed for reporting/storage purposes, one or more additional fields can be specified for this purpose."
+RPFirstName,,CHARACTER,25,NO,Responsible Party First Name,
+RPMiddleName,,CHARACTER,25,NO,Responsible Party Middle Name,
+RPAddress1,,CHARACTER,55,NO,Responsible Party Street Address (line 1),
+RPAddress2,,CHARACTER,55,NO,Responsible Party Additional Address (line 2),
+RPCity,,CHARACTER,30,NO,Responsible Party City,
+RPState,,CHARACTER,2,NO,State,
+RPZip,,CHARACTER,15,NO,Zip Code,
+RPHomePhone,,CHARACTER,80,NO,"Responsible Party Phone number (no parentheses, dashes or hyphens)",
+RPEmail,,CHARACTER,80,NO,Responsible Party contact e-mail address,
+RPGender,,CHARACTER,1,NO,"Responsible Party Gender, if not sent will be set to U = Unknown",
+RPDateOfBirth,,DATE,,NO,(mm/dd/ccyy) Responsible Party date of birth,
+[Custom Field],,[CHARACTER],[80],[NO],"If additional identifiers are needed for reporting/storage purposes, one or more additional fields can be specified for this purpose.",

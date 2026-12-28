@@ -1,0 +1,53 @@
+# Replit fix: S1 sync cannot deactivate users (user_update_failed)
+
+Branch: bao-replit-main. Checked against bao-prd 873128af1.
+
+## What broke
+
+The daily sync failed at `users` (t27-users) with `user_update_failed=3` and `verifyFailures=3`, and the fleet stopped there.
+
+When an S1 account is blocked or deleted, `load-users.ts` (`reconcileInactiveUsers`) calls `storage.users.updateUser(id, { isActive: false })`. That always throws `Alter registration is closed` in the migration scripts:
+
+1. `server/storage/users.ts` `updateUser` calls `sessionProviderType()` when `isActive` is false, to revoke sessions.
+2. `server/auth/account-authority.ts` `sessionProviderType()` does `await import("./index")`.
+3. `server/auth/index.ts` imports `sign-in-events.ts`, which calls `alterHooks.declare(...)` at import time.
+4. `lib/script-bootstrap.ts` has already called `alterHooks.close(...)`, so the declare throws and the transaction rolls back.
+
+The web app is not affected, because it loads auth before closing the registry. The loader's `catch` drops the error, so the report only says `storage_error`.
+
+Reproduced locally with the real `load-users.ts`: two blocked accounts and one deleted account gave exactly `user_update_failed=3`, `verifyFailures=3`, `deactivated=0`.
+
+## Fix 1: move the provider registry into a leaf module (required)
+
+- Add `server/auth/provider-registry.ts`. Move the `AuthProviderRegistry` class and the `providerRegistry` instance there from `server/auth/index.ts`. It may import only types and `../logger`.
+- `server/auth/index.ts`: import `providerRegistry` from it and keep re-exporting it, so existing imports still work.
+- `server/auth/account-authority.ts`: import `providerRegistry` statically from `./provider-registry` and remove the `await import("./index")`.
+- Do not reopen the alter registry, and do not import the whole auth module in `script-bootstrap.ts` (memory).
+
+In the scripts no provider is registered, so `sessionProviderType()` returns its existing `"replit"` fallback. Sessions that carry `dbUser.id` are still found and deleted. Older sessions without it may not be deleted by the script, but the app already refuses them because it checks `isActive` on every request.
+
+## Fix 2: a status change must not rewrite the contact's name (required)
+
+`updateUser` always calls `contactSync.ensureContactForUser`, even when only `isActive` changed. That copies the account's name over the contact's name and clears the middle name. If no contact has that email, it creates one. With only Fix 1 applied, deactivating a test account changed contact "Pat M Lee" to "U101 Lee". The contacts loader skips unchanged S1 records, so it would not repair this.
+
+In `updateUser` (`server/storage/users.ts`), call `ensureContactForUser` only when `email`, `firstName` or `lastName` differs between `previousUser` and the updated `user`. This also fixes the Deactivate button in the admin page.
+
+## Fix 3: stop hiding the error (required)
+
+In `load-users.ts`, both places that add `user_update_failed` / `user_create_failed`, and `role_assign_failed`, throw the error away. Add safe details to the reject sample:
+
+- `phase`: `deactivate`, `update`, `create` or `roles`
+- `errorName`
+- `pgCode` and `constraint`, when the error or its `cause` has them
+
+Do not add the raw `message`: database error messages can contain emails.
+
+## Tests
+
+1. Script-context test: import `lib/script-bootstrap` first, then `updateUser(id, { isActive: false })`. It must succeed, set `is_active=false`, raise `session_version`, and delete a live session for that user.
+2. `load-users.ts` with one blocked and one deleted S1 account, both mapped and active in S2: `deactivated=2`, no rejects, `verifyFailures=0`, exit 0. A second run changes nothing.
+3. Same, with a migration-owned worker link: the link, the identity's `workerId` and the worker role are removed.
+4. A status-only update leaves the contact's given, middle and family names unchanged and creates no contact. An email or name change still syncs the contact.
+5. Existing tests in `tests/auth` still pass.
+
+Do not add `user_update_failed` to the allowed rejects. No logic version bump is needed: the users loader checks every account on each run.

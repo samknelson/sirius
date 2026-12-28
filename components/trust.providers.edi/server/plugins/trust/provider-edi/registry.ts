@@ -94,6 +94,13 @@ export interface TrustProviderEdiPlugin extends BasePluginMetadata {
    */
   benefitSiriusIds?: readonly string[];
   /**
+   * The layout has no termination date, so no termination rows are produced
+   * whatever the shared termination policy says.
+   */
+  omitsTerminations?: boolean;
+  /** UI hints for `configSchema` that cannot be inferred from the schema. */
+  uiSchema?: Record<string, unknown>;
+  /**
    * The plugin's fixed-width output layout, in output order — the same field
    * table `encodeRow` serializes with. Declared on the plugin (rather than
    * kept private to its module) so the conformance suite can hold every
@@ -177,6 +184,7 @@ export interface TrustProviderEdiPluginMetadata extends BasePluginMetadata {
   componentId: string;
   componentEnabled: boolean;
   configSchema?: JsonSchema;
+  uiSchema?: Record<string, unknown>;
 }
 
 function pluginToMetadata(p: TrustProviderEdiPlugin): BasePluginMetadata {
@@ -200,6 +208,7 @@ function pluginToManifestEntry(
     componentId: p.requiredComponent ?? "",
     componentEnabled: isPluginComponentEnabledSync(p),
     configSchema: p.configSchema,
+    uiSchema: p.uiSchema,
   };
 }
 

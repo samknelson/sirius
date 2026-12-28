@@ -1,0 +1,78 @@
+Required,Field Name,Field Description,Data Type,Character Limit,Sirius Field Value,Data Example 1,Data Example 2,Data Example 3,Notes,Example Value,,
+x,member_id,Carrier Member ID on Policy,Alphanumeric,255,"if self: field_sirius_ssn
+else: field_sirius_ssn (for dependent)",123456789,,,"This should be the Carrier Member ID as it appears on the member's ID card. This ID should include the alpha prefix for the Carrier Member ID if one exists. 
+ 
+ Depending on the medical carrier, the Carrier Member ID may be the same for the primary subscriber and their dependents on the plan. Does not need to be a unique value per record.
+ 
+ Medical Opt Outs - Employee ID or an internal ID is acceptable. If spouse/partner is included in the eligibility file for Medical Opt Outs, the value entered should mirror the Employee ID or an internal ID of the employed partner",,,
+x,subscriber_id,Carrier Member Id of Main Policy Holder (Primary Subscriber),Alphanumeric,255,field_sirius_ssn (of subscriber),123456789,,,"Carrier Member ID of the primary subscriber on the plan.
+ 
+ Note: in order to properly link primary subscribers w/ their dependents, the value of this field needs to match the value of the member_id field of the primary subscriber.
+ 
+ Medical Opt Outs - please provide Employee ID or an Internal ID. If spouse/partner is included in the eligibility file for Medical Opt Outs, the value entered should mirror the Employee ID or an internal ID of the employed partner",123456789,,
+x,first_name,First Name,Alphanumeric,40,field_sirius_name:given,John,,,,MICHAEL,,
+x,last_name,Last Name,Alphanumeric,80,field_sirius_name:family,Smith,,,,JACKSON,,
+x,street_1,Street 1,Alphanumeric,70,Address - Thoroughfare,1359 Broadway,,,,1313 Disneyland Drive,"IF member.hasOld.BPA.ID [eg U12345678], use that
+ELSE use new_sirius_gen_member_id",U00000000
+,street_2,Street 2,Alphanumeric,70,Address - Premise,Floor 2,,,,(blank),"IF member.hasOld.BPA.ID [eg U12345678], use that
+ELSE use new_sirius_gen_member_id",U00000000
+x,city,City,Alphanumeric,35,Address - City,New York,,,,ANAHEIM,"if subscriber, then M
+else D",M
+x,postal_code,Zip Code,Alphanumeric,10,Address - Postal Code,10018,,,Zip Code or Postal Code for clients using Canada,92802,,
+x,date_of_birth,Date of Birth,Date (Format YYYY-MM-DD),N/A,field_sirius_dob,1980-01-01,,,,20010630,,
+x,coverage_start_date,Medical Plan Coverage Start Date,Date (Format YYYY-MM-DD),N/A,sirius_trust_worker_benefit:field_sirius_date_start,1980-01-01,,,"For Medical Opt-Out members, input benefit coverage start date in place of medical plan coverage start date.",20240401,field_sirius_name:middle[0],(blank)
+,coverage_end_date,Medical Plan Coverage End Date,Date (Format YYYY-MM-DD),N/A,"sirius_worker_benefit:field_sirius_date_end
+OR
+0",1980-01-31,,,"For Medical Opt-Out members, input benefit coverage end date in place of medical plan coverage end date.",0,"relationship type:
+
+01 = Self (subscriber)
+05 = Domestic Partner
+06 = Protected Person, Child, Adopted Child, Step Child
+07 = Spouse
+08 = QMSCO Child",01
+x,gender,Gender,Enum String,1,"field_sirius_gender
+
+M = M;
+F = F;
+U = NB, UK & OTHER;",M,,,"Must be one of: M, F, or U (Use U for unidentified/other)",M,,
+x,relationship,Relationship to plan,Enum String,20,"relationship type:
+
+Self (subscriber) -> ""Subsciber""
+Spouse -> ""Dependent""
+
+DO NOT INCLUDE DEPS who are NOT type Spouse",Dependent,,,"Must be one of: Subscriber, Dependent, Child",01,"field_sirius_gender
+
+M = M;
+F = F;
+U = NB, UK & OTHER;",M
+x,state,State,2 char code - second segment of ISO 3166-2 format,2,Address - Administrative Area,NY,,,State or Province,CA,field_sirius_ssn (of subscriber),123456789
+x,country,Country,3 character code - ISO 3166-1 alpha-3 format,3,USA,USA,,,"3 character code - ex USA, CAN. Should follow ISO 3166-1 alpha-3 format",,,
+x,email,Email,Email,80,field_sirius_email,john.smith@progyny.com,,,,,field_sirius_phone,5555555555
+x,phone,Primary Phone Number,Phone number,15,field_sirius_phone,11234567890,,,Will accept any valid phone number format but prefer E. 164 format which includes country code,,Address - Thoroughfare,1313 Disneyland Drive
+x,health_plan_id,Health Plan ID,Alphanumeric,70,MLK_EPO,MLK_EPO,,,"Unique identifier to look up a member's health plan. This can be:
+ -Group Number
+ -Selected Benefit
+ -Some Type of custom identifier
+ 
+ For Medical Opt-Out members, input ‘medicaloptout’ (no spaces, no dashes).
+ 
+ Please confirm list of unique identifiers with your Progyny contact (Progyny verification required prior to initial file send).",,Address - Premise,(blank)
+,last_4_ssn,last 4 of ssn,Alphanumeric,4,,,,,,,Address - City,ANAHEIM
+,employment_start_date,Employment Start Date,Date (Format YYYY-MM-DD),N/A,,,,,,,Address - Administrative Area,CA
+,employment_end_date,Employment End Date,Date (Format YYYY-MM-DD),N/A,,,,,Can drop after first send - provide at least once where applicable,,Address - Postal Code,9280200000
+,carrier_name,carrier name,Alphanumeric,70,MLK,,,,"Company administering health insurance plan.
+ 
+ For Medical Opt-Out members, input ‘medicaloptout’ (no spaces, no dashes).",,,
+,health_plan_election,Health Plan Election,Alphanumeric,70,EPO,,,,"Health plan election selected by employee. 
+ 
+ For Medical Opt-Out members, input ‘medicaloptout’ (no spaces, no dashes).",,,
+,health_plan_tier,Health Plan Tier,Alphanumeric,70,,,,,"Health plan tier structure (e.g. Employee only, Employee + Spouse, Employee + Family).
+ 
+ For Medical Opt-Out members, input ‘medicaloptout’ (no spaces, no dashes).",,[DO NOT ZERO FILL],1871900000
+,full_part_time,Full or Part Time Employment Status,Alphanumeric,35,,,,,Identifies full time or part time employment status,,COMMERCIAL,COMMERCIAL
+,department,Department,Alphanumeric,70,,,,,"Department as indicated by Employer, will be employer specific.",,Employer ID of Home Employer,C0991
+,level,level,Alphanumeric,15,,,,,"Level as indicated by Employer, will be employer specific. (i.e. 1-10 - indicates level of employee in the org IC = level 2, Manager = level 4, etc.)",,,(blank in sample)
+,cobra_status,Cobra Status,Alphanumeric,10,,,,,,,field_sirius_email,MICKEYMOUSE@GMAIL.COM
+,other_principal subdivision,If not province or state,Alphanumeric,70,,,,,"Only for Progyny Global. Use when above address fields does not cover complete address (i.e. Guam, Virgin Islands)",,,
+,EEID,Employee ID,Alphanumeric,30,,,,,Employee ID,,,
+x,account_key,Account Key,Alphanumeric,18,AC-167633,AC-167633,,,Unique identifier generated internally by Progyny to identify client; will be provided by your Progyny point-of-contact,,,
