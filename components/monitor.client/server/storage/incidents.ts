@@ -1,6 +1,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { defineStorage } from "../../../../server/storage/registry";
-import { getClient } from "../../../../server/storage/transaction-context";
+import { getClient, onAfterCommit, runInTransaction } from "../../../../server/storage/transaction-context";
+import { eventBus } from "../../../../server/services/event-bus";
 import type { StorageLoggingConfig } from "../../../../server/storage/middleware/logging";
 import {
   monitorIncidents,
@@ -8,7 +9,14 @@ import {
   type InsertMonitorIncident,
 } from "../../shared/schema/monitor/schema";
 
+import { severity } from "../../shared/severity";
+import { MONITOR_INCIDENT_SAVED, type MonitorIncidentSavedPayload } from "../events";
 import { survivingSiteId } from "./sites";
+
+/** Every incident write passes through here, so hand and automatic saves are announced alike. */
+function announceSaved(payload: MonitorIncidentSavedPayload): void {
+  onAfterCommit(() => void eventBus.emit(MONITOR_INCIDENT_SAVED, payload));
+}
 
 export interface MonitorIncidentStorage {
   /** Newest start first. */
@@ -54,12 +62,28 @@ function createMonitorIncidentStorage(): MonitorIncidentStorage {
       return row;
     },
     async create(incident) {
-      const [row] = await getClient().insert(monitorIncidents).values(incident).returning();
-      return row;
+      return runInTransaction(async () => {
+        const [row] = await getClient().insert(monitorIncidents).values(incident).returning();
+        announceSaved({ incident: row, previous: null });
+        return row;
+      });
     },
     async update(id, input) {
-      const [row] = await getClient().update(monitorIncidents).set(input).where(eq(monitorIncidents.id, id)).returning();
-      return row;
+      return runInTransaction(async () => {
+        const [previous] = await getClient().select().from(monitorIncidents)
+          .where(eq(monitorIncidents.id, id)).for("update");
+        if (!previous) return undefined;
+        // An open incident whose status is lowered remembers how bad it was, for the closing notice.
+        const data = previous.data as { worstStatus?: MonitorIncident["status"] } | null;
+        const lowered = previous.active && input.status !== undefined &&
+          severity(input.status) < severity(previous.status) &&
+          severity(previous.status) > severity(data?.worstStatus ?? "pending");
+        const [row] = await getClient().update(monitorIncidents)
+          .set(lowered ? { ...input, data: { ...data, worstStatus: previous.status } } : input)
+          .where(eq(monitorIncidents.id, id)).returning();
+        announceSaved({ incident: row, previous: { active: previous.active, status: previous.status } });
+        return row;
+      });
     },
     async delete(id) {
       const [row] = await getClient().delete(monitorIncidents).where(eq(monitorIncidents.id, id)).returning();

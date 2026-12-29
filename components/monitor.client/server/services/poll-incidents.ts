@@ -1,12 +1,11 @@
 import { storage } from "../../../../server/storage";
 import { runInTransaction } from "../../../../server/storage/transaction-context";
-import { MONITOR_POLL_STATUSES, endsBeforeStart, type MonitorPoll } from "../../shared/schema/monitor/schema";
+import { endsBeforeStart, type MonitorPoll } from "../../shared/schema/monitor/schema";
+import { severity } from "../../shared/severity";
 
 /** Marks the incidents polling opened; only these are changed or closed by later polls. */
 const FROM_POLL = { openedBy: "poll" };
 const openedByPoll = (data: unknown) => (data as Partial<typeof FROM_POLL> | null)?.openedBy === FROM_POLL.openedBy;
-/** The statuses are declared from best to worst. */
-const severity = (status: MonitorPoll["status"]) => MONITOR_POLL_STATUSES.indexOf(status);
 
 /**
  * Brings the incidents of the polled connection's site into line with a finished

@@ -71,8 +71,31 @@ maintenance) does not change incidents.
 A site's Subscriptions tab (`monitor.site.manage` only) subscribes existing contacts, one subscription per contact and
 site: media (`sms`, `email`, `inapp`; at least one), incident threshold (notice, warning, error), heartbeat frequency
 (daily, weekly, monthly, never) and enabled. A new one is enabled; its contact cannot be changed. The contact search
-returns up to 20 matches with name and email. Nothing sends alerts or heartbeats yet. Deleting the contact or the site
+returns up to 20 matches with name and email. Deleting the contact or the site
 deletes the subscription. Subscriptions keep record history but write no audit log entries.
+
+## Alerts and heartbeats
+
+Three event notifiers send to subscribers: **Monitor incident opened**, **Monitor incident closed** and **Monitor
+heartbeat**. Nothing is sent until an admin creates an enabled configuration of each one wanted and picks its media.
+A message goes on a medium only when the subscription and the configuration both select it. Disabled sites and
+disabled subscriptions get nothing. Wording is editable per medium on the configuration. In-app needs a user account
+with the contact's email, and SMS an active phone number; otherwise that medium is skipped. The per-person
+notification limit applies.
+
+* **Opened.** Sent when an incident is saved (by hand or by a poll) with **Active** on and a status at or above the
+  subscriber's threshold (notice < warning < error): once per incident, subscriber and medium. If the status worsens,
+  those who newly qualify are told then. `ok` and `pending` send nothing. The end date plays no part.
+* **Closed.** Sent when a save switches **Active** off, to subscribers whose threshold the incident had met at its
+  worst: once per incident, subscriber and medium, even if it is reopened and closed again. Deleting an incident, or
+  creating one already inactive, sends nothing.
+* **Heartbeat.** Follows the daily tick (about midnight, server time): daily subscriptions every day, weekly on
+  Mondays, monthly on the 1st. One message per site, with its status (the worst of its Active incidents, else `ok`)
+  and those incidents. A repeated tick sends nothing more; a day missed while the server was down is not made up.
+  The tick comes from the **Cron Tick Emitter** job, so heartbeats stop if it is switched off.
+
+A message whose send fails after it was recorded is not retried. Incidents saved while the component is disabled
+send nothing.
 
 ## Site record history
 
