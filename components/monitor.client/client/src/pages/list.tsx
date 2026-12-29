@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { apiRequest, queryClient, getApiErrorMessage } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { formatDistanceToNow } from "@/lib/date-format";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePageTitle } from "@/contexts/PageTitleContext";
 import { Badge } from "@/components/ui/badge";
@@ -12,8 +13,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { PollStatusBadge } from "../components/PollEntry";
 import { SiteFields, type SiteForm } from "../components/SiteFields";
-import { SITES, type Site } from "../api";
+import { SITES, type Site, type SiteListItem } from "../api";
 
 const EMPTY: SiteForm = { name: "", siriusId: "", enabled: true };
 
@@ -25,7 +27,8 @@ export default function MonitorSitesPage() {
   const canManage = hasPermission("admin") || hasPermission("monitor.site.manage");
   const [form, setForm] = useState<SiteForm | null>(null);
   const [saving, setSaving] = useState(false);
-  const { data: sites, isLoading, error } = useQuery<Site[]>({ queryKey: [SITES] });
+  // Refetched on every visit, so incidents saved or deleted on a site's pages show.
+  const { data: sites, isLoading, error } = useQuery<SiteListItem[]>({ queryKey: [SITES], staleTime: 0 });
 
   const create = async () => {
     if (!form) return;
@@ -61,7 +64,7 @@ export default function MonitorSitesPage() {
             : (
               <Table>
                 <TableHeader>
-                  <TableRow><TableHead>Name</TableHead><TableHead>Sirius ID</TableHead><TableHead>Status</TableHead></TableRow>
+                  <TableRow><TableHead>Name</TableHead><TableHead>Sirius ID</TableHead><TableHead>Status</TableHead><TableHead>Incidents</TableHead></TableRow>
                 </TableHeader>
                 <TableBody>
                   {sites.map((site) => (
@@ -72,6 +75,20 @@ export default function MonitorSitesPage() {
                       <TableCell>{site.siriusId ?? "—"}</TableCell>
                       <TableCell>
                         <Badge variant={site.enabled ? "default" : "secondary"}>{site.enabled ? "Enabled" : "Disabled"}</Badge>
+                      </TableCell>
+                      <TableCell data-testid={`cell-incidents-${site.id}`}>
+                        {!site.openIncidents.length ? "—" : (
+                          <ul className="space-y-1">
+                            {site.openIncidents.map((incident, index) => (
+                              <li key={index} className="flex items-center gap-2 whitespace-nowrap">
+                                <PollStatusBadge status={incident.status} />
+                                <span className="text-muted-foreground">
+                                  {formatDistanceToNow(incident.startedAt, { addSuffix: true })}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </TableCell>
                     </TableRow>
                   ))}

@@ -9,7 +9,7 @@ import {
   type MonitorIncident, type MonitorSite,
   endsBeforeStart, insertMonitorSiteSchema, monitorIncidentFieldsSchema, monitorSubscriptionFieldsSchema,
 } from "../../shared/schema/monitor/schema";
-import { serverTimestamp } from "../../shared/server-time";
+import { serverInstant, serverTimestamp } from "../../shared/server-time";
 import { wcVendorRegistry } from "../../../../server/plugins/wc-vendors/registry";
 import { MONITOR_POLL } from "../plugins/wc-vendors/poll-operation";
 import { pollConnection, PollRefused } from "../services/poll";
@@ -118,7 +118,16 @@ export function registerMonitorSiteRoutes(app: Express, requireAuth: any) {
 
   app.get("/api/monitor/sites", ...gate("list"), async (_req, res) => {
     try {
-      res.json((await storage.monitorSites.list()).map(view));
+      const [sites, open] = await Promise.all([
+        storage.monitorSites.list(), storage.monitorIncidents.listOpen(),
+      ]);
+      const bySite = new Map<string, { status: MonitorIncident["status"]; startedAt: string }[]>();
+      for (const { siteId, status, startDate } of open) {
+        const incidents = bySite.get(siteId) ?? [];
+        incidents.push({ status, startedAt: serverInstant(startDate) });
+        bySite.set(siteId, incidents);
+      }
+      res.json(sites.map((site) => ({ ...view(site), openIncidents: bySite.get(site.id) ?? [] })));
     } catch (error) { fail(res, error, "list monitor sites"); }
   });
 

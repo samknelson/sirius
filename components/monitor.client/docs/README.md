@@ -43,6 +43,10 @@ record history.
 
 The Details page shows a site's open (**Active**) incidents and its five closed ones with the newest start.
 
+The **Incidents** column on `/monitor/sites` shows each site's open incidents (status and how long ago each
+started), newest start first, or "—". In this column "open" means **no end date**, whatever **Active** says.
+Anyone who can list sites sees it. It updates when the list is opened again, not while it is on screen.
+
 A site's Incidents tab lists its incidents, newest start first; `monitor.site.manage` can add, edit and delete them
 by hand. Start and end are the server's wall clock, like poll times; no end date means ongoing, and **Active** is set
 separately. The form does not offer the start and end poll; those are for code to set. Deleting a connection or poll keeps the incident and clears

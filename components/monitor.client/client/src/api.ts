@@ -5,6 +5,12 @@ export interface Site {
   enabled: boolean;
 }
 
+/** A row of the site list, which also carries the site's open incidents. */
+export interface SiteListItem extends Site {
+  /** Newest start first; `startedAt` is an ISO instant. */
+  openIncidents: { status: Poll["status"]; startedAt: string }[];
+}
+
 export interface SiteConnection {
   id: string;
   configId: string;

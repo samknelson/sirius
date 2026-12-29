@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull } from "drizzle-orm";
 import { defineStorage } from "../../../../server/storage/registry";
 import { getClient } from "../../../../server/storage/transaction-context";
 import type { StorageLoggingConfig } from "../../../../server/storage/middleware/logging";
@@ -15,6 +15,8 @@ export interface MonitorIncidentStorage {
   listBySite(siteId: string, limit: number, offset: number): Promise<MonitorIncident[]>;
   /** The site's open (`active`) or closed incidents, newest start first; no limit returns all. */
   listBySiteAndActive(siteId: string, active: boolean, limit?: number): Promise<MonitorIncident[]>;
+  /** Every site's incidents that have no end date, newest start first. */
+  listOpen(): Promise<Pick<MonitorIncident, "siteId" | "status" | "startDate">[]>;
   get(id: string): Promise<MonitorIncident | undefined>;
   /** Reads the incident and holds it until the transaction ends. */
   lock(id: string): Promise<MonitorIncident | undefined>;
@@ -36,6 +38,12 @@ function createMonitorIncidentStorage(): MonitorIncidentStorage {
         .where(and(eq(monitorIncidents.siteId, siteId), eq(monitorIncidents.active, active)))
         .orderBy(desc(monitorIncidents.startDate), desc(monitorIncidents.id));
       return limit === undefined ? query : query.limit(limit);
+    },
+    async listOpen() {
+      const { siteId, status, startDate } = monitorIncidents;
+      return getClient().select({ siteId, status, startDate }).from(monitorIncidents)
+        .where(isNull(monitorIncidents.endDate))
+        .orderBy(desc(startDate), desc(monitorIncidents.id));
     },
     async get(id) {
       const [row] = await getClient().select().from(monitorIncidents).where(eq(monitorIncidents.id, id));
