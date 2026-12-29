@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { ApiError, apiRequest, getApiErrorMessage } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 
 interface TestResult {
   status?: string;
@@ -19,6 +20,7 @@ function failure(e: unknown): string {
 
 /** Runs the webclient's own connection test against one saved connection. */
 export function ConnectionTest({ configId, name }: { configId: string; name: string }) {
+  const { toast } = useToast();
   const test = useMutation({
     mutationFn: async () => {
       const result: TestResult = await apiRequest("GET", `/api/wc-vendors/${encodeURIComponent(configId)}/test`);
@@ -27,19 +29,17 @@ export function ConnectionTest({ configId, name }: { configId: string; name: str
       }
       return result;
     },
+    onSuccess: (result) => toast({
+      title: `${name}: Connected`,
+      description: (result.account?.capabilities ?? []).map((c) => c.label).join(". "),
+    }),
+    onError: (error) => toast({ title: `${name}: Test failed`, description: failure(error), variant: "destructive" }),
   });
 
   return (
-    <div className="flex flex-wrap items-center gap-3 text-sm">
-      <Button variant="outline" size="sm" disabled={test.isPending} onClick={() => test.mutate()}
-        aria-label={`Test ${name}`} data-testid={`button-test-connection-${configId}`}>
-        {test.isPending ? "Testing…" : "Test connection"}
-      </Button>
-      <span role="status" className={test.isError ? "text-destructive" : "text-muted-foreground"}
-        data-testid={`text-test-result-${configId}`}>
-        {test.isError && `Failed: ${failure(test.error)}`}
-        {test.isSuccess && ["Connected", ...(test.data.account?.capabilities ?? []).map((c) => c.label)].join(". ")}
-      </span>
-    </div>
+    <Button variant="outline" size="sm" className="w-36" disabled={test.isPending} onClick={() => test.mutate()}
+      aria-label={`Test ${name}`} data-testid={`button-test-connection-${configId}`}>
+      {test.isPending ? "Testing…" : "Test connection"}
+    </Button>
   );
 }
