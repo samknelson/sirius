@@ -76,6 +76,7 @@ import "./../../components/ledger.payment.batch/server/events";
 import "./../../components/ledger.stripe/server/plugins/wc-vendors/plugins/stripe";
 import "./../../components/monitor.client/server/plugins/wc-vendors/plugins/monitor-sirius-system-status";
 import "./../../components/monitor.client/server/plugins/wc-vendors/plugins/monitor-https";
+import "./../../components/monitor.client/server/plugins/wc-vendors/plugins/monitor-freeman-edls";
 import "./../../components/monitor.client/server/plugins/menu/plugins/monitor";
 import "./../../components/monitor.client/server/plugins/system/data-retention/plugins/monitorPolls";
 import "./../../components/monitor.client/server/plugins/system/cron/plugins/monitorPoll";

@@ -21,6 +21,18 @@ The `monitor-https` vendor requests one URL (public HTTPS, port 443, no redirect
 headers and body. Any HTTP status is a successful poll. Bodies over 1 MB are cut and marked; non-text bodies
 are base64. Headers may include cookies.
 
+## Monitor Freeman EDLS
+
+The `monitor-freeman-edls` vendor gets a Microsoft Entra token, exchanges it for a Freeman token and requests one
+sheet (page 0, default status) from the EDLS export. The connection names a secret holding a JSON object with
+`ENTRA_TENANT_ID`, `ENTRA_CLIENT_ID`, `ENTRA_SECRET`, `ENTRA_SCOPE`, `CLIENT_ID`, `FREEMAN_MTM_URL` and
+`FREEMAN_API_URL` (full https addresses). UAT and production each use their own secret.
+
+A poll is `ok` when all three steps succeed, `warning` when the export returns no sheets and `error` otherwise.
+Its data records each request and response. Only `ENTRA_SECRET` and the two tokens are redacted: the record holds
+**real worker details and any cookies**, is visible to admins only, and is kept as long as other polls. A redirect
+or refused address is reported without the record. "Test connection" runs all three steps too.
+
 ## Monitoring connections
 
 A webclient vendor can be attached to a site when it declares the `monitor.poll` operation. To add a new
