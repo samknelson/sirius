@@ -28,13 +28,13 @@ kind of monitor, declare that operation; the site pages need no change.
 
 ## Polls
 
-"Poll now" on a site's Edit page (`admin` only) goes through `pollConnection(configId)`
+"Poll now" on a site's Details page (`admin` only) goes through `pollConnection(configId)`
 (`server/services/poll.ts`), the one way to poll; use it for scheduled polling too. It writes a
 `monitor_polls` entry as pending, runs `monitor.poll`, then records status, duration and message.
 System status takes the worst level of any check (`info` is `ok`); HTTPS is `error` for a 4xx or 5xx
 answer. A poll that fails is an `error` entry. `metric` is not filled by either vendor yet.
 
-The site's Polls tab lists entries for its current connections; reply data is sent only to admins.
+The Details page shows each connection's newest entry. The site's Polls tab lists entries for its current connections; reply data is sent only to admins.
 `timestamp` is the naive wall clock of the server's configured time zone. The **Monitor Polls** data
 retention policy deletes entries after 365 days (configurable). These rows are not logged or tracked in
 record history.
@@ -46,7 +46,7 @@ connections are saved monitoring connections (webclient vendors). `monitor_sites
 
 Manage them on the site's Edit page. **Create** and the edit tool open the same form as the Plugins screen; a
 connection created there is added to the site and starts enabled. The delete tool deletes the saved connection
-itself. Each connection's **Test connection** button shows whether it works, or why not (`admin` only).
+itself. On the Details page, each connection's **Test connection** button shows whether it works, or why not (`admin` only).
 A connection belongs to at most one site, so **Add an existing connection** lists only unused ones.
 Deleting a site also deletes its saved connections.
 

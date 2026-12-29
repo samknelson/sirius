@@ -219,6 +219,17 @@ export function registerMonitorSiteRoutes(app: Express, requireAuth: any) {
     } catch (error) { fail(res, error, "load the polls"); }
   });
 
+  /** Each connection's newest poll; `data` for admins only, as above. */
+  app.get("/api/monitor/sites/:id/polls/latest", ...gate("view"), async (req, res) => {
+    try {
+      const [isAdmin, rows] = await Promise.all([
+        checkAccessInline(req, "admin").then((r) => r.granted),
+        storage.monitorPolls.latestBySite(req.params.id),
+      ]);
+      res.json(rows.map(({ data, ...poll }) => ({ ...poll, ...(isAdmin ? { data } : {}) })));
+    } catch (error) { fail(res, error, "load the latest polls"); }
+  });
+
   app.patch("/api/monitor/sites/:id/connections/:linkId", ...gate("manage"), async (req, res) => {
     const parsed = toggleSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ message: "Invalid request" });

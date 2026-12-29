@@ -16,8 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { ConnectionTest } from "../components/ConnectionTest";
-import { PollNow } from "../components/PollNow";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -37,8 +36,6 @@ function EditBody() {
   const [form, setForm] = useState<SiteForm>({ name: site.name, siriusId: site.siriusId ?? "", enabled: site.enabled });
   const [choice, setChoice] = useState("");
   const [busy, setBusy] = useState(false);
-  /** Bumped on each saved connection, so a result for the old settings is dropped. */
-  const [revision, setRevision] = useState(0);
   const url = `${SITES}/${site.id}`;
   const { data: links } = useQuery<SiteConnection[]>({ queryKey: [SITES, site.id, "connections"] });
   const { data: available } = useQuery<{ id: string; name: string }[]>({ queryKey: [SITES, site.id, "available-connections"] });
@@ -72,7 +69,6 @@ function EditBody() {
 
   /** A new connection joins this site; if that fails it stays available to add. */
   const saved = (config: PluginConfigRow) => {
-    setRevision((r) => r + 1);
     return run(
       dialog?.config
         ? "Could not refresh the connections"
@@ -118,14 +114,25 @@ function EditBody() {
           </DropdownMenu>
         </CardHeader>
         <CardContent className="space-y-4">
-          {links?.map((link) => (
-            <div key={link.id} className="space-y-2">
-              <div className="flex items-center justify-between gap-4">
-                <span>{link.name}{!link.connectionEnabled && " (saved connection is disabled)"}</span>
-                <div className="flex items-center gap-3">
+          {links && !links.length && <p className="text-muted-foreground text-sm">No connections.</p>}
+          {!!links?.length && (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Connection</TableHead><TableHead>Enabled</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+          {links.map((link) => (
+            <TableRow key={link.id} data-testid={`row-connection-${link.id}`}>
+                <TableCell className="break-all">{link.name}{!link.connectionEnabled && " (saved connection is disabled)"}</TableCell>
+                <TableCell>
                   <Switch checked={link.enabled} disabled={busy} aria-label={`Enable ${link.name}`}
                     onCheckedChange={(enabled) => run("Could not change the connection",
                       () => apiRequest("PATCH", `${url}/connections/${link.id}`, { enabled }))} />
+                </TableCell>
+                <TableCell className="text-right whitespace-nowrap">
                   <Button variant="ghost" size="icon" disabled={busy || vendorForm.isLoading}
                     aria-label={`Edit ${link.name}`} data-testid={`button-edit-connection-${link.id}`}
                     onClick={() => openEdit(link)}>
@@ -151,12 +158,12 @@ function EditBody() {
                       </AlertDialogFooter>
                     </AlertDialogContent>
                   </AlertDialog>
-                </div>
-              </div>
-              <ConnectionTest key={`test:${link.configId}:${revision}`} configId={link.configId} name={link.name} />
-              <PollNow key={`poll:${link.configId}:${revision}`} siteId={site.id} linkId={link.id} name={link.name} />
-            </div>
+                </TableCell>
+            </TableRow>
           ))}
+              </TableBody>
+            </Table>
+          )}
           <div className="text-sm font-medium">Add an existing connection</div>
           {available?.length ? (
             <div className="flex gap-2 max-w-lg">
