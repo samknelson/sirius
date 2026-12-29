@@ -24,7 +24,8 @@
     "server/plugins/wc-vendors/plugins/monitor-sirius-system-status.ts",
     "server/plugins/wc-vendors/plugins/monitor-https.ts",
     "server/plugins/menu/plugins/monitor.ts",
-    "server/plugins/system/data-retention/plugins/monitorPolls.ts"
+    "server/plugins/system/data-retention/plugins/monitorPolls.ts",
+    "server/plugins/system/cron/plugins/monitorPoll.ts"
   ],
   "maintenanceGuards": {
     "server/plugins/wc-vendors/plugins/monitor-sirius-system-status.ts": {

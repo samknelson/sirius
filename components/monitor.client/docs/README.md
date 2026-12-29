@@ -4,7 +4,7 @@
 
 Adds the **Monitor Sirius System Status** webclient vendor. Enable `monitor.client`, then add a connection with the
 server URL (HTTPS), path (usually `/api/ws/system-status/status`), client ID and the name of the secret holding the client secret. Use
-"Test connection", or "Poll now" (`monitor.poll`). Nothing is scheduled.
+"Test connection", or "Poll now" (`monitor.poll`). Connections are also polled on a schedule (see Polls).
 
 A server on a private network address is refused unless `WEBCLIENT_VENDOR_ALLOWED_HOSTS` allows it for
 `monitor-sirius-system-status`.
@@ -29,10 +29,13 @@ kind of monitor, declare that operation; the site pages need no change.
 ## Polls
 
 "Poll now" on a site's Details page (`admin` only) goes through `pollConnection(configId)`
-(`server/services/poll.ts`), the one way to poll; use it for scheduled polling too. It writes a
+(`server/services/poll.ts`), the one way to poll, as does the schedule. It writes a
 `monitor_polls` entry as pending, runs `monitor.poll`, then records status, duration and message.
 System status takes the worst level of any check (`info` is `ok`); HTTPS is `error` for a 4xx or 5xx
 answer. A poll that fails is an `error` entry. `metric` is not filled by either vendor yet.
+
+The **Monitor Polls** cron job polls every enabled connection of every enabled site, by default every five minutes
+(change or switch it off under Cron Jobs). Connections whose saved connection is disabled are skipped.
 
 The Details page shows each connection's newest entry. The site's Polls tab lists entries for its current connections; reply data is sent only to admins.
 `timestamp` is the naive wall clock of the server's configured time zone. The **Monitor Polls** data
@@ -50,7 +53,15 @@ Anyone who can list sites sees it. It updates when the list is opened again, not
 A site's Incidents tab lists its incidents, newest start first; `monitor.site.manage` can add, edit and delete them
 by hand. Start and end are the server's wall clock, like poll times; no end date means ongoing, and **Active** is set
 separately. The form does not offer the start and end poll; those are for code to set. Deleting a connection or poll keeps the incident and clears
-the reference. Incidents keep record history but write no audit log entries. Polling does not create or close them.
+the reference. Incidents keep record history but write no audit log entries.
+
+Every poll, scheduled or by hand, updates them. A `notice`, `warning` or `error` poll of an enabled connection on an
+enabled site opens an incident, unless that connection already has an active one. A worse later poll raises the
+incident's status and message; an `ok` poll ends it and clears **Active**. Polls never change or close incidents
+entered by hand, though an active one naming the connection stops another from being opened. If someone closes a
+poll's incident while the problem continues, the next poll opens a new one. Disabling or deleting a connection or
+disabling its site leaves an open incident open. A request this site itself refused to make (rate limit or
+maintenance) does not change incidents.
 
 ## Subscriptions
 

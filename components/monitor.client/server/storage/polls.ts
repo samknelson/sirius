@@ -1,4 +1,4 @@
-import { desc, eq, getTableColumns, lt, count } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gt, lt, ne, count } from "drizzle-orm";
 import { defineStorage } from "../../../../server/storage/registry";
 import { getClient } from "../../../../server/storage/transaction-context";
 import {
@@ -14,6 +14,8 @@ export interface MonitorPollStorage {
   create(poll: InsertMonitorPoll): Promise<MonitorPoll>;
   finish(id: string, outcome: PollOutcome): Promise<MonitorPoll | undefined>;
   get(id: string): Promise<MonitorPoll | undefined>;
+  /** Whether a poll of this connection started after `timestamp` and has finished. */
+  hasLaterFinished(configId: string, timestamp: string): Promise<boolean>;
   /** Newest first, across every connection the site currently has. */
   listBySite(siteId: string, limit: number, offset: number): Promise<MonitorPoll[]>;
   /** The newest entry for each connection the site currently has. */
@@ -36,6 +38,12 @@ function createMonitorPollStorage(): MonitorPollStorage {
     async get(id) {
       const [row] = await getClient().select().from(monitorPolls).where(eq(monitorPolls.id, id));
       return row;
+    },
+    async hasLaterFinished(configId, timestamp) {
+      const rows = await getClient().select({ id: monitorPolls.id }).from(monitorPolls)
+        .where(and(eq(monitorPolls.configId, configId), gt(monitorPolls.timestamp, timestamp), ne(monitorPolls.status, "pending")))
+        .limit(1);
+      return rows.length > 0;
     },
     async listBySite(siteId, limit, offset) {
       return getClient().select(getTableColumns(monitorPolls)).from(monitorPolls)

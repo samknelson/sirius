@@ -8,7 +8,8 @@ export function PollNow({ siteId, linkId, name }: { siteId: string; linkId: stri
   const poll = useMutation({
     mutationFn: async (): Promise<Poll> =>
       apiRequest("POST", `${SITES}/${siteId}/connections/${linkId}/poll`),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: [SITES, siteId, "polls"] }),
+    onSettled: () => Promise.all(["polls", "incidents"].map((part) =>
+      queryClient.invalidateQueries({ queryKey: [SITES, siteId, part] }))),
   });
 
   return (

@@ -78,6 +78,7 @@ import "./../../components/monitor.client/server/plugins/wc-vendors/plugins/moni
 import "./../../components/monitor.client/server/plugins/wc-vendors/plugins/monitor-https";
 import "./../../components/monitor.client/server/plugins/menu/plugins/monitor";
 import "./../../components/monitor.client/server/plugins/system/data-retention/plugins/monitorPolls";
+import "./../../components/monitor.client/server/plugins/system/cron/plugins/monitorPoll";
 import "./../../components/monitor.server/server/plugins/web-service/sirius-system-status";
 import "./../../components/sitespecific.bao/server/environment";
 import "./../../components/sitespecific.bao/server/options";
