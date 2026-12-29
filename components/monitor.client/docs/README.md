@@ -44,6 +44,8 @@ record history.
 
 ## Incidents
 
+An incident's status is `warning` or `error`.
+
 An incident is open while **Active** is on, and closed once it is off; the end date does not decide this.
 **Active** means the incident is still unresolved, so an open incident may have an end date in the past.
 
@@ -58,9 +60,9 @@ by hand. Start and end are the server's wall clock, like poll times; the end dat
 **Active** off. The form does not offer the start and end poll; those are for code to set. Deleting a connection or poll keeps the incident and clears
 the reference. Incidents keep record history but write no audit log entries.
 
-Every poll, scheduled or by hand, updates them. A `notice`, `warning` or `error` poll of an enabled connection on an
+Every poll, scheduled or by hand, updates them. A `warning` or `error` poll of an enabled connection on an
 enabled site opens an incident, unless that connection already has an active one. A worse later poll raises the
-incident's status and message; an `ok` poll ends it and clears **Active**. Polls never change or close incidents
+incident's status and message; an `ok` or `notice` poll ends it and clears **Active**. Polls never change or close incidents
 entered by hand, though an active one naming the connection stops another from being opened. If someone closes a
 poll's incident while the problem continues, the next poll opens a new one. Disabling or deleting a connection or
 disabling its site leaves an open incident open. A request this site itself refused to make (rate limit or
@@ -69,7 +71,7 @@ maintenance) does not change incidents.
 ## Subscriptions
 
 A site's Subscriptions tab (`monitor.site.manage` only) subscribes existing contacts, one subscription per contact and
-site: media (`sms`, `email`, `inapp`; at least one), incident threshold (notice, warning, error), heartbeat frequency
+site: media (`sms`, `email`, `inapp`; at least one), incident threshold (warning, error), heartbeat frequency
 (daily, weekly, monthly, never) and enabled. A new one is enabled; its contact cannot be changed. The contact search
 returns up to 20 matches with name and email. Deleting the contact or the site
 deletes the subscription. Subscriptions keep record history but write no audit log entries.
@@ -84,8 +86,8 @@ with the contact's email, and SMS an active phone number; otherwise that medium 
 notification limit applies.
 
 * **Opened.** Sent when an incident is saved (by hand or by a poll) with **Active** on and a status at or above the
-  subscriber's threshold (notice < warning < error): once per incident, subscriber and medium. If the status worsens,
-  those who newly qualify are told then. `ok` and `pending` send nothing. The end date plays no part.
+  subscriber's threshold (warning < error): once per incident, subscriber and medium. If the status worsens,
+  those who newly qualify are told then. The end date plays no part.
 * **Closed.** Sent when a save switches **Active** off, to subscribers whose threshold the incident had met at its
   worst: once per incident, subscriber and medium, even if it is reopened and closed again. Deleting an incident, or
   creating one already inactive, sends nothing.

@@ -26,6 +26,9 @@ export const monitorSiteWcs = pgTable("monitor_site_wcs", {
 
 export const MONITOR_POLL_STATUSES = ["pending", "ok", "notice", "warning", "error"] as const;
 export type MonitorPollStatus = (typeof MONITOR_POLL_STATUSES)[number];
+/** The problem levels: what an incident can be, and what a subscription can ask to hear about. */
+export const MONITOR_INCIDENT_STATUSES = ["warning", "error"] as const;
+export type MonitorIncidentStatus = (typeof MONITOR_INCIDENT_STATUSES)[number];
 export const MONITOR_POLL_MESSAGE_MAX = 500;
 
 export const monitorPolls = pgTable("monitor_polls", {
@@ -60,7 +63,7 @@ export const monitorIncidents = pgTable("monitor_incidents", {
   /** Server wall clock, like monitor_polls.timestamp. Empty end = ongoing. */
   startDate: timestamp("start_date", { mode: "string" }).notNull(),
   endDate: timestamp("end_date", { mode: "string" }),
-  status: varchar("status").$type<MonitorPollStatus>().notNull(),
+  status: varchar("status").$type<MonitorIncidentStatus>().notNull(),
   message: varchar("message", { length: MONITOR_POLL_MESSAGE_MAX }),
   active: boolean("active").notNull().default(true),
   /** Extension space for code; the admin forms neither show nor change it. */
@@ -78,8 +81,8 @@ export type InsertMonitorIncident = typeof monitorIncidents.$inferInsert;
 /** Stored as the app's medium names; postal is deliberately not among them. */
 export const MONITOR_SUBSCRIPTION_MEDIA = ["sms", "email", "inapp"] as const;
 export type MonitorSubscriptionMedium = (typeof MONITOR_SUBSCRIPTION_MEDIA)[number];
-export const MONITOR_THRESHOLDS = ["notice", "warning", "error"] as const;
-export type MonitorThreshold = (typeof MONITOR_THRESHOLDS)[number];
+export const MONITOR_THRESHOLDS = MONITOR_INCIDENT_STATUSES;
+export type MonitorThreshold = MonitorIncidentStatus;
 export const MONITOR_HEARTBEAT_FREQUENCIES = ["daily", "weekly", "monthly", "never"] as const;
 export type MonitorHeartbeatFrequency = (typeof MONITOR_HEARTBEAT_FREQUENCIES)[number];
 
@@ -144,7 +147,7 @@ export const monitorIncidentFieldsSchema = z.object({
   endPollId: optionalReference.optional(),
   startDate: wallClock("Start date"),
   endDate: z.preprocess((v) => (v === "" ? null : v), wallClock("End date").nullable()).optional(),
-  status: z.enum(MONITOR_POLL_STATUSES, { errorMap: () => ({ message: "Choose a status" }) }),
+  status: z.enum(MONITOR_INCIDENT_STATUSES, { errorMap: () => ({ message: "Choose a status" }) }),
   message: z.string().trim()
     .refine((v) => Array.from(v).length <= MONITOR_POLL_MESSAGE_MAX, `Message is limited to ${MONITOR_POLL_MESSAGE_MAX} characters`)
     .nullable().transform((v) => v || null).optional(),

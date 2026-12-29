@@ -10,9 +10,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { SITES, type Incident } from "../api";
+import { INCIDENT_STATUSES, SITES, type Incident } from "../api";
 
-const STATUSES = ["pending", "ok", "notice", "warning", "error"] as const;
 const NONE = "none";
 
 interface Choices {
@@ -111,7 +110,7 @@ function IncidentForm({ siteId, incident, choices, onClose }: {
           <SelectTrigger id="incident-status" data-testid="select-incident-status">
             <SelectValue placeholder="Choose a status" />
           </SelectTrigger>
-          <SelectContent>{STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+          <SelectContent>{INCIDENT_STATUSES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
         </Select>
       </div>
       <div className="space-y-2">

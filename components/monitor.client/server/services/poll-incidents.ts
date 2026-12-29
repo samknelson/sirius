@@ -9,11 +9,12 @@ const openedByPoll = (data: unknown) => (data as Partial<typeof FROM_POLL> | nul
 
 /**
  * Brings the incidents of the polled connection's site into line with a finished
- * poll: a problem opens one (or raises the open one to the worse status), "ok"
- * closes it. Safe to repeat.
+ * poll: a warning or error opens one (or raises the open one to the worse
+ * status), "ok" or "notice" closes it. Safe to repeat.
  */
 export async function recordPollIncident(poll: MonitorPoll): Promise<void> {
-  if (poll.status === "pending") return;
+  const { status } = poll;
+  if (status === "pending") return;
   const siteId = (await storage.monitorSites.getConnectionByConfig(poll.configId))?.siteId;
   if (!siteId) return;
 
@@ -29,7 +30,7 @@ export async function recordPollIncident(poll: MonitorPoll): Promise<void> {
       .filter((incident) => incident.configId === poll.configId);
     const automatic = open.filter((incident) => openedByPoll(incident.data));
 
-    if (poll.status === "ok") {
+    if (status === "ok" || status === "notice") {
       for (const incident of automatic) {
         await storage.monitorIncidents.update(incident.id, {
           active: false,
@@ -44,8 +45,8 @@ export async function recordPollIncident(poll: MonitorPoll): Promise<void> {
     // Any open incident, hand-entered ones included, already covers the problem.
     if (open.length) {
       for (const incident of automatic) {
-        if (severity(poll.status) > severity(incident.status)) {
-          await storage.monitorIncidents.update(incident.id, { status: poll.status, message: poll.message });
+        if (severity(status) > severity(incident.status)) {
+          await storage.monitorIncidents.update(incident.id, { status, message: poll.message });
         }
       }
       return;
@@ -53,7 +54,7 @@ export async function recordPollIncident(poll: MonitorPoll): Promise<void> {
     if (!site.enabled || !link.enabled) return;
     await storage.monitorIncidents.create({
       siteId, configId: poll.configId, startPollId: poll.id, startDate: poll.timestamp,
-      status: poll.status, message: poll.message, data: FROM_POLL,
+      status, message: poll.message, data: FROM_POLL,
     });
   });
 }

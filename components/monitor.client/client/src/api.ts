@@ -31,6 +31,8 @@ export interface Poll {
   data?: unknown;
 }
 
+export const INCIDENT_STATUSES = ["warning", "error"] as const;
+
 export interface Incident {
   id: string;
   configId: string | null;
@@ -39,14 +41,14 @@ export interface Incident {
   endPollId: string | null;
   startDate: string;
   endDate: string | null;
-  status: Poll["status"];
+  status: (typeof INCIDENT_STATUSES)[number];
   message: string | null;
   active: boolean;
 }
 
 export const MEDIA = { sms: "SMS", email: "Email", inapp: "In-app" } as const;
 export type Medium = keyof typeof MEDIA;
-export const THRESHOLDS = ["notice", "warning", "error"] as const;
+export const THRESHOLDS = INCIDENT_STATUSES;
 export const FREQUENCIES = ["daily", "weekly", "monthly", "never"] as const;
 
 export interface Subscription {
