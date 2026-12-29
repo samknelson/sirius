@@ -52,6 +52,7 @@ registerMenuPlugin({
   metadata: {
     id: "edls",
     name: "EDLS",
+    requiredComponent: "edls",
     description:
       "EDLS-focused navigation: Sheets, Absences, and Crew Leads at top level, plus Workers, Users, and Configuration.",
   },
