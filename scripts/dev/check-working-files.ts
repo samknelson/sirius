@@ -10,7 +10,7 @@ const errors: string[] = [];
 // Deliberately retained audit records are not optional generated output.
 execFileSync(process.execPath, ["scripts/dev/check-security-audits.mjs"], { stdio: "inherit" });
 const roots = new Set([
-  ".agents", ".cache", ".canvas", ".config", ".data", ".git", ".github",
+  ".agents", ".cache", ".canvas", ".config", ".conversation", ".data", ".git", ".github",
   ".local", ".upm", "artifacts", "build", "client", "components", "deploy",
   "dist", "docker", "docs", "migrations", "node_modules", "scratch",
   "scripts", "server", "shared", "tests",
