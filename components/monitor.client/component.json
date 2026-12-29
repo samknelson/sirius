@@ -15,12 +15,14 @@
   "client": "client/src/contributions.tsx",
   "migrations": [
     "scripts/migrate/components/monitor.client/001_create_monitor_sites.ts",
-    "scripts/migrate/components/monitor.client/002_one_site_per_connection.ts"
+    "scripts/migrate/components/monitor.client/002_one_site_per_connection.ts",
+    "scripts/migrate/components/monitor.client/003_create_monitor_polls.ts"
   ],
   "server": [
     "server/plugins/wc-vendors/plugins/monitor-sirius-system-status.ts",
     "server/plugins/wc-vendors/plugins/monitor-https.ts",
-    "server/plugins/menu/plugins/monitor.ts"
+    "server/plugins/menu/plugins/monitor.ts",
+    "server/plugins/system/data-retention/plugins/monitorPolls.ts"
   ],
   "maintenanceGuards": {
     "server/plugins/wc-vendors/plugins/monitor-sirius-system-status.ts": {

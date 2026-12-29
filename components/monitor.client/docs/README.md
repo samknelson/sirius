@@ -4,7 +4,7 @@
 
 Adds the **Monitor Sirius System Status** webclient vendor. Enable `monitor.client`, then add a connection with the
 server URL (HTTPS), path (usually `/api/ws/system-status/status`), client ID and the name of the secret holding the client secret. Use
-"Test connection", or "Poll now" (`monitor.poll`). Nothing is scheduled or saved.
+"Test connection", or "Poll now" (`monitor.poll`). Nothing is scheduled.
 
 A server on a private network address is refused unless `WEBCLIENT_VENDOR_ALLOWED_HOSTS` allows it for
 `monitor-sirius-system-status`.
@@ -25,6 +25,19 @@ are base64. Headers may include cookies.
 
 A webclient vendor can be attached to a site when it declares the `monitor.poll` operation. To add a new
 kind of monitor, declare that operation; the site pages need no change.
+
+## Polls
+
+"Poll now" on a site's Edit page (`admin` only) goes through `pollConnection(configId)`
+(`server/services/poll.ts`), the one way to poll; use it for scheduled polling too. It writes a
+`monitor_polls` entry as pending, runs `monitor.poll`, then records status, duration and message.
+System status takes the worst level of any check (`info` is `ok`); HTTPS is `error` for a 4xx or 5xx
+answer. A poll that fails is an `error` entry. `metric` is not filled by either vendor yet.
+
+The site's Polls tab lists entries for its current connections; reply data is sent only to admins.
+`timestamp` is the naive wall clock of the server's configured time zone. The **Monitor Polls** data
+retention policy deletes entries after 365 days (configurable). These rows are not logged or tracked in
+record history.
 
 ## Sites
 

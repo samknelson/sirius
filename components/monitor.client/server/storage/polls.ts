@@ -1,0 +1,54 @@
+import { desc, eq, getTableColumns, lt, count } from "drizzle-orm";
+import { defineStorage } from "../../../../server/storage/registry";
+import { getClient } from "../../../../server/storage/transaction-context";
+import {
+  monitorPolls,
+  monitorSiteWcs,
+  type MonitorPoll,
+  type InsertMonitorPoll,
+} from "../../shared/schema/monitor/schema";
+
+type PollOutcome = Pick<InsertMonitorPoll, "status" | "duration" | "message" | "metric" | "data">;
+
+export interface MonitorPollStorage {
+  create(poll: InsertMonitorPoll): Promise<MonitorPoll>;
+  finish(id: string, outcome: PollOutcome): Promise<MonitorPoll | undefined>;
+  /** Newest first, across every connection the site currently has. */
+  listBySite(siteId: string, limit: number, offset: number): Promise<MonitorPoll[]>;
+  countBefore(cutoff: string): Promise<number>;
+  deleteBefore(cutoff: string): Promise<number>;
+}
+
+/** Deliberately neither logged nor in the metadata framework: high-volume machine records. */
+function createMonitorPollStorage(): MonitorPollStorage {
+  return {
+    async create(poll) {
+      const [row] = await getClient().insert(monitorPolls).values(poll).returning();
+      return row;
+    },
+    async finish(id, outcome) {
+      const [row] = await getClient().update(monitorPolls).set(outcome).where(eq(monitorPolls.id, id)).returning();
+      return row;
+    },
+    async listBySite(siteId, limit, offset) {
+      return getClient().select(getTableColumns(monitorPolls)).from(monitorPolls)
+        .innerJoin(monitorSiteWcs, eq(monitorSiteWcs.configId, monitorPolls.configId))
+        .where(eq(monitorSiteWcs.siteId, siteId))
+        .orderBy(desc(monitorPolls.timestamp), desc(monitorPolls.id))
+        .limit(limit).offset(offset);
+    },
+    async countBefore(cutoff) {
+      const [row] = await getClient().select({ total: count() }).from(monitorPolls).where(lt(monitorPolls.timestamp, cutoff));
+      return row.total;
+    },
+    async deleteBefore(cutoff) {
+      const result = await getClient().delete(monitorPolls).where(lt(monitorPolls.timestamp, cutoff));
+      return result.rowCount ?? 0;
+    },
+  };
+}
+
+export const monitorPollStorage = defineStorage({
+  name: "monitorPolls",
+  build: () => createMonitorPollStorage(),
+});

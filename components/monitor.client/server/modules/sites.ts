@@ -8,6 +8,7 @@ import { getDatabaseError } from "../../../../shared/utils/database-error";
 import { insertMonitorSiteSchema, type MonitorSite } from "../../shared/schema/monitor/schema";
 import { wcVendorRegistry } from "../../../../server/plugins/wc-vendors/registry";
 import { MONITOR_POLL } from "../plugins/wc-vendors/poll-operation";
+import { pollConnection, PollRefused } from "../services/poll";
 
 const fields = { name: true, siriusId: true, enabled: true } as const;
 const createSchema = insertMonitorSiteSchema.pick(fields).strict();
@@ -36,6 +37,8 @@ async function monitorConnections() {
     enabled: config.enabled,
   }));
 }
+
+const POLL_PAGE = 50;
 
 function fail(res: Response, error: unknown, action: string) {
   const db = getDatabaseError(error);
@@ -179,6 +182,42 @@ export function registerMonitorSiteRoutes(app: Express, requireAuth: any) {
   /** The link must belong to the site named in the URL. */
   const ownLink = async (siteId: string, linkId: string) =>
     (await storage.monitorSites.getConnection(linkId))?.siteId === siteId;
+
+  /** Running a poll stays admin-only, like running any webclient operation by hand. */
+  app.post("/api/monitor/sites/:id/connections/:linkId/poll",
+    requireComponent("monitor.client"), requireAuth, requireAccess("admin"), async (req, res) => {
+      try {
+        const link = await storage.monitorSites.getConnection(req.params.linkId);
+        if (link?.siteId !== req.params.id) {
+          return res.status(404).json({ message: "Connection not found on this site" });
+        }
+        res.status(201).json(await pollConnection(link.configId));
+      } catch (error) {
+        if (error instanceof PollRefused) return res.status(error.status).json({ message: error.message });
+        fail(res, error, "poll the connection");
+      }
+    });
+
+  /** The reply data can hold headers and cookies, so only admins receive it. */
+  app.get("/api/monitor/sites/:id/polls", ...gate("view"), async (req, res) => {
+    const page = z.coerce.number().int().min(1).max(100000).catch(1).parse(req.query.page);
+    try {
+      const [isAdmin, rows, configs] = await Promise.all([
+        checkAccessInline(req, "admin").then((r) => r.granted),
+        storage.monitorPolls.listBySite(req.params.id, POLL_PAGE + 1, (page - 1) * POLL_PAGE),
+        monitorConnections(),
+      ]);
+      const names = new Map(configs.map((c) => [c.id, c.name]));
+      res.json({
+        hasMore: rows.length > POLL_PAGE,
+        polls: rows.slice(0, POLL_PAGE).map(({ data, ...poll }) => ({
+          ...poll,
+          connection: names.get(poll.configId) ?? "Unknown connection",
+          ...(isAdmin ? { data } : {}),
+        })),
+      });
+    } catch (error) { fail(res, error, "load the polls"); }
+  });
 
   app.patch("/api/monitor/sites/:id/connections/:linkId", ...gate("manage"), async (req, res) => {
     const parsed = toggleSchema.safeParse(req.body);

@@ -77,6 +77,7 @@ import "./../../components/ledger.stripe/server/plugins/wc-vendors/plugins/strip
 import "./../../components/monitor.client/server/plugins/wc-vendors/plugins/monitor-sirius-system-status";
 import "./../../components/monitor.client/server/plugins/wc-vendors/plugins/monitor-https";
 import "./../../components/monitor.client/server/plugins/menu/plugins/monitor";
+import "./../../components/monitor.client/server/plugins/system/data-retention/plugins/monitorPolls";
 import "./../../components/monitor.server/server/plugins/web-service/sirius-system-status";
 import "./../../components/sitespecific.bao/server/environment";
 import "./../../components/sitespecific.bao/server/options";

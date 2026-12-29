@@ -1,7 +1,7 @@
 import { registerWcVendorPlugin } from "../../../../../../server/plugins/wc-vendors/registry";
 import { WcVendorError } from "../../../../../../server/plugins/wc-vendors/errors";
 import type { GatewayConnectionTest, WcVendorContext } from "../../../../../../server/plugins/wc-vendors/types";
-import { MONITOR_POLL, NO_ARGS } from "../poll-operation";
+import { MONITOR_POLL, NO_ARGS, type MonitorPollResult } from "../poll-operation";
 
 /** Longer bodies are cut here and marked as truncated. */
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -39,8 +39,16 @@ function encode(bytes: Buffer, truncated: boolean): Pick<MonitorHttpsReply, "bod
   return { body: bytes.toString("base64"), bodyEncoding: "base64" };
 }
 
-/** Any HTTP status is a successful poll; judging it is left for later. */
-async function poll(ctx: WcVendorContext): Promise<MonitorHttpsReply> {
+/** A 4xx or 5xx answer is recorded as an error; anything else that answered is ok. */
+function judge(reply: MonitorHttpsReply): MonitorPollResult {
+  return {
+    status: reply.status >= 400 ? "error" : "ok",
+    message: `HTTP ${reply.status}, ${reply.bodyBytes} bytes`,
+    data: reply,
+  };
+}
+
+async function request(ctx: WcVendorContext): Promise<MonitorHttpsReply> {
   const url = targetUrl(ctx);
   const response = await ctx.http.fetch(url);
   const headers: MonitorHttpsReply["headers"] = Object.fromEntries(response.headers);
@@ -91,7 +99,7 @@ registerWcVendorPlugin({
       needsWritableDatabase: false,
       externalSideEffect: false,
       manualRun: { argsSchema: NO_ARGS, effect: "read" },
-      run: (ctx: WcVendorContext, _args: void) => poll(ctx),
+      run: async (ctx: WcVendorContext, _args: void) => judge(await request(ctx)),
     },
     "service.test-connection": {
       description: "test the HTTPS connection",
@@ -99,7 +107,7 @@ registerWcVendorPlugin({
       manualRun: { argsSchema: NO_ARGS, effect: "read" },
       async run(ctx: WcVendorContext): Promise<GatewayConnectionTest> {
         try {
-          const reply = await poll(ctx);
+          const reply = await request(ctx);
           return {
             status: "connected",
             account: {

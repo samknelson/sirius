@@ -1,28 +1,21 @@
 import { useMutation } from "@tanstack/react-query";
-import { ApiError, apiRequest, getApiErrorMessage } from "@/lib/queryClient";
+import { ApiError, apiRequest, getApiErrorMessage, queryClient } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
+import { SITES, type Poll } from "../api";
+import { PollData, PollStatusBadge } from "./PollEntry";
 
-interface PollResult {
-  outcome: string;
-  value?: unknown;
-  error?: string;
-}
-
-/** Runs one saved connection's "monitor.poll" and shows the reply. Nothing is saved. */
-export function PollNow({ configId, name }: { configId: string; name: string }) {
+/** Polls one of the site's connections; the result is kept in the site's Polls tab. */
+export function PollNow({ siteId, linkId, name }: { siteId: string; linkId: string; name: string }) {
   const poll = useMutation({
-    mutationFn: async () => {
-      const result: PollResult = await apiRequest(
-        "POST", `/api/admin/wc-overview/${encodeURIComponent(configId)}/monitor.poll/run`, { args: {} });
-      if (result.outcome !== "success") throw new Error(result.error ?? "The poll did not run.");
-      return result.value;
-    },
+    mutationFn: async (): Promise<Poll> =>
+      apiRequest("POST", `${SITES}/${siteId}/connections/${linkId}/poll`),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: [SITES, siteId, "polls"] }),
   });
 
   return (
     <div className="space-y-2 text-sm">
       <Button variant="outline" size="sm" disabled={poll.isPending} onClick={() => poll.mutate()}
-        aria-label={`Poll ${name}`} data-testid={`button-poll-connection-${configId}`}>
+        aria-label={`Poll ${name}`} data-testid={`button-poll-connection-${linkId}`}>
         {poll.isPending ? "Polling…" : "Poll now"}
       </Button>
       {poll.isError && (
@@ -32,10 +25,14 @@ export function PollNow({ configId, name }: { configId: string; name: string }) 
         </p>
       )}
       {poll.isSuccess && (
-        <pre className="max-h-96 overflow-auto rounded-md border bg-muted p-3 text-xs whitespace-pre-wrap break-all"
-          data-testid={`text-poll-result-${configId}`}>
-          {JSON.stringify(poll.data, null, 2)}
-        </pre>
+        <div className="space-y-1" data-testid={`text-poll-result-${linkId}`}>
+          <p className="flex flex-wrap items-center gap-2">
+            <PollStatusBadge status={poll.data.status} />
+            <span>{poll.data.message}</span>
+            <span className="text-muted-foreground">{poll.data.duration} ms</span>
+          </p>
+          <PollData data={poll.data.data} />
+        </div>
       )}
     </div>
   );

@@ -8,9 +8,9 @@ export const component: ComponentDefinition = {
   category: "system",
   managesSchema: true,
   schemaManifest: {
-    version: 1,
+    version: 2,
     schemaPath: "./components/monitor.client/shared/schema/monitor/schema.ts",
-    tables: ["monitor_sites", "monitor_site_wcs"],
+    tables: ["monitor_sites", "monitor_site_wcs", "monitor_polls"],
   },
   permissions: [
     { key: "monitor.site.list", description: "List monitor sites" },

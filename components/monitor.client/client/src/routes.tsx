@@ -6,6 +6,7 @@ import List from "./pages/list";
 import View from "./pages/view";
 import Edit from "./pages/edit";
 import Logs from "./pages/logs";
+import Polls from "./pages/polls";
 
 function RecordRoute({ tab, children }: { tab: string; children: ReactNode }) {
   const { id } = useParams<{ id: string }>();
@@ -21,4 +22,5 @@ export function ListRoute() {
 }
 export function ViewRoute() { return <RecordRoute tab="details"><View /></RecordRoute>; }
 export function EditRoute() { return <RecordRoute tab="edit"><Edit /></RecordRoute>; }
+export function PollsRoute() { return <RecordRoute tab="polls"><Polls /></RecordRoute>; }
 export function LogsRoute() { return <RecordRoute tab="logs"><Logs /></RecordRoute>; }

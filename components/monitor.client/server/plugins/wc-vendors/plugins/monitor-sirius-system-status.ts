@@ -2,9 +2,9 @@ import { registerWcVendorPlugin } from "../../../../../../server/plugins/wc-vend
 import { WcVendorError } from "../../../../../../server/plugins/wc-vendors/errors";
 import { getEnvironmentVariable } from "../../../../../../server/config/env-registry";
 import type { GatewayConnectionTest, WcVendorContext } from "../../../../../../server/plugins/wc-vendors/types";
-import { MONITOR_POLL, NO_ARGS } from "../poll-operation";
+import { MONITOR_POLL, NO_ARGS, type MonitorPollResult } from "../poll-operation";
 
-/** The parsed reply. What to do with its contents is not decided yet. */
+/** The parsed reply from the monitored site. */
 export interface MonitorSiriusSystemStatus {
   entries: unknown[];
   [key: string]: unknown;
@@ -67,6 +67,23 @@ async function fetchStatus(ctx: WcVendorContext): Promise<MonitorSiriusSystemSta
   return body as MonitorSiriusSystemStatus;
 }
 
+const LEVELS = { info: "ok", notice: "notice", warning: "warning", error: "error" } as const;
+
+/** The poll takes the worst level any of the site's checks reported. */
+function judge(reply: MonitorSiriusSystemStatus): MonitorPollResult {
+  const worst = String(reply.worstPriority);
+  // An unrecognised level is worth a look rather than a pass.
+  const status = Object.prototype.hasOwnProperty.call(LEVELS, worst) ? LEVELS[worst as keyof typeof LEVELS] : "warning";
+  const flagged = (reply.entries as { name?: string; worstPriority?: string }[])
+    .filter((e) => e?.worstPriority !== "info")
+    .map((e) => `${e?.name} (${e?.worstPriority})`);
+  return {
+    status,
+    message: `${reply.entries.length} checks${flagged.length ? `; ${flagged.join(", ")}` : ", all normal"}`,
+    data: reply,
+  };
+}
+
 registerWcVendorPlugin({
   id: "monitor-sirius-system-status",
   name: "Monitor Sirius System Status",
@@ -106,7 +123,7 @@ registerWcVendorPlugin({
       needsWritableDatabase: false,
       externalSideEffect: false,
       manualRun: { argsSchema: NO_ARGS, effect: "read" },
-      run: (ctx: WcVendorContext, _args: void) => fetchStatus(ctx),
+      run: async (ctx: WcVendorContext, _args: void) => judge(await fetchStatus(ctx)),
     },
     "service.test-connection": {
       description: "test the system status connection",

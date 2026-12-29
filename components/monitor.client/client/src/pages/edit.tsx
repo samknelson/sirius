@@ -154,7 +154,7 @@ function EditBody() {
                 </div>
               </div>
               <ConnectionTest key={`test:${link.configId}:${revision}`} configId={link.configId} name={link.name} />
-              <PollNow key={`poll:${link.configId}:${revision}`} configId={link.configId} name={link.name} />
+              <PollNow key={`poll:${link.configId}:${revision}`} siteId={site.id} linkId={link.id} name={link.name} />
             </div>
           ))}
           <div className="text-sm font-medium">Add an existing connection</div>
