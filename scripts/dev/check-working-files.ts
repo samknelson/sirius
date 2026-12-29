@@ -16,7 +16,9 @@ const roots = new Set([
   "scripts", "server", "shared", "tests",
 ]);
 for (const entry of readdirSync(".", { withFileTypes: true })) {
-  if (entry.isDirectory() && !roots.has(entry.name)) {
+  // An empty directory (the workspace platform creates some) holds no working
+  // files. Anything inside it, hidden or nested, makes it subject to the rule.
+  if (entry.isDirectory() && !roots.has(entry.name) && readdirSync(entry.name).length > 0) {
     errors.push(entry.name === "attached_assets"
       ? "New chat uploads: run npx tsx scripts/tools/retain-uploads.ts, review privacy, then stage scratch/uploads."
       : `${entry.name}/ is not an approved root. Put working files in scratch/; ask the owner before adding a root directory.`);
