@@ -158,3 +158,4 @@
 - [Spreadsheet distribution](spreadsheet-reader-distribution.md) — legacy npm xlsx lacks vendor fixes; verify official CE advisories and keep exact integrity exceptions.
 - [Bargaining-unit optional rates](bargaining-unit-optional-rates.md) — Ledger gates rate management, not ordinary unit management; retained settings survive unavailability.
 - [Request-scoped storage read cache](request-scoped-read-cache.md) — declaration-only opt-in, in-place wrapping, transaction bypass both ways, clone on delivery.
+- [Deferred host stamps and early hooks](deferred-host-touch-and-early-hooks.md) — child delete can resurrect a deleted host's metadata; core storage hooks must tolerate unclosed registry.

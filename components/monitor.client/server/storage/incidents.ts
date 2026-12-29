@@ -8,6 +8,8 @@ import {
   type InsertMonitorIncident,
 } from "../../shared/schema/monitor/schema";
 
+import { survivingSiteId } from "./sites";
+
 export interface MonitorIncidentStorage {
   /** Newest start first. */
   listBySite(siteId: string, limit: number, offset: number): Promise<MonitorIncident[]>;
@@ -75,7 +77,7 @@ export const monitorIncidentLoggingConfig: StorageLoggingConfig<MonitorIncidentS
     },
     delete: {
       getEntityId: (args) => args[0],
-      getHostEntityId: (_args, result) => result?.siteId,
+      getHostEntityId: (_args, result) => survivingSiteId(result?.siteId),
     },
   },
 };

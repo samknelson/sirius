@@ -6,8 +6,8 @@ import { requireComponent } from "../../../../server/modules/components";
 import { runInTransaction } from "../../../../server/storage/transaction-context";
 import { getDatabaseError } from "../../../../shared/utils/database-error";
 import {
-  endsBeforeStart, insertMonitorSiteSchema, monitorIncidentFieldsSchema,
   type MonitorIncident, type MonitorSite,
+  endsBeforeStart, insertMonitorSiteSchema, monitorIncidentFieldsSchema, monitorSubscriptionFieldsSchema,
 } from "../../shared/schema/monitor/schema";
 import { serverTimestamp } from "../../shared/server-time";
 import { wcVendorRegistry } from "../../../../server/plugins/wc-vendors/registry";
@@ -21,6 +21,10 @@ const addConnectionSchema = z.object({ configId: z.string().min(1) }).strict();
 const toggleSchema = z.object({ enabled: z.boolean() }).strict();
 const createIncidentSchema = monitorIncidentFieldsSchema.extend({ active: z.boolean().default(true) });
 const updateIncidentSchema = monitorIncidentFieldsSchema.partial();
+const createSubscriptionSchema = monitorSubscriptionFieldsSchema.omit({ enabled: true })
+  .extend({ contactId: z.string({ required_error: "Choose a contact" }).min(1, "Choose a contact") });
+const updateSubscriptionSchema = monitorSubscriptionFieldsSchema.partial();
+const CONTACT_CHOICES = 20;
 
 /** `data` belongs to code and is never sent to the pages. */
 const view = ({ data: _data, ...site }: MonitorSite) => site;
@@ -74,12 +78,17 @@ function fail(res: Response, error: unknown, action: string) {
   if (db?.code === "23503" && db.constraint?.startsWith("monitor_incidents_")) {
     return res.status(409).json({ message: "Something this incident refers to was just deleted. Please try again." });
   }
+  if (db?.code === "23503" && db.constraint?.startsWith("monitor_subscriptions_")) {
+    return res.status(409).json({ message: "The site or contact was just deleted. Please try again." });
+  }
   if (db?.code === "23505") {
     const message = db.constraint === "monitor_sites_sirius_id_unique"
       ? "Another site already uses that Sirius ID."
       : db.constraint === "monitor_site_wcs_config_unique"
         ? "That connection is already in use. A connection can belong to only one site."
-        : undefined;
+        : db.constraint === "monitor_subscriptions_site_contact_unique"
+          ? "That contact already has a subscription for this site."
+          : undefined;
     if (message) return res.status(409).json({ message });
   }
   console.error(`Error: failed to ${action}:`, error);
@@ -153,6 +162,13 @@ export function registerMonitorSiteRoutes(app: Express, requireAuth: any) {
         if (links.length && !isAdmin) return 403;
         // Deleting a saved connection removes its link with it.
         for (const link of links) await storage.pluginConfigs.delete(link.configId);
+        // Removed one by one, not by cascade, so their record history goes too.
+        for (const { id } of await storage.monitorSubscriptions.listBySite(req.params.id)) {
+          await storage.monitorSubscriptions.delete(id);
+        }
+        for (const { id } of await storage.monitorIncidents.listBySite(req.params.id, 2147483647, 0)) {
+          await storage.monitorIncidents.delete(id);
+        }
         await storage.monitorSites.delete(req.params.id);
         return 204;
       });
@@ -365,5 +381,61 @@ export function registerMonitorSiteRoutes(app: Express, requireAuth: any) {
       await storage.monitorIncidents.delete(req.params.incidentId);
       res.status(204).end();
     } catch (error) { fail(res, error, "delete the incident"); }
+  });
+
+  app.get("/api/monitor/sites/:id/subscriptions", ...gate("manage"), async (req, res) => {
+    try {
+      res.json(await storage.monitorSubscriptions.listBySite(req.params.id));
+    } catch (error) { fail(res, error, "load the subscriptions"); }
+  });
+
+  /** Contacts to subscribe: a few matches, with only what identifies each. */
+  app.get("/api/monitor/sites/:id/contact-choices", ...gate("manage"), async (req, res) => {
+    const q = z.string().trim().min(2).max(100).safeParse(req.query.q);
+    if (!q.success) return res.status(400).json({ message: "Enter at least 2 characters" });
+    try {
+      const found = await storage.contacts.searchWithPrimaryContactInfo(q.data, CONTACT_CHOICES);
+      res.json(found.map((c) => ({ id: c.id, name: c.displayName, email: c.email })));
+    } catch (error) { fail(res, error, "search the contacts"); }
+  });
+
+  app.post("/api/monitor/sites/:id/subscriptions", ...gate("manage"), async (req, res) => {
+    const parsed = createSubscriptionSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0].message });
+    try {
+      if (!(await storage.monitorSites.get(req.params.id))) {
+        return res.status(404).json({ message: "Monitor site not found" });
+      }
+      if (!(await storage.contacts.getContact(parsed.data.contactId))) {
+        return res.status(400).json({ message: "Contact not found" });
+      }
+      res.status(201).json(await storage.monitorSubscriptions.create({ ...parsed.data, siteId: req.params.id }));
+    } catch (error) { fail(res, error, "add the subscription"); }
+  });
+
+  /** The subscription must belong to the site named in the URL. */
+  const ownSubscription = async (siteId: string, id: string) =>
+    (await storage.monitorSubscriptions.get(id))?.siteId === siteId;
+  const noSubscription = { message: "Subscription not found on this site" };
+
+  app.patch("/api/monitor/sites/:id/subscriptions/:subscriptionId", ...gate("manage"), async (req, res) => {
+    const parsed = updateSubscriptionSchema.safeParse(req.body);
+    if (!parsed.success || Object.keys(parsed.data).length === 0) {
+      return res.status(400).json({ message: parsed.error?.issues[0].message ?? "Nothing to change" });
+    }
+    try {
+      if (!(await ownSubscription(req.params.id, req.params.subscriptionId))) return res.status(404).json(noSubscription);
+      const subscription = await storage.monitorSubscriptions.update(req.params.subscriptionId, parsed.data);
+      if (!subscription) return res.status(404).json(noSubscription);
+      res.json(subscription);
+    } catch (error) { fail(res, error, "update the subscription"); }
+  });
+
+  app.delete("/api/monitor/sites/:id/subscriptions/:subscriptionId", ...gate("manage"), async (req, res) => {
+    try {
+      if (!(await ownSubscription(req.params.id, req.params.subscriptionId))) return res.status(404).json(noSubscription);
+      await storage.monitorSubscriptions.delete(req.params.subscriptionId);
+      res.status(204).end();
+    } catch (error) { fail(res, error, "delete the subscription"); }
   });
 }

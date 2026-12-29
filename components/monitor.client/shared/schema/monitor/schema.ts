@@ -2,7 +2,7 @@ import { pgTable, varchar, text, jsonb, boolean, unique, integer, numeric, times
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
-import { pluginConfigs } from "../../../../../shared/schema";
+import { contacts, pluginConfigs } from "../../../../../shared/schema";
 
 export const monitorSites = pgTable("monitor_sites", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -74,6 +74,41 @@ export const monitorIncidents = pgTable("monitor_incidents", {
 
 export type MonitorIncident = typeof monitorIncidents.$inferSelect;
 export type InsertMonitorIncident = typeof monitorIncidents.$inferInsert;
+
+/** Stored as the app's medium names; postal is deliberately not among them. */
+export const MONITOR_SUBSCRIPTION_MEDIA = ["sms", "email", "inapp"] as const;
+export type MonitorSubscriptionMedium = (typeof MONITOR_SUBSCRIPTION_MEDIA)[number];
+export const MONITOR_THRESHOLDS = ["notice", "warning", "error"] as const;
+export type MonitorThreshold = (typeof MONITOR_THRESHOLDS)[number];
+export const MONITOR_HEARTBEAT_FREQUENCIES = ["daily", "weekly", "monthly", "never"] as const;
+export type MonitorHeartbeatFrequency = (typeof MONITOR_HEARTBEAT_FREQUENCIES)[number];
+
+export const monitorSubscriptions = pgTable("monitor_subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  siteId: varchar("site_id").notNull().references(() => monitorSites.id, { onDelete: "cascade" }),
+  contactId: varchar("contact_id").notNull().references(() => contacts.id, { onDelete: "cascade" }),
+  media: text("media").array().$type<MonitorSubscriptionMedium[]>().notNull(),
+  threshold: varchar("threshold").$type<MonitorThreshold>().notNull(),
+  heartbeatFrequency: varchar("heartbeat_frequency").$type<MonitorHeartbeatFrequency>().notNull(),
+  enabled: boolean("enabled").notNull().default(true),
+}, (table) => ({
+  siteContactUnique: unique("monitor_subscriptions_site_contact_unique").on(table.siteId, table.contactId),
+  contactIdx: index("monitor_subscriptions_contact_idx").on(table.contactId),
+}));
+
+export type MonitorSubscription = typeof monitorSubscriptions.$inferSelect;
+export type InsertMonitorSubscription = typeof monitorSubscriptions.$inferInsert;
+
+/** The fields that can be changed; the contact and site are fixed at creation. */
+export const monitorSubscriptionFieldsSchema = z.object({
+  media: z.array(z.enum(MONITOR_SUBSCRIPTION_MEDIA, { errorMap: () => ({ message: "Choose SMS, email or in-app" }) }),
+    { errorMap: () => ({ message: "Choose at least one medium" }) })
+    .min(1, "Choose at least one medium")
+    .transform((media) => MONITOR_SUBSCRIPTION_MEDIA.filter((m) => media.includes(m))),
+  threshold: z.enum(MONITOR_THRESHOLDS, { errorMap: () => ({ message: "Choose a threshold" }) }),
+  heartbeatFrequency: z.enum(MONITOR_HEARTBEAT_FREQUENCIES, { errorMap: () => ({ message: "Choose a heartbeat frequency" }) }),
+  enabled: z.boolean(),
+}).strict();
 
 /**
  * A wall-clock date and time, normalized to "yyyy-MM-dd HH:mm:ss[.ffffff]".

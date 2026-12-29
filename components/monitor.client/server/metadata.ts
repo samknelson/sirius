@@ -1,4 +1,4 @@
-import { monitorIncidents, monitorSites, monitorSiteWcs } from "../shared/schema/monitor/schema";
+import { monitorIncidents, monitorSites, monitorSiteWcs, monitorSubscriptions } from "../shared/schema/monitor/schema";
 import type { MetadataRecordContext } from "../../../server/storage/entity-metadata-record-tables";
 
 export const metadataContexts: Record<string, MetadataRecordContext> = {
@@ -11,5 +11,8 @@ export const metadataContexts: Record<string, MetadataRecordContext> = {
   },
   monitor_incidents: {
     component: "monitor.client", table: monitorIncidents, label: "Monitor Incidents", hrefTemplate: null,
+  },
+  monitor_subscriptions: {
+    component: "monitor.client", table: monitorSubscriptions, label: "Monitor Subscriptions", hrefTemplate: null,
   },
 };

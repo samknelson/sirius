@@ -1,5 +1,5 @@
 import { asc, eq } from "drizzle-orm";
-import { defineStorage } from "../../../../server/storage/registry";
+import { defineStorage, getStorage } from "../../../../server/storage/registry";
 import { getClient } from "../../../../server/storage/transaction-context";
 import type { StorageLoggingConfig } from "../../../../server/storage/middleware/logging";
 import {
@@ -23,6 +23,7 @@ export interface MonitorSiteStorage {
   listAllConnections(): Promise<MonitorSiteWc[]>;
   listConnections(siteId: string): Promise<MonitorSiteWc[]>;
   getConnection(id: string): Promise<MonitorSiteWc | undefined>;
+  getConnectionByConfig(configId: string): Promise<MonitorSiteWc | undefined>;
   createConnection(connection: InsertMonitorSiteWc): Promise<MonitorSiteWc>;
   updateConnection(id: string, input: { enabled: boolean }): Promise<MonitorSiteWc | undefined>;
 }
@@ -60,6 +61,10 @@ function createMonitorSiteStorage(): MonitorSiteStorage {
     },
     async getConnection(id) {
       const [row] = await getClient().select().from(monitorSiteWcs).where(eq(monitorSiteWcs.id, id));
+      return row;
+    },
+    async getConnectionByConfig(configId) {
+      const [row] = await getClient().select().from(monitorSiteWcs).where(eq(monitorSiteWcs.configId, configId));
       return row;
     },
     async createConnection(connection) {
@@ -128,3 +133,11 @@ export const monitorSiteStorage = defineStorage({
   logging: monitorSiteLoggingConfig,
   build: () => createMonitorSiteStorage(),
 });
+
+/**
+ * The host to stamp after a sub-record is removed: none if the site itself has
+ * gone, so deferred stamping cannot bring back a deleted site's metadata.
+ */
+export async function survivingSiteId(siteId: string | undefined): Promise<string | undefined> {
+  return siteId && (await getStorage(monitorSiteStorage).get(siteId)) ? siteId : undefined;
+}

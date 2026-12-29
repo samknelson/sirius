@@ -10,7 +10,7 @@ export const component: ComponentDefinition = {
   schemaManifest: {
     version: 3,
     schemaPath: "./components/monitor.client/shared/schema/monitor/schema.ts",
-    tables: ["monitor_sites", "monitor_site_wcs", "monitor_polls", "monitor_incidents"],
+    tables: ["monitor_sites", "monitor_site_wcs", "monitor_polls", "monitor_incidents", "monitor_subscriptions"],
   },
   permissions: [
     { key: "monitor.site.list", description: "List monitor sites" },

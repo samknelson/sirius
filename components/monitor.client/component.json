@@ -17,7 +17,8 @@
     "scripts/migrate/components/monitor.client/001_create_monitor_sites.ts",
     "scripts/migrate/components/monitor.client/002_one_site_per_connection.ts",
     "scripts/migrate/components/monitor.client/003_create_monitor_polls.ts",
-    "scripts/migrate/components/monitor.client/004_create_monitor_incidents.ts"
+    "scripts/migrate/components/monitor.client/004_create_monitor_incidents.ts",
+    "scripts/migrate/components/monitor.client/005_create_monitor_subscriptions.ts"
   ],
   "server": [
     "server/plugins/wc-vendors/plugins/monitor-sirius-system-status.ts",

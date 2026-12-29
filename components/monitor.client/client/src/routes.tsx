@@ -8,6 +8,7 @@ import Edit from "./pages/edit";
 import Logs from "./pages/logs";
 import Polls from "./pages/polls";
 import Incidents from "./pages/incidents";
+import Subscriptions from "./pages/subscriptions";
 
 function RecordRoute({ tab, children }: { tab: string; children: ReactNode }) {
   const { id } = useParams<{ id: string }>();
@@ -25,4 +26,5 @@ export function ViewRoute() { return <RecordRoute tab="details"><View /></Record
 export function EditRoute() { return <RecordRoute tab="edit"><Edit /></RecordRoute>; }
 export function PollsRoute() { return <RecordRoute tab="polls"><Polls /></RecordRoute>; }
 export function IncidentsRoute() { return <RecordRoute tab="incidents"><Incidents /></RecordRoute>; }
+export function SubscriptionsRoute() { return <RecordRoute tab="subscriptions"><Subscriptions /></RecordRoute>; }
 export function LogsRoute() { return <RecordRoute tab="logs"><Logs /></RecordRoute>; }

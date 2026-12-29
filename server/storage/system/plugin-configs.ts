@@ -1,4 +1,5 @@
 import { getDatabaseError } from "@shared/utils/database-error";
+import { preparePluginConfigChange } from "./plugin-config-effects";
 import { createNoopValidator } from '../utils/validation';
 import { componentPluginConfigSubsidiaries } from "../../generated/component-storage";
 import type { ComponentPluginConfigSubsidiaryRows, ComponentSubsidiarySearchParams } from "./plugin-configs-subsidiary";
@@ -458,12 +459,16 @@ export function createPluginConfigStorageImpl(): PluginConfigStorage {
     async update(id: string, configUpdate: Partial<InsertPluginConfig>): Promise<PluginConfig | undefined> {
       validate.validateOrThrow(id);
       const client = getClient();
+      const finishChange = await preparePluginConfigChange({ configId: id, change: "update" });
       const [row] = await client
         .update(pluginConfigs)
         .set({ ...configUpdate })
         .where(eq(pluginConfigs.id, id))
         .returning();
-      if (row) emitConfigSaved(row.pluginKind, row.id, "update");
+      if (row) {
+        emitConfigSaved(row.pluginKind, row.id, "update");
+        await finishChange();
+      }
       return row || undefined;
     },
 
@@ -486,10 +491,12 @@ export function createPluginConfigStorageImpl(): PluginConfigStorage {
           `"${existing.pluginId}" is a built-in singleton and its configuration cannot be deleted.`,
         );
       }
+      const finishChange = await preparePluginConfigChange({ configId: id, change: "delete" });
       // Subsidiary rows are removed automatically via ON DELETE CASCADE.
       const result = await client.delete(pluginConfigs).where(eq(pluginConfigs.id, id)).returning();
       const deleted = result.length > 0;
       if (deleted && existing) emitConfigSaved(existing.pluginKind, id, "delete");
+      if (deleted) await finishChange();
       return deleted;
     },
 

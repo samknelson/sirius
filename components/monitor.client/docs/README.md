@@ -48,9 +48,23 @@ by hand. Start and end are the server's wall clock, like poll times; no end date
 separately. The form does not offer the start and end poll; those are for code to set. Deleting a connection or poll keeps the incident and clears
 the reference. Incidents keep record history but write no audit log entries. Polling does not create or close them.
 
+## Subscriptions
+
+A site's Subscriptions tab (`monitor.site.manage` only) subscribes existing contacts, one subscription per contact and
+site: media (`sms`, `email`, `inapp`; at least one), incident threshold (notice, warning, error), heartbeat frequency
+(daily, weekly, monthly, never) and enabled. A new one is enabled; its contact cannot be changed. The contact search
+returns up to 20 matches with name and email. Nothing sends alerts or heartbeats yet. Deleting the contact or the site
+deletes the subscription. Subscriptions keep record history but write no audit log entries.
+
+## Site record history
+
+Adding, editing or deleting a subscription (including through contact deletion) or a connection (including editing or
+deleting the saved connection on the Plugins screen) updates the site's sub-record stamp. Core offers the
+`plugin-config.change-effects` and `record.deletion-effects` alter hooks for the changes made outside this component.
+
 ## Sites
 
-`/monitor/sites` lists the sites to monitor; `/monitor/site/:id` shows one (Details, Edit, Polls, Incidents, Logs). A site's
+`/monitor/sites` lists the sites to monitor; `/monitor/site/:id` shows one (Details, Edit, Polls, Incidents, Subscriptions, Logs). A site's
 connections are saved monitoring connections (webclient vendors). `monitor_sites.data` is reserved for code.
 
 Manage them on the site's Edit page. **Create** and the edit tool open the same form as the Plugins screen; a

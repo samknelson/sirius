@@ -11,6 +11,7 @@ const tabs: HierarchicalTab[] = [
   { id: "edit", label: "Edit", hrefTemplate: "/monitor/site/{id}/edit", policyId: "monitor.site.manage", component },
   { id: "polls", label: "Polls", hrefTemplate: "/monitor/site/{id}/polls", policyId: "monitor.site.view", component },
   { id: "incidents", label: "Incidents", hrefTemplate: "/monitor/site/{id}/incidents", policyId: "monitor.site.view", component },
+  { id: "subscriptions", label: "Subscriptions", hrefTemplate: "/monitor/site/{id}/subscriptions", policyId: "monitor.site.manage", component },
   { id: "logs", label: "Logs", hrefTemplate: "/monitor/site/{id}/logs", policyId: "monitor.site.view", component },
 ];
 

@@ -6,8 +6,10 @@ import "../shared/access-policies/monitor/site/list";
 import "../shared/access-policies/monitor/site/view";
 import "../shared/access-policies/monitor/site/manage";
 import { registerMonitorSiteRoutes } from "./modules/sites";
+import { registerMonitorHostEffects } from "./storage/host-effects";
 
 export function register() {
+  registerMonitorHostEffects();
   alterHooks.register(logHostResolutionHook, {
     id: "monitor.client.log-hosts", component: "monitor.client", priority: 0, metadata: {},
     description: "Show a monitor site's history to people who can view the site",

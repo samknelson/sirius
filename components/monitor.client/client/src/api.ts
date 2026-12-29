@@ -38,4 +38,26 @@ export interface Incident {
   active: boolean;
 }
 
+export const MEDIA = { sms: "SMS", email: "Email", inapp: "In-app" } as const;
+export type Medium = keyof typeof MEDIA;
+export const THRESHOLDS = ["notice", "warning", "error"] as const;
+export const FREQUENCIES = ["daily", "weekly", "monthly", "never"] as const;
+
+export interface Subscription {
+  id: string;
+  contactId: string;
+  contactName: string;
+  contactEmail: string | null;
+  media: Medium[];
+  threshold: (typeof THRESHOLDS)[number];
+  heartbeatFrequency: (typeof FREQUENCIES)[number];
+  enabled: boolean;
+}
+
+export interface ContactChoice {
+  id: string;
+  name: string;
+  email: string | null;
+}
+
 export const SITES = "/api/monitor/sites";
