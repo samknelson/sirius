@@ -10,8 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { pollTime } from "./PollEntry";
-import { SITES, type Incident, type PollChoice } from "../api";
+import { SITES, type Incident } from "../api";
 
 const STATUSES = ["pending", "ok", "notice", "warning", "error"] as const;
 const NONE = "none";
@@ -19,12 +18,9 @@ const NONE = "none";
 interface Choices {
   now: string;
   connections: { configId: string; name: string }[];
-  polls: PollChoice[];
 }
 
 type Option = { value: string; label: string };
-
-const pollOption = (poll: PollChoice): Option => ({ value: poll.id, label: `${pollTime(poll.timestamp)} · ${poll.status}` });
 
 /** Keeps the stored value selectable even when it is not among those offered. */
 const withStored = (options: Option[], stored: Option | null) =>
@@ -70,8 +66,6 @@ function IncidentForm({ siteId, incident, choices, onClose }: {
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(() => ({
     configId: incident?.configId ?? null,
-    startPollId: incident?.startPollId ?? null,
-    endPollId: incident?.endPollId ?? null,
     startDate: incident ? incident.startDate : choices.now,
     endDate: incident?.endDate ?? "",
     status: incident?.status ?? "",
@@ -84,7 +78,6 @@ function IncidentForm({ siteId, incident, choices, onClose }: {
     choices.connections.map((c) => ({ value: c.configId, label: c.name })),
     incident?.configId ? { value: incident.configId, label: incident.connection ?? "Unknown connection" } : null,
   );
-  const polls = choices.polls.map(pollOption);
 
   const save = async () => {
     setBusy(true);
@@ -126,12 +119,6 @@ function IncidentForm({ siteId, incident, choices, onClose }: {
         <Textarea id="incident-message" data-testid="input-incident-message" maxLength={500} value={form.message}
           onChange={(e) => set({ message: e.target.value })} />
       </div>
-      <Choice id="incident-start-poll" label="Start poll" value={form.startPollId}
-        options={withStored(polls, incident?.startPoll ? pollOption(incident.startPoll) : null)}
-        onChange={(startPollId) => set({ startPollId })} />
-      <Choice id="incident-end-poll" label="End poll" value={form.endPollId}
-        options={withStored(polls, incident?.endPoll ? pollOption(incident.endPoll) : null)}
-        onChange={(endPollId) => set({ endPollId })} />
       <div className="flex items-center gap-2">
         <Switch id="incident-active" data-testid="switch-incident-active" checked={form.active}
           onCheckedChange={(active) => set({ active })} />

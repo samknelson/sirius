@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { defineStorage } from "../../../../server/storage/registry";
 import { getClient } from "../../../../server/storage/transaction-context";
 import type { StorageLoggingConfig } from "../../../../server/storage/middleware/logging";
@@ -11,6 +11,8 @@ import {
 export interface MonitorIncidentStorage {
   /** Newest start first. */
   listBySite(siteId: string, limit: number, offset: number): Promise<MonitorIncident[]>;
+  /** The site's open (`active`) or closed incidents, newest start first; no limit returns all. */
+  listBySiteAndActive(siteId: string, active: boolean, limit?: number): Promise<MonitorIncident[]>;
   get(id: string): Promise<MonitorIncident | undefined>;
   /** Reads the incident and holds it until the transaction ends. */
   lock(id: string): Promise<MonitorIncident | undefined>;
@@ -26,6 +28,12 @@ function createMonitorIncidentStorage(): MonitorIncidentStorage {
         .where(eq(monitorIncidents.siteId, siteId))
         .orderBy(desc(monitorIncidents.startDate), desc(monitorIncidents.id))
         .limit(limit).offset(offset);
+    },
+    async listBySiteAndActive(siteId, active, limit) {
+      const query = getClient().select().from(monitorIncidents)
+        .where(and(eq(monitorIncidents.siteId, siteId), eq(monitorIncidents.active, active)))
+        .orderBy(desc(monitorIncidents.startDate), desc(monitorIncidents.id));
+      return limit === undefined ? query : query.limit(limit);
     },
     async get(id) {
       const [row] = await getClient().select().from(monitorIncidents).where(eq(monitorIncidents.id, id));

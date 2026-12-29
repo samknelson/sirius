@@ -41,9 +41,11 @@ record history.
 
 ## Incidents
 
+The Details page shows a site's open (**Active**) incidents and its five closed ones with the newest start.
+
 A site's Incidents tab lists its incidents, newest start first; `monitor.site.manage` can add, edit and delete them
 by hand. Start and end are the server's wall clock, like poll times; no end date means ongoing, and **Active** is set
-separately. The poll choices are the site's 200 newest. Deleting a connection or poll keeps the incident and clears
+separately. The form does not offer the start and end poll; those are for code to set. Deleting a connection or poll keeps the incident and clears
 the reference. Incidents keep record history but write no audit log entries. Polling does not create or close them.
 
 ## Sites

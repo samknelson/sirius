@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ConnectionTest } from "../components/ConnectionTest";
+import { IncidentSummary } from "../components/IncidentSummary";
 import { MonitorSiteLayout, useMonitorSite } from "../components/MonitorSiteLayout";
 import { PollData, PollStatusBadge, pollTime } from "../components/PollEntry";
 import { PollNow } from "../components/PollNow";
@@ -65,6 +66,7 @@ function Details() {
           <div><div className="text-sm text-muted-foreground">Status</div>{state(site.enabled)}</div>
         </CardContent>
       </Card>
+      <IncidentSummary siteId={site.id} />
       <Card>
         <CardHeader><CardTitle>Connections</CardTitle></CardHeader>
         <CardContent><Connections siteId={site.id} /></CardContent>

@@ -7,7 +7,7 @@ import { runInTransaction } from "../../../../server/storage/transaction-context
 import { getDatabaseError } from "../../../../shared/utils/database-error";
 import {
   endsBeforeStart, insertMonitorSiteSchema, monitorIncidentFieldsSchema,
-  type MonitorIncident, type MonitorPoll, type MonitorSite,
+  type MonitorIncident, type MonitorSite,
 } from "../../shared/schema/monitor/schema";
 import { serverTimestamp } from "../../shared/server-time";
 import { wcVendorRegistry } from "../../../../server/plugins/wc-vendors/registry";
@@ -46,11 +46,8 @@ async function monitorConnections() {
 
 const POLL_PAGE = 50;
 const INCIDENT_PAGE = 50;
-/** How many of a site's newest polls can be picked for an incident. */
-const POLL_CHOICES = 200;
-
-const pollChoice = ({ id, timestamp, status }: MonitorPoll) => ({ id, timestamp, status });
-
+/** How many closed incidents the Details page shows. */
+const RECENT_CLOSED = 5;
 type IncidentValues = Pick<MonitorIncident, "startDate"> &
   Partial<Pick<MonitorIncident, "configId" | "startPollId" | "endPollId" | "endDate">>;
 
@@ -284,35 +281,45 @@ export function registerMonitorSiteRoutes(app: Express, requireAuth: any) {
         monitorConnections(),
       ]);
       const incidents = rows.slice(0, INCIDENT_PAGE);
-      const polls = new Map((await storage.monitorPolls.listByIds(
-        incidents.flatMap((i) => [i.startPollId, i.endPollId]).filter((id): id is string => !!id),
-      )).map((poll) => [poll.id, pollChoice(poll)]));
       const names = new Map(configs.map((c) => [c.id, c.name]));
       res.json({
         hasMore: rows.length > INCIDENT_PAGE,
         incidents: incidents.map(({ data: _data, ...incident }) => ({
           ...incident,
           connection: incident.configId ? names.get(incident.configId) ?? "Unknown connection" : null,
-          startPoll: polls.get(incident.startPollId ?? "") ?? null,
-          endPoll: polls.get(incident.endPollId ?? "") ?? null,
         })),
       });
+    } catch (error) { fail(res, error, "load the incidents"); }
+  });
+
+  /** For the Details page: every open incident and the newest closed ones. */
+  app.get("/api/monitor/sites/:id/incidents/summary", ...gate("view"), async (req, res) => {
+    try {
+      const [open, closed, configs] = await Promise.all([
+        storage.monitorIncidents.listBySiteAndActive(req.params.id, true),
+        storage.monitorIncidents.listBySiteAndActive(req.params.id, false, RECENT_CLOSED),
+        monitorConnections(),
+      ]);
+      const names = new Map(configs.map((c) => [c.id, c.name]));
+      const show = ({ data: _data, ...incident }: MonitorIncident) => ({
+        ...incident,
+        connection: incident.configId ? names.get(incident.configId) ?? "Unknown connection" : null,
+      });
+      res.json({ open: open.map(show), closed: closed.map(show) });
     } catch (error) { fail(res, error, "load the incidents"); }
   });
 
   /** What the incident form offers, and the server's current time for a new one. */
   app.get("/api/monitor/sites/:id/incident-choices", ...gate("manage"), async (req, res) => {
     try {
-      const [links, configs, polls] = await Promise.all([
+      const [links, configs] = await Promise.all([
         storage.monitorSites.listConnections(req.params.id),
         monitorConnections(),
-        storage.monitorPolls.listBySite(req.params.id, POLL_CHOICES, 0),
       ]);
       const names = new Map(configs.map((c) => [c.id, c.name]));
       res.json({
         now: serverTimestamp(),
         connections: links.map(({ configId }) => ({ configId, name: names.get(configId) ?? "Unknown connection" })),
-        polls: polls.map(pollChoice),
       });
     } catch (error) { fail(res, error, "load the incident choices"); }
   });
