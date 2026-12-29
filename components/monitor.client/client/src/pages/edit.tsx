@@ -17,10 +17,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ConnectionTest } from "../components/ConnectionTest";
+import { PollNow } from "../components/PollNow";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { MonitorSiteLayout, useMonitorSite } from "../components/MonitorSiteLayout";
 import { SiteFields, type SiteForm } from "../components/SiteFields";
 import { SITES, type SiteConnection } from "../api";
-import { MONITOR_VENDOR_IDS } from "../../../shared/vendors";
 
 const CONFIGS = pluginConfigsUrl("wc-vendors");
 
@@ -40,7 +43,8 @@ function EditBody() {
   const { data: links } = useQuery<SiteConnection[]>({ queryKey: [SITES, site.id, "connections"] });
   const { data: available } = useQuery<{ id: string; name: string }[]>({ queryKey: [SITES, site.id, "available-connections"] });
   const vendorForm = usePluginConfigFormData("wc-vendors");
-  const vendors = vendorForm.plugins.filter((p) => MONITOR_VENDOR_IDS.includes(p.id));
+  const { data: types } = useQuery<string[]>({ queryKey: [SITES, site.id, "connection-types"] });
+  const vendors = vendorForm.plugins.filter((p) => types?.includes(p.id));
   const [dialog, setDialog] = useState<{ plugin: ManifestEntry; config: PluginConfigRow | null } | null>(null);
 
   const run = async (failure: string, action: () => Promise<unknown>) => {
@@ -58,10 +62,6 @@ function EditBody() {
   /** Only admins can load the vendor form; anyone else is told why it did not open. */
   const formUnavailable = () => vendorForm.error ?? new Error("The connection form is not available.");
 
-  const create = () => {
-    if (vendorForm.isReady && vendors.length) return setDialog({ plugin: vendors[0], config: null });
-    toast({ title: "Could not create a connection", description: reason(formUnavailable()), variant: "destructive" });
-  };
 
   const openEdit = (link: SiteConnection) => run("Could not edit the connection", async () => {
     const config: PluginConfigRow = await apiRequest("GET", `${CONFIGS}/${link.configId}`);
@@ -100,10 +100,22 @@ function EditBody() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
           <CardTitle>Connections</CardTitle>
-          <Button variant="outline" size="sm" disabled={busy || vendorForm.isLoading} onClick={create}
-            data-testid="button-create-connection">
-            <Plus className="mr-2 h-4 w-4" />Create
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" disabled={busy || vendorForm.isLoading || !types}
+                data-testid="button-create-connection">
+                <Plus className="mr-2 h-4 w-4" />Create
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {vendorForm.isReady && vendors.length ? vendors.map((plugin) => (
+                <DropdownMenuItem key={plugin.id} data-testid={`menu-create-${plugin.id}`}
+                  onSelect={() => setDialog({ plugin, config: null })}>
+                  {plugin.name}
+                </DropdownMenuItem>
+              )) : <DropdownMenuItem disabled>{reason(formUnavailable())}</DropdownMenuItem>}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </CardHeader>
         <CardContent className="space-y-4">
           {links?.map((link) => (
@@ -141,7 +153,8 @@ function EditBody() {
                   </AlertDialog>
                 </div>
               </div>
-              <ConnectionTest key={`${link.configId}:${revision}`} configId={link.configId} name={link.name} />
+              <ConnectionTest key={`test:${link.configId}:${revision}`} configId={link.configId} name={link.name} />
+              <PollNow key={`poll:${link.configId}:${revision}`} configId={link.configId} name={link.name} />
             </div>
           ))}
           <div className="text-sm font-medium">Add an existing connection</div>

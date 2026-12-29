@@ -19,10 +19,20 @@
   ],
   "server": [
     "server/plugins/wc-vendors/plugins/monitor-sirius-system-status.ts",
+    "server/plugins/wc-vendors/plugins/monitor-https.ts",
     "server/plugins/menu/plugins/monitor.ts"
   ],
   "maintenanceGuards": {
     "server/plugins/wc-vendors/plugins/monitor-sirius-system-status.ts": {
+      "handlerContainers": [
+        "operations"
+      ],
+      "handlerProperty": "run",
+      "vendorIdentifiers": [
+        "fetch"
+      ]
+    },
+    "server/plugins/wc-vendors/plugins/monitor-https.ts": {
       "handlerContainers": [
         "operations"
       ],

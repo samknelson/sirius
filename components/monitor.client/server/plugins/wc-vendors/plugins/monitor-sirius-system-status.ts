@@ -2,6 +2,7 @@ import { registerWcVendorPlugin } from "../../../../../../server/plugins/wc-vend
 import { WcVendorError } from "../../../../../../server/plugins/wc-vendors/errors";
 import { getEnvironmentVariable } from "../../../../../../server/config/env-registry";
 import type { GatewayConnectionTest, WcVendorContext } from "../../../../../../server/plugins/wc-vendors/types";
+import { MONITOR_POLL, NO_ARGS } from "../poll-operation";
 
 /** The parsed reply. What to do with its contents is not decided yet. */
 export interface MonitorSiriusSystemStatus {
@@ -9,16 +10,9 @@ export interface MonitorSiriusSystemStatus {
   [key: string]: unknown;
 }
 
-declare module "../../../../../../server/plugins/wc-vendors/types" {
-  interface WcVendorOperations {
-    "monitor.system-status.fetch": { args: void; result: MonitorSiriusSystemStatus };
-  }
-}
 declare module "../../../../../../server/services/maintenance-flag" {
   interface ComponentExternalServices { "Monitor Sirius System Status": true }
 }
-
-const NO_ARGS = { type: "object" as const, properties: {}, additionalProperties: false };
 
 function setting(ctx: WcVendorContext, key: "url" | "path" | "clientId"): string {
   const value = (ctx.config.data as Record<string, unknown> | null)?.[key];
@@ -107,9 +101,10 @@ registerWcVendorPlugin({
     return { valid: false, errors: ['Server URL must be a full https:// address, or "self".'] };
   },
   operations: {
-    "monitor.system-status.fetch": {
+    [MONITOR_POLL]: {
       description: "read the system status",
       needsWritableDatabase: false,
+      externalSideEffect: false,
       manualRun: { argsSchema: NO_ARGS, effect: "read" },
       run: (ctx: WcVendorContext, _args: void) => fetchStatus(ctx),
     },

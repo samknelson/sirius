@@ -4,7 +4,7 @@
 
 Adds the **Monitor Sirius System Status** webclient vendor. Enable `monitor.client`, then add a connection with the
 server URL (HTTPS), path (usually `/api/ws/system-status/status`), client ID and the name of the secret holding the client secret. Use
-"Test connection", or run `monitor.system-status.fetch` by hand. Nothing is scheduled or saved.
+"Test connection", or "Poll now" (`monitor.poll`). Nothing is scheduled or saved.
 
 A server on a private network address is refused unless `WEBCLIENT_VENDOR_ALLOWED_HOSTS` allows it for
 `monitor-sirius-system-status`.
@@ -14,6 +14,17 @@ For local testing, enter `self` as the server URL to call this site's own curren
 this in **development only**:
 
     WEBCLIENT_VENDOR_ALLOWED_HOSTS={"monitor-sirius-system-status":{"allowedHosts":["*.replit.dev"],"allowPrivateAddresses":true}}
+
+## Monitor HTTPS
+
+The `monitor-https` vendor requests one URL (public HTTPS, port 443, no redirects) and returns the status,
+headers and body. Any HTTP status is a successful poll. Bodies over 1 MB are cut and marked; non-text bodies
+are base64. Headers may include cookies.
+
+## Monitoring connections
+
+A webclient vendor can be attached to a site when it declares the `monitor.poll` operation. To add a new
+kind of monitor, declare that operation; the site pages need no change.
 
 ## Sites
 

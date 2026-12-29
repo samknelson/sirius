@@ -6,7 +6,8 @@ import { requireComponent } from "../../../../server/modules/components";
 import { runInTransaction } from "../../../../server/storage/transaction-context";
 import { getDatabaseError } from "../../../../shared/utils/database-error";
 import { insertMonitorSiteSchema, type MonitorSite } from "../../shared/schema/monitor/schema";
-import { MONITOR_VENDOR_IDS } from "../../shared/vendors";
+import { wcVendorRegistry } from "../../../../server/plugins/wc-vendors/registry";
+import { MONITOR_POLL } from "../plugins/wc-vendors/poll-operation";
 
 const fields = { name: true, siriusId: true, enabled: true } as const;
 const createSchema = insertMonitorSiteSchema.pick(fields).strict();
@@ -17,14 +18,21 @@ const toggleSchema = z.object({ enabled: z.boolean() }).strict();
 /** `data` belongs to code and is never sent to the pages. */
 const view = ({ data: _data, ...site }: MonitorSite) => site;
 
+/** Any available webclient vendor that offers "monitor.poll" can monitor a site. */
+async function monitorVendors() {
+  return (await wcVendorRegistry.listEnabledAsync()).filter((vendor) => MONITOR_POLL in vendor.operations);
+}
+
 /** Every saved monitoring connection, assigned to a site or not. */
 async function monitorConnections() {
+  const vendors = await monitorVendors();
+  const names = new Map(vendors.map((v) => [v.id, v.name]));
   const configs = (await Promise.all(
-    MONITOR_VENDOR_IDS.map((id) => storage.pluginConfigs.getByKindAndPlugin("wc-vendors", id)),
+    vendors.map((v) => storage.pluginConfigs.getByKindAndPlugin("wc-vendors", v.id)),
   )).flat();
   return configs.map((config) => ({
     id: config.id,
-    name: config.name || `Monitor Sirius System Status (${(config.data as { url?: string } | null)?.url ?? "no URL"})`,
+    name: config.name || `${names.get(config.pluginId)} (${(config.data as { url?: string } | null)?.url ?? "no URL"})`,
     enabled: config.enabled,
   }));
 }
@@ -132,6 +140,13 @@ export function registerMonitorSiteRoutes(app: Express, requireAuth: any) {
         connectionEnabled: names.get(link.configId)?.enabled ?? false,
       })));
     } catch (error) { fail(res, error, "load the site's connections"); }
+  });
+
+  /** The kinds of connection that can be created for a site. */
+  app.get("/api/monitor/sites/:id/connection-types", ...gate("manage"), async (_req, res) => {
+    try {
+      res.json((await monitorVendors()).map((v) => v.id));
+    } catch (error) { fail(res, error, "load the connection types"); }
   });
 
   /** The saved connections that no site is using. */
