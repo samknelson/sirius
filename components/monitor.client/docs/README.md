@@ -20,6 +20,15 @@ this in **development only**:
 `/monitor/sites` lists the sites to monitor; `/monitor/site/:id` shows one (Details, Edit, Logs). A site's
 connections are saved monitoring connections (webclient vendors). `monitor_sites.data` is reserved for code.
 
+Manage them on the site's Edit page. **Create** and the edit tool open the same form as the Plugins screen; a
+connection created there is added to the site and starts enabled. The delete tool deletes the saved connection
+itself. A connection belongs to at most one site, so **Add an existing connection** lists only unused ones.
+Deleting a site also deletes its saved connections.
+
+Creating, editing and deleting connections (including by deleting a site that has any) requires `admin`.
+`monitor.site.manage` is enough to add an unused connection, switch one on or off for a site, and delete a
+site with none.
+
 Permissions `monitor.site.list`, `.view` and `.manage` each have a policy of the same name, satisfied by
 `admin` or that permission. They do not include each other, except that `manage` can read the record it edits.
 

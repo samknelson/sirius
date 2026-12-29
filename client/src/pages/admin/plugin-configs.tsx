@@ -115,7 +115,7 @@ import type { WcVendorDestinationPolicyView } from "@shared/webclient-destinatio
 // get a fresh array each render (keeps the seeding effect's deps stable).
 const NO_PLUGIN_FIELDS: PluginConfigEnvelopeField[] = [];
 
-interface ManifestEntry {
+export interface ManifestEntry {
   id: string;
   name: string;
   description?: string;
@@ -136,7 +136,7 @@ interface ManifestEntry {
   effectiveDestinationPolicy?: WcVendorDestinationPolicyView;
 }
 
-interface PluginConfigRow {
+export interface PluginConfigRow {
   id: string;
   pluginKind: string;
   pluginId: string;
@@ -169,6 +169,58 @@ function prettifyKind(kind: string): string {
     .filter(Boolean)
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
     .join(" ");
+}
+
+/**
+ * What the add/edit dialog needs to know about a kind: its plugins' manifest
+ * and field metadata. Shared with pages that embed {@link GenericConfigDialog}.
+ */
+export function usePluginConfigFormData(kind: ArrayManifestPluginKind, enabled = true) {
+  const manifest = useQuery<ManifestEntry[]>({
+    queryKey: pluginManifestQueryKey(kind),
+    enabled,
+    // The manifest carries each plugin's settings JSON Schema, including any
+    // dynamically-built enums (e.g. the reports widget's report list). The
+    // app-wide default of staleTime: Infinity would let a session-old cached
+    // manifest miss newly-registered options — and RJSF silently PRUNES saved
+    // array values that aren't in the enum, so an innocent re-save would wipe
+    // them. Always refetch on mount so the schema is current.
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
+
+  const meta = useQuery<{
+    envelopeFields: PluginConfigEnvelopeField[];
+    pluginFields?: Record<string, PluginConfigEnvelopeField[]>;
+    pluginEnvelopeFields?: Record<string, PluginConfigEnvelopeField[]>;
+  }>({
+    queryKey: pluginConfigsMetaQueryKey(kind),
+    enabled,
+    // Same freshness rule as the manifest: per-plugin field metadata must not
+    // go stale across a long-lived session.
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
+  const envelopeFields = meta.data?.envelopeFields ?? NO_PLUGIN_FIELDS;
+
+  return {
+    plugins: manifest.data ?? [],
+    isLoadingPlugins: manifest.isLoading,
+    refetchPlugins: manifest.refetch,
+    isReady: !!manifest.data && !!meta.data,
+    isLoading: manifest.isLoading || meta.isLoading,
+    error: manifest.error ?? meta.error,
+    envelopeFields,
+    /** The fields the dialog shows for one plugin. */
+    dialogFields: (pluginId: string) => ({
+      // Per-plugin narrowing of the SAME envelope fields (e.g. an event
+      // notifier's Media limited to the media it can actually send). The edit
+      // dialog prefers these; the filter bar and table stay on the kind-level
+      // list, which spans every plugin.
+      envelopeFields: meta.data?.pluginEnvelopeFields?.[pluginId] ?? envelopeFields,
+      pluginFields: meta.data?.pluginFields?.[pluginId] ?? NO_PLUGIN_FIELDS,
+    }),
+  };
 }
 
 export interface GenericPluginConfigsPageProps {
@@ -229,41 +281,12 @@ export default function GenericPluginConfigsPage({
   const [sort, setSort] = useState<{ column: string; direction: SortDirection } | null>(null);
 
   const {
-    data: plugins = [],
-    isLoading: isLoadingPlugins,
-    refetch: refetchPlugins,
-  } = useQuery<ManifestEntry[]>({
-    queryKey: pluginManifestQueryKey(kind),
-    enabled: isValidKind,
-    // The manifest carries each plugin's settings JSON Schema, including any
-    // dynamically-built enums (e.g. the reports widget's report list). The
-    // app-wide default of staleTime: Infinity would let a session-old cached
-    // manifest miss newly-registered options — and RJSF silently PRUNES saved
-    // array values that aren't in the enum, so an innocent re-save would wipe
-    // them. Always refetch on mount so the schema is current.
-    staleTime: 0,
-    refetchOnMount: "always",
-  });
-
-  const { data: meta } = useQuery<{
-    envelopeFields: PluginConfigEnvelopeField[];
-    pluginFields?: Record<string, PluginConfigEnvelopeField[]>;
-    pluginEnvelopeFields?: Record<string, PluginConfigEnvelopeField[]>;
-  }>({
-    queryKey: pluginConfigsMetaQueryKey(kind),
-    enabled: isValidKind,
-    // Same freshness rule as the manifest: per-plugin field metadata must not
-    // go stale across a long-lived session.
-    staleTime: 0,
-    refetchOnMount: "always",
-  });
-  const envelopeFields = meta?.envelopeFields ?? NO_PLUGIN_FIELDS;
-  const pluginFieldsByPlugin = meta?.pluginFields ?? {};
-  // Per-plugin narrowing of the SAME envelope fields (e.g. an event notifier's
-  // Media limited to the media it can actually send). The edit dialog prefers
-  // these; the filter bar and table stay on the kind-level list, which spans
-  // every plugin.
-  const envelopeFieldsByPlugin = meta?.pluginEnvelopeFields ?? {};
+    plugins,
+    isLoadingPlugins,
+    refetchPlugins,
+    envelopeFields,
+    dialogFields,
+  } = usePluginConfigFormData(kind, isValidKind);
   // Locked filters are never user-editable, so hide them from the filter bar.
   const filterableFields = envelopeFields.filter(
     (f) => f.filterable && !(f.name in lockedFilters),
@@ -697,10 +720,7 @@ export default function GenericPluginConfigsPage({
           refreshManifest={refetchPlugins}
           showDestinationPolicy={kind === "wc-vendors"}
           config={dialogConfig}
-          envelopeFields={
-            envelopeFieldsByPlugin[dialogPlugin.id] ?? envelopeFields
-          }
-          pluginFields={pluginFieldsByPlugin[dialogPlugin.id] ?? NO_PLUGIN_FIELDS}
+          {...dialogFields(dialogPlugin.id)}
           lockedEnvelope={lockedFilters}
         />
       )}
@@ -1036,6 +1056,10 @@ interface GenericConfigDialogProps {
    * detail tab). Locked fields are pre-set on create and not editable.
    */
   lockedEnvelope?: Record<string, string>;
+  /** Initial state of the Enabled switch on a new configuration. */
+  defaultEnabled?: boolean;
+  /** Receives the record the server returned after a successful save. */
+  onSaved?: (saved: PluginConfigRow) => void;
 }
 
 /**
@@ -1046,7 +1070,7 @@ interface GenericConfigDialogProps {
  * SchemaForm. Nothing here is kind-specific — adding a relational field to a
  * kind is a server-only change.
  */
-function GenericConfigDialog({
+export function GenericConfigDialog({
   open,
   onOpenChange,
   kind,
@@ -1057,6 +1081,8 @@ function GenericConfigDialog({
   envelopeFields,
   pluginFields,
   lockedEnvelope = NO_LOCKED_FILTERS,
+  defaultEnabled = false,
+  onSaved,
 }: GenericConfigDialogProps) {
   const { toast } = useToast();
   const isEditMode = !!config;
@@ -1074,7 +1100,7 @@ function GenericConfigDialog({
   // first edit after a refresh". With lazy seeding, the first form instance
   // already carries the saved data, so its mount-time onChange is harmless.
   const [name, setName] = useState(() => config?.name ?? "");
-  const [enabled, setEnabled] = useState(() => config?.enabled ?? false);
+  const [enabled, setEnabled] = useState(() => config?.enabled ?? defaultEnabled);
   const [ordering, setOrdering] = useState(() => config?.ordering ?? 0);
   const [siriusId, setSiriusId] = useState(() =>
     config?.siriusId === null || config?.siriusId === undefined
@@ -1194,7 +1220,7 @@ function GenericConfigDialog({
       );
     } else {
       setName("");
-      setEnabled(false);
+      setEnabled(defaultEnabled);
       setOrdering(0);
       setSiriusId("");
       setSettings({});
@@ -1295,7 +1321,7 @@ function GenericConfigDialog({
       }
       return apiRequest("POST", pluginConfigsUrl(kind), body);
     },
-    onSuccess: () => {
+    onSuccess: (saved: PluginConfigRow) => {
       queryClient.invalidateQueries({ queryKey: pluginConfigsQueryKey(kind) });
       // Plugin configs can drive tab visibility (e.g. dispatch-eligibility
       // gates the job Interviews tab) — drop cached tab-access results.
@@ -1303,6 +1329,7 @@ function GenericConfigDialog({
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard-plugins/items"] });
       toast({ title: "Success", description: `Configuration ${isEditMode ? "updated" : "created"}.` });
       onOpenChange(false);
+      onSaved?.(saved);
     },
     onError: (error: unknown) => {
       // A rejected save carries the specific reason(s) in `errors` (e.g. an

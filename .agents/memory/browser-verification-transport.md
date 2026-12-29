@@ -79,3 +79,9 @@ broken route or missing data even when the link works normally.
 
 **How to apply:** wait on the actual dialog and body lock rather than adding
 arbitrary sleeps or changing the application's routing.
+
+When the built-in browser tester is unavailable, a second dev instance works on
+a `pg_dump` copy of the database with `AUTH_PROVIDER=local`, the
+`LOCAL_AUTH_*` admin variables, its own `PORT`, and `PUBLIC_URL` set to that
+localhost origin (otherwise every POST, including sign-in, is refused by the
+same-origin check). Run it as a managed background task and drop the copy after.

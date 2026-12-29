@@ -58,6 +58,7 @@ import "./../../components/grievance.contract/scripts/migrate/components/grievan
 import "./../../components/grievance.contract/scripts/migrate/components/grievance.contract/002_create_grievance_contracts";
 import "./../../components/grievance.settlement/scripts/migrate/components/grievance.settlement/001_create_grievance_settlement";
 import "./../../components/monitor.client/scripts/migrate/components/monitor.client/001_create_monitor_sites";
+import "./../../components/monitor.client/scripts/migrate/components/monitor.client/002_one_site_per_connection";
 import "./../../components/sitespecific.bao/scripts/migrate/core/1228_bridge_bao_lineage";
 import "./../../components/sitespecific.bao/scripts/migrate/core/1230_note_delete_policy";
 import "./../../components/sitespecific.bao/scripts/migrate/components/sitespecific.bao/001_create_immediate_eligibility";

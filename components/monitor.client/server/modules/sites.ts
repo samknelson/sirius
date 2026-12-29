@@ -3,11 +3,10 @@ import { z } from "zod";
 import { storage } from "../../../../server/storage";
 import { requireAccess, checkAccessInline } from "../../../../server/services/access-policy-evaluator";
 import { requireComponent } from "../../../../server/modules/components";
+import { runInTransaction } from "../../../../server/storage/transaction-context";
 import { getDatabaseError } from "../../../../shared/utils/database-error";
 import { insertMonitorSiteSchema, type MonitorSite } from "../../shared/schema/monitor/schema";
-
-/** Webclient vendors that can be attached to a site as monitoring connections. */
-const MONITOR_VENDOR_IDS = ["sirius-system-status"];
+import { MONITOR_VENDOR_IDS } from "../../shared/vendors";
 
 const fields = { name: true, siriusId: true, enabled: true } as const;
 const createSchema = insertMonitorSiteSchema.pick(fields).strict();
@@ -18,7 +17,8 @@ const toggleSchema = z.object({ enabled: z.boolean() }).strict();
 /** `data` belongs to code and is never sent to the pages. */
 const view = ({ data: _data, ...site }: MonitorSite) => site;
 
-async function availableConnections() {
+/** Every saved monitoring connection, assigned to a site or not. */
+async function monitorConnections() {
   const configs = (await Promise.all(
     MONITOR_VENDOR_IDS.map((id) => storage.pluginConfigs.getByKindAndPlugin("wc-vendors", id)),
   )).flat();
@@ -34,8 +34,8 @@ function fail(res: Response, error: unknown, action: string) {
   if (db?.code === "23505") {
     const message = db.constraint === "monitor_sites_sirius_id_unique"
       ? "Another site already uses that Sirius ID."
-      : db.constraint === "monitor_site_wcs_site_config_unique"
-        ? "That connection is already on this site."
+      : db.constraint === "monitor_site_wcs_config_unique"
+        ? "That connection is already in use. A connection can belong to only one site."
         : undefined;
     if (message) return res.status(409).json({ message });
   }
@@ -100,12 +100,21 @@ export function registerMonitorSiteRoutes(app: Express, requireAuth: any) {
     } catch (error) { fail(res, error, "update the monitor site"); }
   });
 
+  /** Also deletes the site's saved connections, which only an admin may destroy. */
   app.delete("/api/monitor/sites/:id", ...gate("manage"), async (req, res) => {
     try {
-      if (!(await storage.monitorSites.get(req.params.id))) {
-        return res.status(404).json({ message: "Monitor site not found" });
-      }
-      await storage.monitorSites.delete(req.params.id);
+      const isAdmin = (await checkAccessInline(req, "admin")).granted;
+      const status = await runInTransaction(async () => {
+        if (!(await storage.monitorSites.lock(req.params.id))) return 404;
+        const links = await storage.monitorSites.listConnections(req.params.id);
+        if (links.length && !isAdmin) return 403;
+        // Deleting a saved connection removes its link with it.
+        for (const link of links) await storage.pluginConfigs.delete(link.configId);
+        await storage.monitorSites.delete(req.params.id);
+        return 204;
+      });
+      if (status === 404) return res.status(404).json({ message: "Monitor site not found" });
+      if (status === 403) return res.status(403).json({ message: "Access denied" });
       res.status(204).end();
     } catch (error) { fail(res, error, "delete the monitor site"); }
   });
@@ -114,7 +123,7 @@ export function registerMonitorSiteRoutes(app: Express, requireAuth: any) {
   app.get("/api/monitor/sites/:id/connections", ...readGate, async (req, res) => {
     try {
       const [links, configs] = await Promise.all([
-        storage.monitorSites.listConnections(req.params.id), availableConnections(),
+        storage.monitorSites.listConnections(req.params.id), monitorConnections(),
       ]);
       const names = new Map(configs.map((c) => [c.id, c]));
       res.json(links.map((link) => ({
@@ -125,10 +134,14 @@ export function registerMonitorSiteRoutes(app: Express, requireAuth: any) {
     } catch (error) { fail(res, error, "load the site's connections"); }
   });
 
-  /** The saved connections that can be added to a site. */
+  /** The saved connections that no site is using. */
   app.get("/api/monitor/sites/:id/available-connections", ...gate("manage"), async (_req, res) => {
     try {
-      res.json(await availableConnections());
+      const [links, configs] = await Promise.all([
+        storage.monitorSites.listAllConnections(), monitorConnections(),
+      ]);
+      const used = new Set(links.map((link) => link.configId));
+      res.json(configs.filter((c) => !used.has(c.id)));
     } catch (error) { fail(res, error, "load the saved connections"); }
   });
 
@@ -139,7 +152,7 @@ export function registerMonitorSiteRoutes(app: Express, requireAuth: any) {
       if (!(await storage.monitorSites.get(req.params.id))) {
         return res.status(404).json({ message: "Monitor site not found" });
       }
-      if (!(await availableConnections()).some((c) => c.id === parsed.data.configId)) {
+      if (!(await monitorConnections()).some((c) => c.id === parsed.data.configId)) {
         return res.status(400).json({ message: "That is not a monitoring connection" });
       }
       res.status(201).json(await storage.monitorSites.createConnection({
@@ -161,15 +174,5 @@ export function registerMonitorSiteRoutes(app: Express, requireAuth: any) {
       }
       res.json(await storage.monitorSites.updateConnection(req.params.linkId, parsed.data));
     } catch (error) { fail(res, error, "change the connection"); }
-  });
-
-  app.delete("/api/monitor/sites/:id/connections/:linkId", ...gate("manage"), async (req, res) => {
-    try {
-      if (!(await ownLink(req.params.id, req.params.linkId))) {
-        return res.status(404).json({ message: "Connection not found on this site" });
-      }
-      await storage.monitorSites.deleteConnection(req.params.linkId);
-      res.status(204).end();
-    } catch (error) { fail(res, error, "remove the connection"); }
   });
 }

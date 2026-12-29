@@ -20,7 +20,8 @@ export const monitorSiteWcs = pgTable("monitor_site_wcs", {
   configId: varchar("config_id").notNull().references(() => pluginConfigs.id, { onDelete: "cascade" }),
   enabled: boolean("enabled").notNull().default(true),
 }, (table) => ({
-  siteConfigUnique: unique("monitor_site_wcs_site_config_unique").on(table.siteId, table.configId),
+  /** A saved connection belongs to at most one site. */
+  configUnique: unique("monitor_site_wcs_config_unique").on(table.configId),
 }));
 
 export const insertMonitorSiteSchema = createInsertSchema(monitorSites).omit({ id: true }).extend({

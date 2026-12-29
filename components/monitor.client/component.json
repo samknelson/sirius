@@ -14,7 +14,8 @@
   "contributions": "shared/contributions.ts",
   "client": "client/src/contributions.tsx",
   "migrations": [
-    "scripts/migrate/components/monitor.client/001_create_monitor_sites.ts"
+    "scripts/migrate/components/monitor.client/001_create_monitor_sites.ts",
+    "scripts/migrate/components/monitor.client/002_one_site_per_connection.ts"
   ],
   "server": [
     "server/plugins/wc-vendors/plugins/sirius-system-status.ts",

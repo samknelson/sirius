@@ -16,12 +16,15 @@ export interface MonitorSiteStorage {
   get(id: string): Promise<MonitorSite | undefined>;
   create(site: InsertMonitorSite): Promise<MonitorSite>;
   update(id: string, input: Partial<InsertMonitorSite>): Promise<MonitorSite | undefined>;
+  /** Reads the site and holds it until the transaction ends, so no connection can be added meanwhile. */
+  lock(id: string): Promise<MonitorSite | undefined>;
   delete(id: string): Promise<MonitorSite | undefined>;
+  /** Every site's connections. */
+  listAllConnections(): Promise<MonitorSiteWc[]>;
   listConnections(siteId: string): Promise<MonitorSiteWc[]>;
   getConnection(id: string): Promise<MonitorSiteWc | undefined>;
   createConnection(connection: InsertMonitorSiteWc): Promise<MonitorSiteWc>;
   updateConnection(id: string, input: { enabled: boolean }): Promise<MonitorSiteWc | undefined>;
-  deleteConnection(id: string): Promise<MonitorSiteWc | undefined>;
 }
 
 function createMonitorSiteStorage(): MonitorSiteStorage {
@@ -41,9 +44,16 @@ function createMonitorSiteStorage(): MonitorSiteStorage {
       const [row] = await getClient().update(monitorSites).set(input).where(eq(monitorSites.id, id)).returning();
       return row;
     },
+    async lock(id) {
+      const [row] = await getClient().select().from(monitorSites).where(eq(monitorSites.id, id)).for("update");
+      return row;
+    },
     async delete(id) {
       const [row] = await getClient().delete(monitorSites).where(eq(monitorSites.id, id)).returning();
       return row;
+    },
+    async listAllConnections() {
+      return getClient().select().from(monitorSiteWcs);
     },
     async listConnections(siteId) {
       return getClient().select().from(monitorSiteWcs).where(eq(monitorSiteWcs.siteId, siteId)).orderBy(asc(monitorSiteWcs.id));
@@ -59,10 +69,6 @@ function createMonitorSiteStorage(): MonitorSiteStorage {
     async updateConnection(id, input) {
       const [row] = await getClient().update(monitorSiteWcs).set({ enabled: input.enabled })
         .where(eq(monitorSiteWcs.id, id)).returning();
-      return row;
-    },
-    async deleteConnection(id) {
-      const [row] = await getClient().delete(monitorSiteWcs).where(eq(monitorSiteWcs.id, id)).returning();
       return row;
     },
   };
@@ -113,14 +119,6 @@ export const monitorSiteLoggingConfig: StorageLoggingConfig<MonitorSiteStorage> 
       before: async (args, storage) => storage.getConnection(args[0]),
       after: async (_args, result) => result,
       getDescription: async (_args, result) => `${result?.enabled ? "Enabled" : "Disabled"} a monitor site connection`,
-    },
-    deleteConnection: {
-      enabled: true,
-      table: connectionTable,
-      getEntityId: (args) => args[0],
-      getHostEntityId: (_args, result, before) => result?.siteId ?? before?.siteId,
-      before: async (args, storage) => storage.getConnection(args[0]),
-      getDescription: async () => "Removed a connection from the monitor site",
     },
   },
 };
