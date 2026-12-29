@@ -40,6 +40,12 @@ kind of monitor, declare that operation; the site pages need no change.
 
 ## Polls
 
+Connections that offer `monitor.poll` have an optional **Minutes between polls** setting, stored at
+`data.monitor.minutesBetweenPolls` and shown on the site's Edit page. Only the scheduled **Monitor Polls** job
+honours it: it skips a connection polled (by anyone) within that time, with a minute's slack. Blank means every run.
+The job runs every 5 minutes by default, so shorter or uneven values round up to a run. **Poll now** is not limited.
+The component adds the field through the `wc-vendors.config-fields` alter hook.
+
 "Poll now" on a site's Details page (`admin` only) goes through `pollConnection(configId)`
 (`server/services/poll.ts`), the one way to poll, as does the schedule. It writes a
 `monitor_polls` entry as pending, runs `monitor.poll`, then records status, duration and message.

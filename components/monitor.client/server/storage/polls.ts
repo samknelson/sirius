@@ -22,6 +22,8 @@ export interface MonitorPollStorage {
   listBySite(siteId: string, limit: number, offset: number): Promise<MonitorPoll[]>;
   /** The newest entry for each connection the site currently has. */
   latestBySite(siteId: string): Promise<MonitorPoll[]>;
+  /** Whether the connection has any poll, finished or not, newer than `since`. */
+  hasPollSince(configId: string, since: string): Promise<boolean>;
   countBefore(cutoff: string): Promise<number>;
   deleteBefore(cutoff: string): Promise<number>;
 }
@@ -64,6 +66,11 @@ function createMonitorPollStorage(): MonitorPollStorage {
         .innerJoin(monitorSiteWcs, eq(monitorSiteWcs.configId, monitorPolls.configId))
         .where(eq(monitorSiteWcs.siteId, siteId))
         .orderBy(monitorPolls.configId, desc(monitorPolls.timestamp), desc(monitorPolls.id));
+    },
+    async hasPollSince(configId, since) {
+      const [row] = await getClient().select({ id: monitorPolls.id }).from(monitorPolls)
+        .where(and(eq(monitorPolls.configId, configId), gt(monitorPolls.timestamp, since))).limit(1);
+      return !!row;
     },
     async countBefore(cutoff) {
       const [row] = await getClient().select({ total: count() }).from(monitorPolls).where(lt(monitorPolls.timestamp, cutoff));

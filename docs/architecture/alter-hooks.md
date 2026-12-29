@@ -212,6 +212,13 @@ discovery, deployment profiles, a general lifecycle framework, or editable
 priority/configuration. Existing plugin, event and catalog frameworks keep their
 own responsibilities.
 
+## Webclient vendor connection fields
+
+`wc-vendors.config-fields` (synchronous) lets a component define extra settings for vendors it picks by plugin id or
+offered operation. A contributor returns a namespace and field definitions only. The webclient vendor kind shows them
+on the connection form, checks type and limits on save, stores them at `data.<namespace>.<name>` and reads them back.
+All are optional. Saved values remain while the contributor is off.
+
 ## Worker-owned participation in retained hosts
 
 These hooks are declared by the host producing the value. Component startups

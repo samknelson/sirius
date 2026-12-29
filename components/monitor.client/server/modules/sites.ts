@@ -13,6 +13,7 @@ import { serverInstant, serverTimestamp } from "../../shared/server-time";
 import { wcVendorRegistry } from "../../../../server/plugins/wc-vendors/registry";
 import { MONITOR_POLL } from "../plugins/wc-vendors/poll-operation";
 import { pollConnection, PollRefused } from "../services/poll";
+import { minutesBetweenPolls } from "../services/poll-interval";
 
 const fields = { name: true, siriusId: true, enabled: true } as const;
 const createSchema = insertMonitorSiteSchema.pick(fields).strict();
@@ -45,6 +46,7 @@ export async function monitorConnections() {
     id: config.id,
     name: config.name || `${names.get(config.pluginId)} (${(config.data as { url?: string } | null)?.url ?? "no URL"})`,
     enabled: config.enabled,
+    minutesBetweenPolls: minutesBetweenPolls(config) ?? null,
   }));
 }
 
@@ -218,6 +220,7 @@ export function registerMonitorSiteRoutes(app: Express, requireAuth: any) {
         ...link,
         name: names.get(link.configId)?.name ?? "Unknown connection",
         connectionEnabled: names.get(link.configId)?.enabled ?? false,
+        minutesBetweenPolls: names.get(link.configId)?.minutesBetweenPolls ?? null,
       })));
     } catch (error) { fail(res, error, "load the site's connections"); }
   });

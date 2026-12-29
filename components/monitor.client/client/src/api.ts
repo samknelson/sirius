@@ -17,6 +17,8 @@ export interface SiteConnection {
   name: string;
   enabled: boolean;
   connectionEnabled: boolean;
+  /** Null: polled on every scheduled run. */
+  minutesBetweenPolls: number | null;
 }
 
 export interface Poll {

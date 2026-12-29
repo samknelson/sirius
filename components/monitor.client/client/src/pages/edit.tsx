@@ -119,7 +119,7 @@ function EditBody() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Connection</TableHead><TableHead>Enabled</TableHead>
+                  <TableHead>Connection</TableHead><TableHead>Minutes between polls</TableHead><TableHead>Enabled</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -127,6 +127,7 @@ function EditBody() {
           {links.map((link) => (
             <TableRow key={link.id} data-testid={`row-connection-${link.id}`}>
                 <TableCell className="break-all">{link.name}{!link.connectionEnabled && " (saved connection is disabled)"}</TableCell>
+                <TableCell data-testid={`text-poll-minutes-${link.id}`}>{link.minutesBetweenPolls ?? "Every run"}</TableCell>
                 <TableCell>
                   <Switch checked={link.enabled} disabled={busy} aria-label={`Enable ${link.name}`}
                     onCheckedChange={(enabled) => run("Could not change the connection",

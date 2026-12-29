@@ -1,3 +1,6 @@
+import {
+  addedEnvelopeFields, addedFieldErrors, liftAddedFields, storeAddedFields,
+} from "./config-fields";
 import "../../generated/component-server-modules";
 import { z } from "zod";
 import {
@@ -34,6 +37,9 @@ let kindRegistered = false;
 
 const ASSIGNED_OPERATIONS_DESCRIPTION =
   "Used only when application code requests any eligible configuration for an operation. Manual runs and explicitly selected configurations are not restricted by this list.";
+
+const operationsOf = (pluginId: string) =>
+  Object.keys(wcVendorRegistry.get(pluginId)?.operations ?? {});
 
 function assignedOperationsField(
   choices: PluginConfigEnvelopeFieldChoice[],
@@ -183,7 +189,14 @@ export function registerWcVendorPluginKind(): void {
       // of valid options. Optional so generic create/update without it leaves
       // any existing value untouched.
       paymentTypes: z.array(z.string()).optional(),
-    }),
+    })
+      // Added fields arrive as extra top-level keys; `toRows` takes only the declared ones.
+      .passthrough()
+      .superRefine((input, ctx) => {
+        for (const { key, message } of addedFieldErrors(input.pluginId, operationsOf(input.pluginId), input)) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: [key], message });
+        }
+      }),
     // No `secretName` filter: it lives in `data` and the generic search
     // dispatcher only filters base columns + subsidiary tables, so declaring
     // one here would be silently ignored. The base filters (pluginId, enabled,
@@ -212,6 +225,8 @@ export function registerWcVendorPluginKind(): void {
         );
       }
 
+      storeAddedFields(input.pluginId, operationsOf(input.pluginId), input, data);
+
       return {
         base: {
         pluginKind: "wc-vendors",
@@ -239,6 +254,7 @@ export function registerWcVendorPluginKind(): void {
       const data = (base.data ?? {}) as Record<string, unknown>;
       return {
         ...base,
+        ...liftAddedFields(envelope.config.pluginId, operationsOf(envelope.config.pluginId), data),
         secretName: (data.secretName as string) ?? "",
         paymentTypes: Array.isArray(data.paymentTypes) ? data.paymentTypes : [],
         // Keep an unassigned config absent at the data/API boundary. Besides
@@ -308,6 +324,7 @@ export function registerWcVendorPluginKind(): void {
           },
         });
       }
+      fields.push(...addedEnvelopeFields(vendor.id, Object.keys(vendor.operations)));
       return fields;
     },
   });
