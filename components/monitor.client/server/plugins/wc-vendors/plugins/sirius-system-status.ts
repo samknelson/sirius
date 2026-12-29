@@ -1,5 +1,6 @@
 import { registerWcVendorPlugin } from "../../../../../../server/plugins/wc-vendors/registry";
 import { WcVendorError } from "../../../../../../server/plugins/wc-vendors/errors";
+import { getEnvironmentVariable } from "../../../../../../server/config/env-registry";
 import type { GatewayConnectionTest, WcVendorContext } from "../../../../../../server/plugins/wc-vendors/types";
 
 /** The parsed reply. What to do with its contents is not decided yet. */
@@ -26,10 +27,22 @@ function setting(ctx: WcVendorContext, key: "url" | "path" | "clientId"): string
   return text;
 }
 
+/** Typed as the Server URL to mean this site's own current public address. */
+const SELF = "self";
+const isSelf = (url: string) => url.toLowerCase() === SELF;
+
+function serverUrl(ctx: WcVendorContext): string {
+  const url = setting(ctx, "url");
+  if (!isSelf(url)) return url;
+  const own = getEnvironmentVariable("PUBLIC_URL");
+  if (!own) throw new WcVendorError(503, "This site's own public address is not known.");
+  return own;
+}
+
 async function fetchStatus(ctx: WcVendorContext): Promise<SiriusSystemStatus> {
   // Joined rather than resolved, so a server under a sub-path keeps it and the
   // path can never replace the host.
-  const url = `${setting(ctx, "url").replace(/\/+$/, "")}/${setting(ctx, "path").replace(/^\/+/, "")}`;
+  const url = `${serverUrl(ctx).replace(/\/+$/, "")}/${setting(ctx, "path").replace(/^\/+/, "")}`;
   const response = await ctx.http.fetch(url, {
     headers: {
       Accept: "application/json",
@@ -72,19 +85,26 @@ registerWcVendorPlugin({
     setupGuidance: "Name a secret containing the client secret issued by the server being monitored.",
   },
   configFields: [
-    { name: "url", label: "Server URL", type: "string", required: true },
-    { name: "path", label: "Path", type: "string", required: true, example: "/api/ws/system-status/status" },
+    {
+      name: "url", label: "Server URL", type: "string", required: true,
+      description: 'The https:// address of the site to monitor. For local testing, enter "self" to use this site\'s own current address.',
+    },
+    {
+      name: "path", label: "Path", type: "string", required: true,
+      description: "Suggested: /api/ws/system-status/status (change \"system-status\" if the server's web service uses another alias).",
+      example: "/api/ws/system-status/status",
+    },
     { name: "clientId", label: "Client ID", type: "string", required: true },
   ],
   validateConfig(data: Record<string, unknown>) {
     const url = typeof data.url === "string" ? data.url.trim() : "";
-    if (!url) return { valid: true }; // presence is checked generically
+    if (!url || isSelf(url)) return { valid: true }; // presence is checked generically
     try {
       if (new URL(url).protocol === "https:") return { valid: true };
     } catch {
       // reported below
     }
-    return { valid: false, errors: ["Server URL must be a full https:// address."] };
+    return { valid: false, errors: ['Server URL must be a full https:// address, or "self".'] };
   },
   operations: {
     "monitor.system-status.fetch": {
@@ -103,7 +123,7 @@ registerWcVendorPlugin({
           return {
             status: "connected",
             account: {
-              id: setting(ctx, "url"),
+              id: serverUrl(ctx),
               capabilities: [{ label: `Received ${status.entries.length} status checks`, enabled: true }],
             },
           };
