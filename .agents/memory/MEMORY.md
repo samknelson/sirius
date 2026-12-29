@@ -1,3 +1,4 @@
+- [Sirius Monitor instance](sirius-monitor-instance.md) — separate clean instance; no copying from other projects, no pushes, never send .replit upstream
 - [Working review documents](working-review-documents.md) — tracked scratch by default; docs stay; security review explicitly goes in docs/audits/security and must survive task closure.
 - [File inline trust](file-inline-trust.md) — approval is not application authority; retain isolation even for approved documents and check native PDF rendering visually.
 - [Component-owned guidance](component-owned-guidance.md) — feature-specific decisions move with their removable owner; read its local memory before editing.
