@@ -16,7 +16,7 @@ export interface MonitorHeartbeatDuePayload {
   date: string;
   /** The worst status among the open incidents; "ok" when there are none. */
   status: MonitorPollStatus;
-  openIncidents: Pick<MonitorIncident, "status" | "startDate" | "message">[];
+  openIncidents: MonitorIncident[];
 }
 
 declare module "../../../server/services/event-bus" {

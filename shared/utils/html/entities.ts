@@ -71,17 +71,14 @@ function isUnicodeScalarValue(code: number): boolean {
  * vanishing or throwing.
  */
 export function decodeHtmlEntities(s: string): string {
-  return s
-    .replace(
-      /&([a-zA-Z]+);/g,
-      (match, name: string) => HTML_NAMED_ENTITIES[name] ?? match,
-    )
-    .replace(/&#(\d+);/g, (match, digits: string) => {
-      const code = parseInt(digits, 10);
+  // ONE pass, so what a reference decodes to is never decoded again:
+  // `&amp;#39;` is the five characters `&#39;`, not an apostrophe.
+  return s.replace(
+    /&(?:([a-zA-Z]+)|#(\d+)|#x([0-9a-fA-F]+));/g,
+    (match, name?: string, decimal?: string, hex?: string) => {
+      if (name !== undefined) return HTML_NAMED_ENTITIES[name] ?? match;
+      const code = decimal !== undefined ? parseInt(decimal, 10) : parseInt(hex!, 16);
       return isUnicodeScalarValue(code) ? String.fromCodePoint(code) : match;
-    })
-    .replace(/&#x([0-9a-fA-F]+);/g, (match, hex: string) => {
-      const code = parseInt(hex, 16);
-      return isUnicodeScalarValue(code) ? String.fromCodePoint(code) : match;
-    });
+    },
+  );
 }

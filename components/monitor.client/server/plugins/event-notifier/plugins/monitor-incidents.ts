@@ -1,35 +1,25 @@
 import { registerEventNotifier } from "../../../../../../server/plugins/event-notifier/registry";
-import type {
-  EventNotifierEventContext, EventNotifierPlugin, NotifierRecordRoot,
-} from "../../../../../../server/plugins/event-notifier/types";
-import { monitorIncidents, MONITOR_THRESHOLDS } from "../../../../shared/schema/monitor/schema";
+import type { EventNotifierEventContext, EventNotifierPlugin } from "../../../../../../server/plugins/event-notifier/types";
+import { storage } from "../../../../../../server/storage";
+import { MONITOR_THRESHOLDS } from "../../../../shared/schema/monitor/schema";
 import { severity, worstStatus } from "../../../../shared/severity";
 import { MONITOR_INCIDENT_SAVED, type MonitorIncidentSavedPayload } from "../../../events";
-import { configSchema, MONITOR_NOTIFIER, siteRoot, subscribers, templates } from "../shared";
+import { incidentDetails } from "../details";
+import { incidentMessages } from "../messages";
+import { composeWith, MONITOR_NOTIFIER, subscribers } from "../shared";
 
 const payloadOf = (ctx: { payload: unknown }) => ctx.payload as MonitorIncidentSavedPayload;
-
-const incidentRoot: NotifierRecordRoot = {
-  name: "monitor_incident",
-  kind: "monitor_incident",
-  label: "Monitor incident",
-  description: "The incident as this save left it",
-  async build(ctx) {
-    return { kind: "monitor_incident", row: { ...payloadOf(ctx).incident }, table: monitorIncidents };
-  },
-};
-
-const roots = [incidentRoot, siteRoot((payload) => (payload as MonitorIncidentSavedPayload).incident.siteId)];
-const schema = () => configSchema([
-  '{{monitor_site.field(name="name")}}',
-  '{{monitor_incident.field(name="status")}}',
-  '{{monitor_incident.field(name="message")}}',
-]);
-const STARTED = '{{monitor_incident.field(name="start_date", format="Y-m-d H:i")}}';
 
 /** Once per incident, subscriber and medium, however often the incident is saved. */
 const sendKey = (what: string) => (ctx: EventNotifierEventContext) =>
   `monitor.incident.${what}:${payloadOf(ctx).incident.id}`;
+
+/** The incident as this save left it. */
+const message = (event: "opened" | "closed") => composeWith(async (ctx) => {
+  const { incident, previous } = payloadOf(ctx);
+  const site = await storage.monitorSites.get(incident.siteId);
+  return site ? incidentMessages(event, site, await incidentDetails(incident, previous?.status)) : null;
+});
 
 export const monitorIncidentOpenedNotifier: EventNotifierPlugin = {
   ...MONITOR_NOTIFIER,
@@ -37,15 +27,7 @@ export const monitorIncidentOpenedNotifier: EventNotifierPlugin = {
   name: "Monitor incident opened",
   description: "Tells a monitor site's subscribers about an open incident that meets their threshold.",
   subscribedEvents: [MONITOR_INCIDENT_SAVED],
-  configSchema: schema(),
-  tokenTemplates: {
-    roots,
-    defaultTemplates: () => templates(
-      "Monitor incident opened - {{monitor_site}}",
-      `{{monitor_site}} has an open incident with status {{monitor_incident.field(name="status")}}, ` +
-        `started ${STARTED}. {{monitor_incident.field(name="message")}}`,
-    ),
-  },
+  getMessage: message("opened"),
   getSendKey: sendKey("opened"),
   shouldDispatch(ctx) {
     const { incident } = payloadOf(ctx);
@@ -63,14 +45,7 @@ export const monitorIncidentClosedNotifier: EventNotifierPlugin = {
   name: "Monitor incident closed",
   description: "Tells a monitor site's subscribers that an incident which met their threshold is closed.",
   subscribedEvents: [MONITOR_INCIDENT_SAVED],
-  configSchema: schema(),
-  tokenTemplates: {
-    roots,
-    defaultTemplates: () => templates(
-      "Monitor incident closed - {{monitor_site}}",
-      `The incident on {{monitor_site}} that started ${STARTED} is closed.`,
-    ),
-  },
+  getMessage: message("closed"),
   getSendKey: sendKey("closed"),
   shouldDispatch(ctx) {
     const { incident, previous } = payloadOf(ctx);

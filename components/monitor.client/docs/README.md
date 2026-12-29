@@ -87,9 +87,22 @@ deletes the subscription. Subscriptions keep record history but write no audit l
 Three event notifiers send to subscribers: **Monitor incident opened**, **Monitor incident closed** and **Monitor
 heartbeat**. Nothing is sent until an admin creates an enabled configuration of each one wanted and picks its media.
 A message goes on a medium only when the subscription and the configuration both select it. Disabled sites and
-disabled subscriptions get nothing. Wording is editable per medium on the configuration. In-app needs a user account
+disabled subscriptions get nothing. In-app needs a user account
 with the contact's email, and SMS an active phone number; otherwise that medium is skipped. The per-person
 notification limit applies.
+
+The wording is fixed in code (`server/plugins/event-notifier/messages.ts`) and cannot be edited; templates saved on a
+configuration earlier are ignored. Times are the server's wall clock, labelled with its time zone.
+
+* **Email** carries the site, the incident (status, worst status, times, message), its connection (name, type, address
+  or path), the opening and, once closed, closing poll, and links. A heartbeat adds every open incident in the same
+  detail and each connection's latest poll. User names, passwords and query strings are left out of connection addresses.
+* **SMS** is a short summary with the incident message and a link. **In-app** is a shorter one. Neither has poll JSON;
+  long text is cut, and a heartbeat with many open incidents counts those it cannot list.
+
+**Every email subscriber receives the complete poll JSON**, which can contain response headers, cookies and bodies.
+This is deliberate and differs from the app, where only admins see poll JSON: subscribe only contacts who may see it.
+An email that would exceed about 10 MB leaves out the remaining JSON blocks and links to the site instead.
 
 * **Opened.** Sent when an incident is saved (by hand or by a poll) with **Active** on and a status at or above the
   subscriber's threshold (warning < error): once per incident, subscriber and medium. If the status worsens,

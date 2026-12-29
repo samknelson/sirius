@@ -1,10 +1,12 @@
 import { registerEventNotifier } from "../../../../../../server/plugins/event-notifier/registry";
 import type { EventNotifierPlugin } from "../../../../../../server/plugins/event-notifier/types";
+import { storage } from "../../../../../../server/storage";
 import { parseYmdParts } from "../../../../../../shared/utils/date";
 import type { MonitorHeartbeatFrequency } from "../../../../shared/schema/monitor/schema";
 import { MONITOR_HEARTBEAT_DUE, type MonitorHeartbeatDuePayload } from "../../../events";
-import { heartbeatEntity } from "../../tokens/monitor";
-import { configSchema, MONITOR_NOTIFIER, siteRoot, subscribers, templates } from "../shared";
+import { incidentDetails, latestPolls } from "../details";
+import { heartbeatMessages } from "../messages";
+import { composeWith, MONITOR_NOTIFIER, subscribers } from "../shared";
 
 const payloadOf = (ctx: { payload: unknown }) => ctx.payload as MonitorHeartbeatDuePayload;
 
@@ -22,30 +24,14 @@ export const monitorHeartbeatNotifier: EventNotifierPlugin = {
   name: "Monitor heartbeat",
   description: "Sends each monitor site's status and open incidents to its subscribers, as often as each asked.",
   subscribedEvents: [MONITOR_HEARTBEAT_DUE],
-  configSchema: configSchema([
-    '{{monitor_heartbeat.field(name="status")}}',
-    '{{monitor_heartbeat.field(name="open_count")}}',
-    '{{monitor_heartbeat.field(name="open_incidents")}}',
-  ]),
-  tokenTemplates: {
-    roots: [
-      {
-        name: "monitor_heartbeat",
-        kind: "monitor_heartbeat",
-        label: "Heartbeat",
-        description: "The site's status and open incidents on the day of the heartbeat",
-        async build(ctx) {
-          return heartbeatEntity(payloadOf(ctx));
-        },
-      },
-      siteRoot((payload) => (payload as MonitorHeartbeatDuePayload).siteId),
-    ],
-    defaultTemplates: () => templates(
-      "Monitor heartbeat - {{monitor_site}}",
-      `{{monitor_site}} status on {{monitor_heartbeat.field(name="date")}}: ` +
-        `{{monitor_heartbeat.field(name="status")}}. Open incidents: {{monitor_heartbeat.field(name="open_incidents")}}`,
-    ),
-  },
+  getMessage: composeWith(async (ctx) => {
+    const { siteId, date, status, openIncidents } = payloadOf(ctx);
+    const site = await storage.monitorSites.get(siteId);
+    if (!site) return null;
+    const open = [];
+    for (const incident of openIncidents) open.push(await incidentDetails(incident));
+    return heartbeatMessages(site, { date, status, open, connections: await latestPolls(siteId) });
+  }),
   getSendKey(ctx) {
     const { siteId, date } = payloadOf(ctx);
     return `monitor.heartbeat:${ctx.configId}:${siteId}:${date}`;

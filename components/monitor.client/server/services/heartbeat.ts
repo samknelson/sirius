@@ -11,7 +11,7 @@ export function composeHeartbeat(siteId: string, date: string, open: MonitorInci
     siteId,
     date,
     status: worstStatus("ok", ...open.map((incident) => incident.status)),
-    openIncidents: open.map(({ status, startDate, message }) => ({ status, startDate, message })),
+    openIncidents: open,
   };
 }
 
