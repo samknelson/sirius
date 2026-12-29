@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { ConnectionTest } from "../components/ConnectionTest";
 import { MonitorSiteLayout, useMonitorSite } from "../components/MonitorSiteLayout";
 import { SiteFields, type SiteForm } from "../components/SiteFields";
 import { SITES, type SiteConnection } from "../api";
@@ -33,6 +34,8 @@ function EditBody() {
   const [form, setForm] = useState<SiteForm>({ name: site.name, siriusId: site.siriusId ?? "", enabled: site.enabled });
   const [choice, setChoice] = useState("");
   const [busy, setBusy] = useState(false);
+  /** Bumped on each saved connection, so a result for the old settings is dropped. */
+  const [revision, setRevision] = useState(0);
   const url = `${SITES}/${site.id}`;
   const { data: links } = useQuery<SiteConnection[]>({ queryKey: [SITES, site.id, "connections"] });
   const { data: available } = useQuery<{ id: string; name: string }[]>({ queryKey: [SITES, site.id, "available-connections"] });
@@ -68,14 +71,17 @@ function EditBody() {
   });
 
   /** A new connection joins this site; if that fails it stays available to add. */
-  const saved = (config: PluginConfigRow) => run(
-    dialog?.config
-      ? "Could not refresh the connections"
-      : 'The connection was created but not added to this site. Use "Add an existing connection".',
-    async () => {
-      if (!dialog?.config) await apiRequest("POST", `${url}/connections`, { configId: config.id });
-    },
-  );
+  const saved = (config: PluginConfigRow) => {
+    setRevision((r) => r + 1);
+    return run(
+      dialog?.config
+        ? "Could not refresh the connections"
+        : 'The connection was created but not added to this site. Use "Add an existing connection".',
+      async () => {
+        if (!dialog?.config) await apiRequest("POST", `${url}/connections`, { configId: config.id });
+      },
+    );
+  };
 
   return (
     <>
@@ -101,38 +107,41 @@ function EditBody() {
         </CardHeader>
         <CardContent className="space-y-4">
           {links?.map((link) => (
-            <div key={link.id} className="flex items-center justify-between gap-4">
-              <span>{link.name}{!link.connectionEnabled && " (saved connection is disabled)"}</span>
-              <div className="flex items-center gap-3">
-                <Switch checked={link.enabled} disabled={busy} aria-label={`Enable ${link.name}`}
-                  onCheckedChange={(enabled) => run("Could not change the connection",
-                    () => apiRequest("PATCH", `${url}/connections/${link.id}`, { enabled }))} />
-                <Button variant="ghost" size="icon" disabled={busy || vendorForm.isLoading}
-                  aria-label={`Edit ${link.name}`} data-testid={`button-edit-connection-${link.id}`}
-                  onClick={() => openEdit(link)}>
-                  <Pencil size={16} />
-                </Button>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="ghost" size="icon" disabled={busy} aria-label={`Delete ${link.name}`}
-                      data-testid={`button-delete-connection-${link.id}`}>
-                      <Trash2 size={16} />
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete {link.name}?</AlertDialogTitle>
-                      <AlertDialogDescription>This deletes the saved connection itself. This cannot be undone.</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
-                      <AlertDialogAction data-testid="button-confirm-delete-connection"
-                        onClick={() => run("Could not delete the connection",
-                          () => apiRequest("DELETE", `${CONFIGS}/${link.configId}`))}>Delete</AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+            <div key={link.id} className="space-y-2">
+              <div className="flex items-center justify-between gap-4">
+                <span>{link.name}{!link.connectionEnabled && " (saved connection is disabled)"}</span>
+                <div className="flex items-center gap-3">
+                  <Switch checked={link.enabled} disabled={busy} aria-label={`Enable ${link.name}`}
+                    onCheckedChange={(enabled) => run("Could not change the connection",
+                      () => apiRequest("PATCH", `${url}/connections/${link.id}`, { enabled }))} />
+                  <Button variant="ghost" size="icon" disabled={busy || vendorForm.isLoading}
+                    aria-label={`Edit ${link.name}`} data-testid={`button-edit-connection-${link.id}`}
+                    onClick={() => openEdit(link)}>
+                    <Pencil size={16} />
+                  </Button>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="ghost" size="icon" disabled={busy} aria-label={`Delete ${link.name}`}
+                        data-testid={`button-delete-connection-${link.id}`}>
+                        <Trash2 size={16} />
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Delete {link.name}?</AlertDialogTitle>
+                        <AlertDialogDescription>This deletes the saved connection itself. This cannot be undone.</AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction data-testid="button-confirm-delete-connection"
+                          onClick={() => run("Could not delete the connection",
+                            () => apiRequest("DELETE", `${CONFIGS}/${link.configId}`))}>Delete</AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                </div>
               </div>
+              <ConnectionTest key={`${link.configId}:${revision}`} configId={link.configId} name={link.name} />
             </div>
           ))}
           <div className="text-sm font-medium">Add an existing connection</div>

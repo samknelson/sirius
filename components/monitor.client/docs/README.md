@@ -22,7 +22,8 @@ connections are saved monitoring connections (webclient vendors). `monitor_sites
 
 Manage them on the site's Edit page. **Create** and the edit tool open the same form as the Plugins screen; a
 connection created there is added to the site and starts enabled. The delete tool deletes the saved connection
-itself. A connection belongs to at most one site, so **Add an existing connection** lists only unused ones.
+itself. Each connection's **Test connection** button shows whether it works, or why not (`admin` only).
+A connection belongs to at most one site, so **Add an existing connection** lists only unused ones.
 Deleting a site also deletes its saved connections.
 
 Creating, editing and deleting connections (including by deleting a site that has any) requires `admin`.
