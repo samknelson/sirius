@@ -25,4 +25,21 @@ export interface Poll {
   data?: unknown;
 }
 
+export type PollChoice = Pick<Poll, "id" | "timestamp" | "status">;
+
+export interface Incident {
+  id: string;
+  configId: string | null;
+  connection: string | null;
+  startPollId: string | null;
+  startPoll: PollChoice | null;
+  endPollId: string | null;
+  endPoll: PollChoice | null;
+  startDate: string;
+  endDate: string | null;
+  status: Poll["status"];
+  message: string | null;
+  active: boolean;
+}
+
 export const SITES = "/api/monitor/sites";

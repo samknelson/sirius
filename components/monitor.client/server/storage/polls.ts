@@ -1,4 +1,4 @@
-import { desc, eq, getTableColumns, lt, count } from "drizzle-orm";
+import { desc, eq, getTableColumns, inArray, lt, count } from "drizzle-orm";
 import { defineStorage } from "../../../../server/storage/registry";
 import { getClient } from "../../../../server/storage/transaction-context";
 import {
@@ -13,6 +13,8 @@ type PollOutcome = Pick<InsertMonitorPoll, "status" | "duration" | "message" | "
 export interface MonitorPollStorage {
   create(poll: InsertMonitorPoll): Promise<MonitorPoll>;
   finish(id: string, outcome: PollOutcome): Promise<MonitorPoll | undefined>;
+  get(id: string): Promise<MonitorPoll | undefined>;
+  listByIds(ids: string[]): Promise<MonitorPoll[]>;
   /** Newest first, across every connection the site currently has. */
   listBySite(siteId: string, limit: number, offset: number): Promise<MonitorPoll[]>;
   /** The newest entry for each connection the site currently has. */
@@ -31,6 +33,14 @@ function createMonitorPollStorage(): MonitorPollStorage {
     async finish(id, outcome) {
       const [row] = await getClient().update(monitorPolls).set(outcome).where(eq(monitorPolls.id, id)).returning();
       return row;
+    },
+    async get(id) {
+      const [row] = await getClient().select().from(monitorPolls).where(eq(monitorPolls.id, id));
+      return row;
+    },
+    async listByIds(ids) {
+      if (!ids.length) return [];
+      return getClient().select().from(monitorPolls).where(inArray(monitorPolls.id, ids));
     },
     async listBySite(siteId, limit, offset) {
       return getClient().select(getTableColumns(monitorPolls)).from(monitorPolls)

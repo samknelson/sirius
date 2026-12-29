@@ -5,7 +5,11 @@ import { requireAccess, checkAccessInline } from "../../../../server/services/ac
 import { requireComponent } from "../../../../server/modules/components";
 import { runInTransaction } from "../../../../server/storage/transaction-context";
 import { getDatabaseError } from "../../../../shared/utils/database-error";
-import { insertMonitorSiteSchema, type MonitorSite } from "../../shared/schema/monitor/schema";
+import {
+  endsBeforeStart, insertMonitorSiteSchema, monitorIncidentFieldsSchema,
+  type MonitorIncident, type MonitorPoll, type MonitorSite,
+} from "../../shared/schema/monitor/schema";
+import { serverTimestamp } from "../../shared/server-time";
 import { wcVendorRegistry } from "../../../../server/plugins/wc-vendors/registry";
 import { MONITOR_POLL } from "../plugins/wc-vendors/poll-operation";
 import { pollConnection, PollRefused } from "../services/poll";
@@ -15,6 +19,8 @@ const createSchema = insertMonitorSiteSchema.pick(fields).strict();
 const updateSchema = insertMonitorSiteSchema.pick(fields).partial().strict();
 const addConnectionSchema = z.object({ configId: z.string().min(1) }).strict();
 const toggleSchema = z.object({ enabled: z.boolean() }).strict();
+const createIncidentSchema = monitorIncidentFieldsSchema.extend({ active: z.boolean().default(true) });
+const updateIncidentSchema = monitorIncidentFieldsSchema.partial();
 
 /** `data` belongs to code and is never sent to the pages. */
 const view = ({ data: _data, ...site }: MonitorSite) => site;
@@ -39,9 +45,38 @@ async function monitorConnections() {
 }
 
 const POLL_PAGE = 50;
+const INCIDENT_PAGE = 50;
+/** How many of a site's newest polls can be picked for an incident. */
+const POLL_CHOICES = 200;
+
+const pollChoice = ({ id, timestamp, status }: MonitorPoll) => ({ id, timestamp, status });
+
+type IncidentValues = Pick<MonitorIncident, "startDate"> &
+  Partial<Pick<MonitorIncident, "configId" | "startPollId" | "endPollId" | "endDate">>;
+
+/**
+ * Why an incident may not be saved, if it may not. A reference already stored
+ * on it is kept even if it would no longer be offered.
+ */
+async function incidentRefusal(siteId: string, next: IncidentValues, stored?: MonitorIncident) {
+  if (endsBeforeStart(next.startDate, next.endDate ?? null)) return "End date may not be earlier than start date";
+  const configIds = new Set((await storage.monitorSites.listConnections(siteId)).map((link) => link.configId));
+  if (next.configId && next.configId !== stored?.configId && !configIds.has(next.configId)) {
+    return "That connection does not belong to this site";
+  }
+  for (const key of ["startPollId", "endPollId"] as const) {
+    const pollId = next[key];
+    if (!pollId || pollId === stored?.[key]) continue;
+    const poll = await storage.monitorPolls.get(pollId);
+    if (!poll || !configIds.has(poll.configId)) return "That poll does not belong to this site";
+  }
+}
 
 function fail(res: Response, error: unknown, action: string) {
   const db = getDatabaseError(error);
+  if (db?.code === "23503" && db.constraint?.startsWith("monitor_incidents_")) {
+    return res.status(409).json({ message: "Something this incident refers to was just deleted. Please try again." });
+  }
   if (db?.code === "23505") {
     const message = db.constraint === "monitor_sites_sirius_id_unique"
       ? "Another site already uses that Sirius ID."
@@ -239,5 +274,89 @@ export function registerMonitorSiteRoutes(app: Express, requireAuth: any) {
       }
       res.json(await storage.monitorSites.updateConnection(req.params.linkId, parsed.data));
     } catch (error) { fail(res, error, "change the connection"); }
+  });
+
+  app.get("/api/monitor/sites/:id/incidents", ...gate("view"), async (req, res) => {
+    const page = z.coerce.number().int().min(1).max(100000).catch(1).parse(req.query.page);
+    try {
+      const [rows, configs] = await Promise.all([
+        storage.monitorIncidents.listBySite(req.params.id, INCIDENT_PAGE + 1, (page - 1) * INCIDENT_PAGE),
+        monitorConnections(),
+      ]);
+      const incidents = rows.slice(0, INCIDENT_PAGE);
+      const polls = new Map((await storage.monitorPolls.listByIds(
+        incidents.flatMap((i) => [i.startPollId, i.endPollId]).filter((id): id is string => !!id),
+      )).map((poll) => [poll.id, pollChoice(poll)]));
+      const names = new Map(configs.map((c) => [c.id, c.name]));
+      res.json({
+        hasMore: rows.length > INCIDENT_PAGE,
+        incidents: incidents.map(({ data: _data, ...incident }) => ({
+          ...incident,
+          connection: incident.configId ? names.get(incident.configId) ?? "Unknown connection" : null,
+          startPoll: polls.get(incident.startPollId ?? "") ?? null,
+          endPoll: polls.get(incident.endPollId ?? "") ?? null,
+        })),
+      });
+    } catch (error) { fail(res, error, "load the incidents"); }
+  });
+
+  /** What the incident form offers, and the server's current time for a new one. */
+  app.get("/api/monitor/sites/:id/incident-choices", ...gate("manage"), async (req, res) => {
+    try {
+      const [links, configs, polls] = await Promise.all([
+        storage.monitorSites.listConnections(req.params.id),
+        monitorConnections(),
+        storage.monitorPolls.listBySite(req.params.id, POLL_CHOICES, 0),
+      ]);
+      const names = new Map(configs.map((c) => [c.id, c.name]));
+      res.json({
+        now: serverTimestamp(),
+        connections: links.map(({ configId }) => ({ configId, name: names.get(configId) ?? "Unknown connection" })),
+        polls: polls.map(pollChoice),
+      });
+    } catch (error) { fail(res, error, "load the incident choices"); }
+  });
+
+  app.post("/api/monitor/sites/:id/incidents", ...gate("manage"), async (req, res) => {
+    const parsed = createIncidentSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0].message });
+    try {
+      if (!(await storage.monitorSites.get(req.params.id))) {
+        return res.status(404).json({ message: "Monitor site not found" });
+      }
+      const refusal = await incidentRefusal(req.params.id, parsed.data);
+      if (refusal) return res.status(400).json({ message: refusal });
+      const { data: _data, ...incident } =
+        await storage.monitorIncidents.create({ ...parsed.data, siteId: req.params.id });
+      res.status(201).json(incident);
+    } catch (error) { fail(res, error, "create the incident"); }
+  });
+
+  app.patch("/api/monitor/sites/:id/incidents/:incidentId", ...gate("manage"), async (req, res) => {
+    const parsed = updateIncidentSchema.safeParse(req.body);
+    if (!parsed.success || Object.keys(parsed.data).length === 0) {
+      return res.status(400).json({ message: parsed.error?.issues[0].message ?? "Nothing to change" });
+    }
+    try {
+      const { status, body } = await runInTransaction(async () => {
+        const stored = await storage.monitorIncidents.lock(req.params.incidentId);
+        if (stored?.siteId !== req.params.id) return { status: 404, body: { message: "Incident not found on this site" } };
+        const refusal = await incidentRefusal(req.params.id, { ...stored, ...parsed.data }, stored);
+        if (refusal) return { status: 400, body: { message: refusal } };
+        const { data: _data, ...incident } = (await storage.monitorIncidents.update(stored.id, parsed.data))!;
+        return { status: 200, body: incident };
+      });
+      res.status(status).json(body);
+    } catch (error) { fail(res, error, "update the incident"); }
+  });
+
+  app.delete("/api/monitor/sites/:id/incidents/:incidentId", ...gate("manage"), async (req, res) => {
+    try {
+      if ((await storage.monitorIncidents.get(req.params.incidentId))?.siteId !== req.params.id) {
+        return res.status(404).json({ message: "Incident not found on this site" });
+      }
+      await storage.monitorIncidents.delete(req.params.incidentId);
+      res.status(204).end();
+    } catch (error) { fail(res, error, "delete the incident"); }
   });
 }

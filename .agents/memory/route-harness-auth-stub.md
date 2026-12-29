@@ -20,3 +20,8 @@ Pattern for oneoff scripts that mount a route module on a bare express app and h
 Also: multer (`upload.single`) must come AFTER auth/authz middleware on upload routes, or unauthenticated callers can force 100MB in-memory buffering pre-rejection.
 
 Shortcut for vitest route harnesses: setting `req.session = { masqueradeUserId: id }` plus `req.user = { claims: { sub: id }, dbUser: user }` makes `buildContext` take the masquerade path (`storage.getUser`), which needs only `initAccessControl(...)` — no policy loader import — as long as requireAccess itself is stubbed.
+
+For component routes, also import the component's own policy files (the core
+loader omits them), call `setMetadataComponentGate(isComponentEnabledSync)` or
+record metadata is silently refused, and use real user rows: a made-up id is
+treated as signed out, so "viewer is refused" assertions pass for the wrong reason.

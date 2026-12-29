@@ -341,6 +341,12 @@ export interface StorageLoggingConfig<T> {
   /** Module-level default for when metadata maintenance runs. */
   metadataTiming?: EntityMetadataTiming;
 
+  /**
+   * `false` writes no audit log entry for this module, success or failure.
+   * Entity metadata is still maintained, against the acting user.
+   */
+  audit?: false;
+
   /** Per-method logging configurations */
   methods: {
     [K in keyof T]?: MethodLoggingConfig<T>;
@@ -996,7 +1002,8 @@ export function withStorageLogging<T extends Record<string, any>>(
     wrappedStorage[key] = async function(...args: any[]) {
       // Migration-mode sampling suppresses the expensive audit path, but a
       // successful mutation still maintains complete entity provenance.
-      const skipAudit = storageLogSampleEvery === null ? false : await sampledOut(opKey);
+      const skipAudit = config.audit === false ||
+        (storageLogSampleEvery === null ? false : await sampledOut(opKey));
 
       let beforeState: any;
       let afterState: any;

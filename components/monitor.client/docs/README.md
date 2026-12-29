@@ -39,9 +39,16 @@ The Details page shows each connection's newest entry. The site's Polls tab list
 retention policy deletes entries after 365 days (configurable). These rows are not logged or tracked in
 record history.
 
+## Incidents
+
+A site's Incidents tab lists its incidents, newest start first; `monitor.site.manage` can add, edit and delete them
+by hand. Start and end are the server's wall clock, like poll times; no end date means ongoing, and **Active** is set
+separately. The poll choices are the site's 200 newest. Deleting a connection or poll keeps the incident and clears
+the reference. Incidents keep record history but write no audit log entries. Polling does not create or close them.
+
 ## Sites
 
-`/monitor/sites` lists the sites to monitor; `/monitor/site/:id` shows one (Details, Edit, Logs). A site's
+`/monitor/sites` lists the sites to monitor; `/monitor/site/:id` shows one (Details, Edit, Polls, Incidents, Logs). A site's
 connections are saved monitoring connections (webclient vendors). `monitor_sites.data` is reserved for code.
 
 Manage them on the site's Edit page. **Create** and the edit tool open the same form as the Plugins screen; a

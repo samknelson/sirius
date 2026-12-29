@@ -50,6 +50,72 @@ export const monitorPolls = pgTable("monitor_polls", {
 export type MonitorPoll = typeof monitorPolls.$inferSelect;
 export type InsertMonitorPoll = typeof monitorPolls.$inferInsert;
 
+export const monitorIncidents = pgTable("monitor_incidents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  siteId: varchar("site_id").notNull().references(() => monitorSites.id, { onDelete: "cascade" }),
+  /** The saved webclient connection concerned, if any. */
+  configId: varchar("config_id").references(() => pluginConfigs.id, { onDelete: "set null" }),
+  startPollId: varchar("start_poll_id").references(() => monitorPolls.id, { onDelete: "set null" }),
+  endPollId: varchar("end_poll_id").references(() => monitorPolls.id, { onDelete: "set null" }),
+  /** Server wall clock, like monitor_polls.timestamp. Empty end = ongoing. */
+  startDate: timestamp("start_date", { mode: "string" }).notNull(),
+  endDate: timestamp("end_date", { mode: "string" }),
+  status: varchar("status").$type<MonitorPollStatus>().notNull(),
+  message: varchar("message", { length: MONITOR_POLL_MESSAGE_MAX }),
+  active: boolean("active").notNull().default(true),
+  /** Extension space for code; the admin forms neither show nor change it. */
+  data: jsonb("data"),
+}, (table) => ({
+  siteStartIdx: index("monitor_incidents_site_start_idx").on(table.siteId, table.startDate),
+  configIdx: index("monitor_incidents_config_idx").on(table.configId),
+  startPollIdx: index("monitor_incidents_start_poll_idx").on(table.startPollId),
+  endPollIdx: index("monitor_incidents_end_poll_idx").on(table.endPollId),
+}));
+
+export type MonitorIncident = typeof monitorIncidents.$inferSelect;
+export type InsertMonitorIncident = typeof monitorIncidents.$inferInsert;
+
+/**
+ * A wall-clock date and time, normalized to "yyyy-MM-dd HH:mm:ss[.ffffff]".
+ * Checked as text so no time zone is ever applied.
+ */
+const wallClock = (label: string) => z.string().transform((value, ctx) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2})(\.\d{1,6})?)?$/.exec(value);
+  if (match) {
+    const [, y, mo, d, h, mi, s = "00", fraction = ""] = match;
+    const [year, month, day] = [Number(y), Number(mo), Number(d)];
+    const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+    const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+    if (year >= 1 && days && day >= 1 && day <= days && Number(h) < 24 && Number(mi) < 60 && Number(s) < 60) {
+      return `${y}-${mo}-${d} ${h}:${mi}:${s}${fraction}`;
+    }
+  }
+  ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${label} is not a valid date and time` });
+  return z.NEVER;
+});
+
+/** Whether `end` is before `start`, for normalized wall-clock values. */
+export const endsBeforeStart = (start: string, end: string | null): boolean => {
+  const key = (value: string) => (value.includes(".") ? value : `${value}.`).padEnd(26, "0");
+  return end !== null && key(end) < key(start);
+};
+
+const optionalReference = z.string().nullable().transform((v) => v || null);
+
+/** The fields a person may set; `id`, `siteId` and `data` are not among them. */
+export const monitorIncidentFieldsSchema = z.object({
+  configId: optionalReference.optional(),
+  startPollId: optionalReference.optional(),
+  endPollId: optionalReference.optional(),
+  startDate: wallClock("Start date"),
+  endDate: z.preprocess((v) => (v === "" ? null : v), wallClock("End date").nullable()).optional(),
+  status: z.enum(MONITOR_POLL_STATUSES, { errorMap: () => ({ message: "Choose a status" }) }),
+  message: z.string().trim()
+    .refine((v) => Array.from(v).length <= MONITOR_POLL_MESSAGE_MAX, `Message is limited to ${MONITOR_POLL_MESSAGE_MAX} characters`)
+    .nullable().transform((v) => v || null).optional(),
+  active: z.boolean(),
+}).strict();
+
 export const insertMonitorSiteSchema = createInsertSchema(monitorSites).omit({ id: true }).extend({
   name: z.string().trim().min(1, "Name is required"),
   // Blank is saved as NULL so several sites can have no Sirius ID. The outer
