@@ -6,7 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ConnectionTest } from "../components/ConnectionTest";
 import { IncidentSummary } from "../components/IncidentSummary";
 import { MonitorSiteLayout, useMonitorSite } from "../components/MonitorSiteLayout";
-import { PollData, PollStatusBadge, pollTime } from "../components/PollEntry";
+import { PollDetails, PollStatusBadge, pollTime } from "../components/PollEntry";
 import { PollNow } from "../components/PollNow";
 import { SITES, type Poll, type SiteConnection } from "../api";
 
@@ -45,7 +45,7 @@ function Connections({ siteId }: { siteId: string }) {
               <TableCell className="space-y-2">
                 <ConnectionTest configId={c.configId} name={c.name} />
                 <PollNow siteId={siteId} linkId={c.id} name={c.name} />
-                <PollData data={poll?.data} />
+                {poll && <PollDetails siteId={siteId} pollId={poll.id} />}
               </TableCell>
             </TableRow>
           );

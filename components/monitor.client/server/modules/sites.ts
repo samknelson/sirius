@@ -52,6 +52,25 @@ const POLL_PAGE = 50;
 const INCIDENT_PAGE = 50;
 /** How many closed incidents the Details page shows. */
 const RECENT_CLOSED = 5;
+/** Looks up the id and status of the polls incidents refer to; the rest is read one poll at a time. */
+async function pollRefs(ids: (string | null)[]) {
+  const rows = await storage.monitorPolls.listStatuses(ids.filter((id): id is string => id !== null));
+  const refs = new Map(rows.map((row) => [row.id, row]));
+  return (id: string | null) => (id === null ? null : refs.get(id) ?? null);
+}
+
+/** Incidents as the pages receive them: connection named, start and end polls identified. */
+async function showIncidents(incidents: MonitorIncident[], configs: { id: string; name: string }[]) {
+  const names = new Map(configs.map((c) => [c.id, c.name]));
+  const poll = await pollRefs(incidents.flatMap((i) => [i.startPollId, i.endPollId]));
+  return incidents.map(({ data: _data, ...incident }) => ({
+    ...incident,
+    connection: incident.configId ? names.get(incident.configId) ?? "Unknown connection" : null,
+    startPoll: poll(incident.startPollId),
+    endPoll: poll(incident.endPollId),
+  }));
+}
+
 type IncidentValues = Pick<MonitorIncident, "startDate"> &
   Partial<Pick<MonitorIncident, "configId" | "startPollId" | "endPollId" | "endDate">>;
 
@@ -121,10 +140,11 @@ export function registerMonitorSiteRoutes(app: Express, requireAuth: any) {
       const [sites, open] = await Promise.all([
         storage.monitorSites.list(), storage.monitorIncidents.listOpen(),
       ]);
-      const bySite = new Map<string, { status: MonitorIncident["status"]; startedAt: string }[]>();
-      for (const { siteId, status, startDate } of open) {
+      const poll = await pollRefs(open.map((incident) => incident.startPollId));
+      const bySite = new Map<string, { status: MonitorIncident["status"]; startedAt: string; startPoll: ReturnType<typeof poll> }[]>();
+      for (const { siteId, status, startDate, startPollId } of open) {
         const incidents = bySite.get(siteId) ?? [];
-        incidents.push({ status, startedAt: serverInstant(startDate) });
+        incidents.push({ status, startedAt: serverInstant(startDate), startPoll: poll(startPollId) });
         bySite.set(siteId, incidents);
       }
       res.json(sites.map((site) => ({ ...view(site), openIncidents: bySite.get(site.id) ?? [] })));
@@ -255,36 +275,55 @@ export function registerMonitorSiteRoutes(app: Express, requireAuth: any) {
       }
     });
 
-  /** The reply data can hold headers and cookies, so only admins receive it. */
   app.get("/api/monitor/sites/:id/polls", ...gate("view"), async (req, res) => {
     const page = z.coerce.number().int().min(1).max(100000).catch(1).parse(req.query.page);
     try {
-      const [isAdmin, rows, configs] = await Promise.all([
-        checkAccessInline(req, "admin").then((r) => r.granted),
+      const [rows, configs] = await Promise.all([
         storage.monitorPolls.listBySite(req.params.id, POLL_PAGE + 1, (page - 1) * POLL_PAGE),
         monitorConnections(),
       ]);
       const names = new Map(configs.map((c) => [c.id, c.name]));
       res.json({
         hasMore: rows.length > POLL_PAGE,
-        polls: rows.slice(0, POLL_PAGE).map(({ data, ...poll }) => ({
+        polls: rows.slice(0, POLL_PAGE).map(({ data: _data, ...poll }) => ({
           ...poll,
           connection: names.get(poll.configId) ?? "Unknown connection",
-          ...(isAdmin ? { data } : {}),
         })),
       });
     } catch (error) { fail(res, error, "load the polls"); }
   });
 
-  /** Each connection's newest poll; `data` for admins only, as above. */
+  /** Each connection's newest poll. */
   app.get("/api/monitor/sites/:id/polls/latest", ...gate("view"), async (req, res) => {
     try {
-      const [isAdmin, rows] = await Promise.all([
-        checkAccessInline(req, "admin").then((r) => r.granted),
-        storage.monitorPolls.latestBySite(req.params.id),
-      ]);
-      res.json(rows.map(({ data, ...poll }) => ({ ...poll, ...(isAdmin ? { data } : {}) })));
+      const rows = await storage.monitorPolls.latestBySite(req.params.id);
+      res.json(rows.map(({ data: _data, ...poll }) => poll));
     } catch (error) { fail(res, error, "load the latest polls"); }
+  });
+
+  /**
+   * One poll in full: of one of the site's connections, or one its incidents
+   * refer to. The reply data can hold headers and cookies, so only admins receive it.
+   */
+  app.get("/api/monitor/sites/:id/polls/:pollId", ...gate("view"), async (req, res) => {
+    try {
+      const { id: siteId, pollId } = req.params;
+      const [found, links] = await Promise.all([
+        storage.monitorPolls.get(pollId), storage.monitorSites.listConnections(siteId),
+      ]);
+      const allowed = found && (links.some((link) => link.configId === found.configId)
+        || await storage.monitorIncidents.referencesPoll(siteId, pollId));
+      if (!allowed) return res.status(404).json({ message: "Poll not found on this site" });
+      const [isAdmin, configs] = await Promise.all([
+        checkAccessInline(req, "admin").then((r) => r.granted), monitorConnections(),
+      ]);
+      const { data, ...poll } = found;
+      res.json({
+        ...poll,
+        connection: configs.find((c) => c.id === poll.configId)?.name ?? "Unknown connection",
+        ...(isAdmin ? { data } : {}),
+      });
+    } catch (error) { fail(res, error, "load the poll"); }
   });
 
   app.patch("/api/monitor/sites/:id/connections/:linkId", ...gate("manage"), async (req, res) => {
@@ -305,14 +344,9 @@ export function registerMonitorSiteRoutes(app: Express, requireAuth: any) {
         storage.monitorIncidents.listBySite(req.params.id, INCIDENT_PAGE + 1, (page - 1) * INCIDENT_PAGE),
         monitorConnections(),
       ]);
-      const incidents = rows.slice(0, INCIDENT_PAGE);
-      const names = new Map(configs.map((c) => [c.id, c.name]));
       res.json({
         hasMore: rows.length > INCIDENT_PAGE,
-        incidents: incidents.map(({ data: _data, ...incident }) => ({
-          ...incident,
-          connection: incident.configId ? names.get(incident.configId) ?? "Unknown connection" : null,
-        })),
+        incidents: await showIncidents(rows.slice(0, INCIDENT_PAGE), configs),
       });
     } catch (error) { fail(res, error, "load the incidents"); }
   });
@@ -325,12 +359,9 @@ export function registerMonitorSiteRoutes(app: Express, requireAuth: any) {
         storage.monitorIncidents.listBySiteAndActive(req.params.id, false, RECENT_CLOSED),
         monitorConnections(),
       ]);
-      const names = new Map(configs.map((c) => [c.id, c.name]));
-      const show = ({ data: _data, ...incident }: MonitorIncident) => ({
-        ...incident,
-        connection: incident.configId ? names.get(incident.configId) ?? "Unknown connection" : null,
-      });
-      res.json({ open: open.map(show), closed: closed.map(show) });
+      // Shown together so their polls are looked up once.
+      const shown = await showIncidents([...open, ...closed], configs);
+      res.json({ open: shown.slice(0, open.length), closed: shown.slice(open.length) });
     } catch (error) { fail(res, error, "load the incidents"); }
   });
 

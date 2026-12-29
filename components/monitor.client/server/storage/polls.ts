@@ -1,4 +1,4 @@
-import { and, desc, eq, getTableColumns, gt, lt, ne, count } from "drizzle-orm";
+import { and, desc, eq, getTableColumns, gt, inArray, lt, ne, count } from "drizzle-orm";
 import { defineStorage } from "../../../../server/storage/registry";
 import { getClient } from "../../../../server/storage/transaction-context";
 import {
@@ -14,6 +14,8 @@ export interface MonitorPollStorage {
   create(poll: InsertMonitorPoll): Promise<MonitorPoll>;
   finish(id: string, outcome: PollOutcome): Promise<MonitorPoll | undefined>;
   get(id: string): Promise<MonitorPoll | undefined>;
+  /** The status of each of these polls that still exists. */
+  listStatuses(ids: string[]): Promise<Pick<MonitorPoll, "id" | "status">[]>;
   /** Whether a poll of this connection started after `timestamp` and has finished. */
   hasLaterFinished(configId: string, timestamp: string): Promise<boolean>;
   /** Newest first, across every connection the site currently has. */
@@ -38,6 +40,11 @@ function createMonitorPollStorage(): MonitorPollStorage {
     async get(id) {
       const [row] = await getClient().select().from(monitorPolls).where(eq(monitorPolls.id, id));
       return row;
+    },
+    async listStatuses(ids) {
+      if (!ids.length) return [];
+      return getClient().select({ id: monitorPolls.id, status: monitorPolls.status }).from(monitorPolls)
+        .where(inArray(monitorPolls.id, ids));
     },
     async hasLaterFinished(configId, timestamp) {
       const rows = await getClient().select({ id: monitorPolls.id }).from(monitorPolls)

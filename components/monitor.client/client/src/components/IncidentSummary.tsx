@@ -3,10 +3,10 @@ import { getApiErrorMessage } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PollStatusBadge, pollTime } from "./PollEntry";
+import { IncidentPoll, PollStatusBadge, pollTime } from "./PollEntry";
 import { SITES, type Incident } from "../api";
 
-function IncidentTable({ incidents, empty }: { incidents: Incident[]; empty: string }) {
+function IncidentTable({ siteId, incidents, empty }: { siteId: string; incidents: Incident[]; empty: string }) {
   if (!incidents.length) return <p className="text-muted-foreground">{empty}</p>;
   return (
     <Table>
@@ -14,6 +14,7 @@ function IncidentTable({ incidents, empty }: { incidents: Incident[]; empty: str
         <TableRow>
           <TableHead>Connection</TableHead><TableHead>Start (server)</TableHead><TableHead>End (server)</TableHead>
           <TableHead>Status</TableHead><TableHead>Message</TableHead>
+          <TableHead>Start poll</TableHead><TableHead>End poll</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -24,6 +25,8 @@ function IncidentTable({ incidents, empty }: { incidents: Incident[]; empty: str
             <TableCell className="whitespace-nowrap">{incident.endDate ? pollTime(incident.endDate) : "—"}</TableCell>
             <TableCell><PollStatusBadge status={incident.status} /></TableCell>
             <TableCell className="break-words">{incident.message ?? "—"}</TableCell>
+            <TableCell><IncidentPoll siteId={siteId} poll={incident.startPoll} which="start" /></TableCell>
+            <TableCell><IncidentPoll siteId={siteId} poll={incident.endPoll} which="end" /></TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -46,9 +49,9 @@ export function IncidentSummary({ siteId }: { siteId: string }) {
           : (
             <>
               <h3 className="font-medium">Open</h3>
-              <IncidentTable incidents={data.open} empty="No open incidents." />
+              <IncidentTable siteId={siteId} incidents={data.open} empty="No open incidents." />
               <h3 className="font-medium">Recently closed</h3>
-              <IncidentTable incidents={data.closed} empty="No closed incidents." />
+              <IncidentTable siteId={siteId} incidents={data.closed} empty="No closed incidents." />
             </>
           )}
       </CardContent>

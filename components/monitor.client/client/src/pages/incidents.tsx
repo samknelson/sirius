@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { IncidentDialog } from "../components/IncidentDialog";
 import { MonitorSiteLayout, useMonitorSite } from "../components/MonitorSiteLayout";
-import { PollStatusBadge, pollTime } from "../components/PollEntry";
+import { IncidentPoll, PollStatusBadge, pollTime } from "../components/PollEntry";
 import { SITES, type Incident } from "../api";
 
 function Incidents() {
@@ -75,7 +75,8 @@ function Incidents() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Connection</TableHead><TableHead>Start (server)</TableHead><TableHead>End (server)</TableHead>
-                  <TableHead>Status</TableHead><TableHead>Message</TableHead><TableHead>Active</TableHead>
+                  <TableHead>Status</TableHead><TableHead>Message</TableHead>
+                  <TableHead>Start poll</TableHead><TableHead>End poll</TableHead><TableHead>Active</TableHead>
                   {canManage && <TableHead className="text-right">Actions</TableHead>}
                 </TableRow>
               </TableHeader>
@@ -87,6 +88,8 @@ function Incidents() {
                     <TableCell className="whitespace-nowrap">{incident.endDate ? pollTime(incident.endDate) : "—"}</TableCell>
                     <TableCell><PollStatusBadge status={incident.status} /></TableCell>
                     <TableCell className="break-words">{incident.message ?? "—"}</TableCell>
+                    <TableCell><IncidentPoll siteId={site.id} poll={incident.startPoll} which="start" /></TableCell>
+                    <TableCell><IncidentPoll siteId={site.id} poll={incident.endPoll} which="end" /></TableCell>
                     <TableCell>
                       <Badge variant={incident.active ? "default" : "secondary"}>{incident.active ? "Yes" : "No"}</Badge>
                     </TableCell>

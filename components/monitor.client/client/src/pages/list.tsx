@@ -13,7 +13,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { PollStatusBadge } from "../components/PollEntry";
+import { PollDetails, PollStatusBadge } from "../components/PollEntry";
 import { SiteFields, type SiteForm } from "../components/SiteFields";
 import { SITES, type Site, type SiteListItem } from "../api";
 
@@ -25,6 +25,8 @@ export default function MonitorSitesPage() {
   const [, navigate] = useLocation();
   const { hasPermission } = useAuth();
   const canManage = hasPermission("admin") || hasPermission("monitor.site.manage");
+  // Listing sites does not allow reading their polls.
+  const canView = hasPermission("admin") || hasPermission("monitor.site.view");
   const [form, setForm] = useState<SiteForm | null>(null);
   const [saving, setSaving] = useState(false);
   // Refetched on every visit, so incidents saved or deleted on a site's pages show.
@@ -85,6 +87,9 @@ export default function MonitorSitesPage() {
                                 <span className="text-muted-foreground">
                                   {formatDistanceToNow(incident.startedAt, { addSuffix: true })}
                                 </span>
+                                {canView && incident.startPoll && (
+                                  <PollDetails siteId={site.id} pollId={incident.startPoll.id} label="View start poll details" />
+                                )}
                               </li>
                             ))}
                           </ul>

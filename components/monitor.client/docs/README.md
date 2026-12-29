@@ -37,7 +37,10 @@ answer. A poll that fails is an `error` entry. `metric` is not filled by either 
 The **Monitor Polls** cron job polls every enabled connection of every enabled site, by default every five minutes
 (change or switch it off under Cron Jobs). Connections whose saved connection is disabled are skipped.
 
-The Details page shows each connection's newest entry. The site's Polls tab lists entries for its current connections; reply data is sent only to admins.
+The Details page shows each connection's newest entry. The site's Polls tab lists entries for its current connections.
+Every entry has an eye button opening **Poll details**, the one modal for a poll, which reads it from
+`/api/monitor/sites/:id/polls/:pollId` (`monitor.site.view`): an entry of one of the site's connections or one its
+incidents refer to. Reply data is sent only there, and only to admins.
 `timestamp` is the naive wall clock of the server's configured time zone. The **Monitor Polls** data
 retention policy deletes entries after 365 days (configurable). These rows are not logged or tracked in
 record history.
@@ -48,6 +51,9 @@ An incident's status is `warning` or `error`.
 
 An incident is open while **Active** is on, and closed once it is off; the end date does not decide this.
 **Active** means the incident is still unresolved, so an open incident may have an end date in the past.
+
+The Details page, the Incidents tab and (for the start poll) the sites list show each incident's start and end poll,
+when it has one, with its poll details. On the sites list the button needs `monitor.site.view`.
 
 The Details page shows a site's open incidents and its five closed ones with the newest start.
 

@@ -8,7 +8,7 @@ export interface Site {
 /** A row of the site list, which also carries the site's open incidents. */
 export interface SiteListItem extends Site {
   /** Newest start first; `startedAt` is an ISO instant. */
-  openIncidents: { status: Poll["status"]; startedAt: string }[];
+  openIncidents: { status: Poll["status"]; startedAt: string; startPoll: PollRef | null }[];
 }
 
 export interface SiteConnection {
@@ -28,8 +28,12 @@ export interface Poll {
   status: "pending" | "ok" | "notice" | "warning" | "error";
   message: string | null;
   metric: string | null;
+  /** Only when one poll is read, and only for admins. */
   data?: unknown;
 }
+
+/** Identifies a poll an incident refers to; the details are read when opened. */
+export type PollRef = Pick<Poll, "id" | "status">;
 
 export const INCIDENT_STATUSES = ["warning", "error"] as const;
 
@@ -39,6 +43,8 @@ export interface Incident {
   connection: string | null;
   startPollId: string | null;
   endPollId: string | null;
+  startPoll: PollRef | null;
+  endPoll: PollRef | null;
   startDate: string;
   endDate: string | null;
   status: (typeof INCIDENT_STATUSES)[number];

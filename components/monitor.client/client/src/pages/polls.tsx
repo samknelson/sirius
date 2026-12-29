@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { MonitorSiteLayout, useMonitorSite } from "../components/MonitorSiteLayout";
-import { PollData, PollStatusBadge, pollTime } from "../components/PollEntry";
+import { PollDetails, PollStatusBadge, pollTime } from "../components/PollEntry";
 import { SITES, type Poll } from "../api";
 
 function Polls() {
@@ -47,7 +47,7 @@ function Polls() {
                     <TableCell>{poll.message}</TableCell>
                     <TableCell className="whitespace-nowrap">{poll.duration === null ? "—" : `${poll.duration} ms`}</TableCell>
                     <TableCell>{poll.metric ?? "—"}</TableCell>
-                    <TableCell className="text-right"><PollData data={poll.data} /></TableCell>
+                    <TableCell className="text-right"><PollDetails siteId={site.id} pollId={poll.id} /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>

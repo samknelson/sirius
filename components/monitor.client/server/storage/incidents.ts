@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, or } from "drizzle-orm";
 import { defineStorage } from "../../../../server/storage/registry";
 import { getClient, onAfterCommit, runInTransaction } from "../../../../server/storage/transaction-context";
 import { eventBus } from "../../../../server/services/event-bus";
@@ -24,7 +24,9 @@ export interface MonitorIncidentStorage {
   /** The site's open (`active`) or closed incidents, newest start first; no limit returns all. */
   listBySiteAndActive(siteId: string, active: boolean, limit?: number): Promise<MonitorIncident[]>;
   /** Every site's open (`active`) incidents, newest start first. */
-  listOpen(): Promise<Pick<MonitorIncident, "siteId" | "status" | "startDate">[]>;
+  listOpen(): Promise<Pick<MonitorIncident, "siteId" | "status" | "startDate" | "startPollId">[]>;
+  /** Whether any of the site's incidents started or ended with this poll. */
+  referencesPoll(siteId: string, pollId: string): Promise<boolean>;
   get(id: string): Promise<MonitorIncident | undefined>;
   /** Reads the incident and holds it until the transaction ends. */
   lock(id: string): Promise<MonitorIncident | undefined>;
@@ -48,10 +50,17 @@ function createMonitorIncidentStorage(): MonitorIncidentStorage {
       return limit === undefined ? query : query.limit(limit);
     },
     async listOpen() {
-      const { siteId, status, startDate } = monitorIncidents;
-      return getClient().select({ siteId, status, startDate }).from(monitorIncidents)
+      const { siteId, status, startDate, startPollId } = monitorIncidents;
+      return getClient().select({ siteId, status, startDate, startPollId }).from(monitorIncidents)
         .where(eq(monitorIncidents.active, true))
         .orderBy(desc(startDate), desc(monitorIncidents.id));
+    },
+    async referencesPoll(siteId, pollId) {
+      const rows = await getClient().select({ id: monitorIncidents.id }).from(monitorIncidents)
+        .where(and(eq(monitorIncidents.siteId, siteId),
+          or(eq(monitorIncidents.startPollId, pollId), eq(monitorIncidents.endPollId, pollId))))
+        .limit(1);
+      return rows.length > 0;
     },
     async get(id) {
       const [row] = await getClient().select().from(monitorIncidents).where(eq(monitorIncidents.id, id));
