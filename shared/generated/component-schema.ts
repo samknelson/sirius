@@ -15,6 +15,7 @@ export * from "./../../components/grievance/shared/schema/grievance/schema";
 export * from "./../../components/grievance.contract/shared/schema/grievance/contract-schema";
 export * from "./../../components/grievance.settlement/shared/schema/grievance/settlement-schema";
 export * from "./../../components/ledger.payment.batch/shared/schema/ledger/payment-batch/schema";
+export * from "./../../components/monitor.client/shared/schema/monitor/schema";
 export * from "./../../components/sitespecific.bao/shared/schema/sitespecific/bao/schema";
 export * from "./../../components/sitespecific.bao/shared/schema/sitespecific/bao/cobra";
 export * from "./../../components/sitespecific.bao/shared/schema/sitespecific/bao/cobra-lifecycle";

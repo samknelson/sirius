@@ -14,3 +14,11 @@ For local testing, enter `self` as the server URL to call this site's own curren
 this in **development only**:
 
     WEBCLIENT_VENDOR_ALLOWED_HOSTS={"sirius-system-status":{"allowedHosts":["*.replit.dev"],"allowPrivateAddresses":true}}
+
+## Sites
+
+`/monitor/sites` lists the sites to monitor; `/monitor/site/:id` shows one (Details, Edit, Logs). A site's
+connections are saved monitoring connections (webclient vendors). `monitor_sites.data` is reserved for code.
+
+Permissions `monitor.site.list`, `.view` and `.manage` each have a policy of the same name, satisfied by
+`admin` or that permission. They do not include each other, except that `manage` can read the record it edits.

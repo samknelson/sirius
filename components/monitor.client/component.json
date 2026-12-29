@@ -1,13 +1,33 @@
 {
   "definition": "shared/component.ts",
+  "shared": [
+    "shared/access-policies/monitor/site/list.ts",
+    "shared/access-policies/monitor/site/view.ts",
+    "shared/access-policies/monitor/site/manage.ts"
+  ],
+  "schema": [
+    "shared/schema/monitor/schema.ts"
+  ],
+  "storage": "server/storage.ts",
+  "metadata": "server/metadata.ts",
+  "startup": "server/startup.ts",
+  "contributions": "shared/contributions.ts",
+  "client": "client/src/contributions.tsx",
+  "migrations": [
+    "scripts/migrate/components/monitor.client/001_create_monitor_sites.ts"
+  ],
   "server": [
     "server/plugins/wc-vendors/plugins/sirius-system-status.ts"
   ],
   "maintenanceGuards": {
     "server/plugins/wc-vendors/plugins/sirius-system-status.ts": {
-      "handlerContainers": ["operations"],
+      "handlerContainers": [
+        "operations"
+      ],
       "handlerProperty": "run",
-      "vendorIdentifiers": ["fetch"]
+      "vendorIdentifiers": [
+        "fetch"
+      ]
     }
   }
 }

@@ -3,7 +3,18 @@ import type { ComponentDefinition } from "../../../shared/components";
 export const component: ComponentDefinition = {
   id: "monitor.client",
   name: "Monitor Client",
-  description: "Reads the system status of another Sirius site",
+  description: "Monitors other Sirius sites",
   enabledByDefault: false,
   category: "system",
+  managesSchema: true,
+  schemaManifest: {
+    version: 1,
+    schemaPath: "./components/monitor.client/shared/schema/monitor/schema.ts",
+    tables: ["monitor_sites", "monitor_site_wcs"],
+  },
+  permissions: [
+    { key: "monitor.site.list", description: "List monitor sites" },
+    { key: "monitor.site.manage", description: "Create, edit and delete monitor sites" },
+    { key: "monitor.site.view", description: "View monitor sites and their logs" },
+  ],
 };

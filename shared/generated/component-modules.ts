@@ -6,6 +6,9 @@ export * from "./../../components/dispatch.dnc/shared/access-policies/worker/dis
 export * from "./../../components/dispatch.dnc/shared/access-policies/worker/dispatch/dnc/edit";
 export * from "./../../components/edls/shared/schema/edls/schema";
 export * from "./../../components/ledger.stripe/shared/access-policies/ledger/stripe-employer";
+export * from "./../../components/monitor.client/shared/access-policies/monitor/site/list";
+export * from "./../../components/monitor.client/shared/access-policies/monitor/site/view";
+export * from "./../../components/monitor.client/shared/access-policies/monitor/site/manage";
 export * from "./../../components/sitespecific.bao/shared/access-policies/worker/cobra";
 export * from "./../../components/sitespecific.bao/shared/access-policies/worker/dp";
 export * from "./../../components/sitespecific.bao/shared/access-policies/worker/dc";
