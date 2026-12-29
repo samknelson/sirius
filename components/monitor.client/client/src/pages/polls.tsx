@@ -35,6 +35,7 @@ function Polls() {
                 <TableRow>
                   <TableHead>Time (server)</TableHead><TableHead>Connection</TableHead><TableHead>Status</TableHead>
                   <TableHead>Message</TableHead><TableHead>Duration</TableHead><TableHead>Metric</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -43,9 +44,10 @@ function Polls() {
                     <TableCell className="whitespace-nowrap">{pollTime(poll.timestamp)}</TableCell>
                     <TableCell className="break-all">{poll.connection}</TableCell>
                     <TableCell><PollStatusBadge status={poll.status} /></TableCell>
-                    <TableCell>{poll.message}<PollData data={poll.data} /></TableCell>
+                    <TableCell>{poll.message}</TableCell>
                     <TableCell className="whitespace-nowrap">{poll.duration === null ? "—" : `${poll.duration} ms`}</TableCell>
                     <TableCell>{poll.metric ?? "—"}</TableCell>
+                    <TableCell className="text-right"><PollData data={poll.data} /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>

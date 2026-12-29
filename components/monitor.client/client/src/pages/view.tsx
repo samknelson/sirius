@@ -40,11 +40,12 @@ function Connections({ siteId }: { siteId: string }) {
               <TableCell>{state(c.enabled)}</TableCell>
               <TableCell className="whitespace-nowrap">{poll ? pollTime(poll.timestamp) : "Never"}</TableCell>
               <TableCell>{poll ? <PollStatusBadge status={poll.status} /> : "—"}</TableCell>
-              <TableCell>{poll?.message ?? "—"}<PollData data={poll?.data} /></TableCell>
+              <TableCell>{poll?.message ?? "—"}</TableCell>
               <TableCell className="whitespace-nowrap">{poll?.duration == null ? "—" : `${poll.duration} ms`}</TableCell>
               <TableCell className="space-y-2">
                 <ConnectionTest configId={c.configId} name={c.name} />
                 <PollNow siteId={siteId} linkId={c.id} name={c.name} />
+                <PollData data={poll?.data} />
               </TableCell>
             </TableRow>
           );

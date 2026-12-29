@@ -1,4 +1,6 @@
+import { Eye } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import type { Poll } from "../api";
 
@@ -15,9 +17,13 @@ export function PollData({ data }: { data: unknown }) {
   if (data === undefined || data === null) return null;
   return (
     <Dialog>
-      <DialogTrigger className="block cursor-pointer text-muted-foreground hover:underline">Data</DialogTrigger>
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label="View poll details" title="View poll details">
+          <Eye size={16} />
+        </Button>
+      </DialogTrigger>
       <DialogContent className="max-w-2xl grid-cols-1" aria-describedby={undefined}>
-        <DialogHeader><DialogTitle>Poll data</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Poll details</DialogTitle></DialogHeader>
         <pre tabIndex={0} className="max-h-[70vh] overflow-auto rounded-md border bg-muted p-3 text-xs whitespace-pre-wrap break-all">
           {JSON.stringify(data, null, 2)}
         </pre>
