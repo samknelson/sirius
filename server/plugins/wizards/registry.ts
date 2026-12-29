@@ -129,12 +129,17 @@ export class WizardPluginRegistry extends PluginRegistry<
     return "pending";
   }
 
+  navigation(plugin: WizardPlugin, wizard: Wizard) {
+    const currentStep = plugin.getCurrentStep?.(wizard) || wizard.currentStep || this.firstStepId(plugin) || "";
+    const steps = plugin.steps.filter(step => step.id === currentStep || step.isVisible?.(wizard) !== false);
+    return { currentStep, steps, readOnly: plugin.isReadOnly?.(wizard) === true };
+  }
+
   /** Build the per-instance manifest attached to the wizard load route. */
   async computeManifest(plugin: WizardPlugin, wizard: Wizard): Promise<WizardManifest> {
     const data = (wizard.data as any) || {};
-    const currentStep =
-      wizard.currentStep || this.firstStepId(plugin) || "";
-    const steps: WizardStepManifestEntry[] = await Promise.all(plugin.steps.map(async (step) => {
+    const { currentStep, steps: visible, readOnly } = this.navigation(plugin, wizard);
+    const steps: WizardStepManifestEntry[] = await Promise.all(visible.map(async (step) => {
       const progress = data.progress?.[step.id];
       return {
         id: step.id,
@@ -146,6 +151,7 @@ export class WizardPluginRegistry extends PluginRegistry<
         runBlocker: step.getRunBlocker?.(wizard),
         uiSchema: step.uiSchema,
         submitOnNext: step.submitOnNext,
+        ...(step.suppressIncompleteAlert ? { suppressIncompleteAlert: true } : {}),
         component: step.component
           ? `${plugin.id}:${step.component}`
           : undefined,
@@ -187,6 +193,8 @@ export class WizardPluginRegistry extends PluginRegistry<
       isReport: plugin.isReport ?? false,
       isEnrollment: plugin.isEnrollment ?? false,
       currentStep,
+      ...(plugin.allowStepReturn ? { allowStepReturn: true } : {}),
+      ...(readOnly ? { readOnly: true } : {}),
       steps,
     };
   }

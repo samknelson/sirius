@@ -13,6 +13,7 @@ export interface WizardStepManifest {
   kind: string;
   /** Explicit server opt-in to save the active draft through Next. */
   submitOnNext?: boolean;
+  suppressIncompleteAlert?: boolean;
   schema?: any;
   uiSchema?: Record<string, unknown>;
   /** Fully-qualified "<wizardType>:<ComponentName>" for the escape hatch. */
@@ -50,6 +51,8 @@ export interface WizardManifest {
   description: string;
   isReport: boolean;
   isEnrollment?: boolean;
+  allowStepReturn?: boolean;
+  readOnly?: boolean;
   currentStep: string;
   steps: WizardStepManifest[];
 }
@@ -61,6 +64,7 @@ export interface WizardManifest {
  */
 /** Props for a component-contributed header rendered above every step of one wizard type. */
 export interface WizardHeaderProps {
+  wizardId: string;
   data?: any;
   manifest: WizardManifest;
 }

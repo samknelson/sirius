@@ -14,7 +14,7 @@ import type {
 } from "../../../../../shared/worker-merge";
 
 export function Section({ title, icon, tone, children, testId }: {
-  title: string; icon?: ReactNode; tone?: "danger" | "warning"; children: ReactNode; testId: string;
+  title: ReactNode; icon?: ReactNode; tone?: "danger" | "warning"; children: ReactNode; testId: string;
 }) {
   const border = tone === "danger"
     ? "border-l-4 border-l-destructive"
@@ -51,7 +51,7 @@ export function MessageList({ title, items, tone, testId, empty }: {
 
 export function MovesTable({ moves, keptName, testId }: { moves: WorkerMergeMove[]; keptName: string; testId: string }) {
   return (
-    <Section title={`What moves to ${keptName}`} testId={testId}>
+    <Section title={<>What moves to <PersonalText kind="name">{keptName}</PersonalText></>} testId={testId}>
       {moves.length === 0 ? (
         <p className="text-sm text-muted-foreground">The duplicate has no records to move.</p>
       ) : (
@@ -232,7 +232,7 @@ export function WorkerSummaryCard({
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <dl className="grid grid-cols-[8.5rem_1fr] gap-y-1.5 text-sm">
+        <dl className="grid grid-cols-[8.5rem_minmax(0,1fr)] break-words gap-y-1.5 text-sm">
           {facts.map(([k, v]) => (
             <Fragment key={k}>
               <dt className="text-muted-foreground">{k}</dt>

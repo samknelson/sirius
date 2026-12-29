@@ -1,13 +1,36 @@
 import type { SystemHelpEntry } from "../../../../../server/help/system/index";
 
+const steps = `
+<h3>Before you start</h3>
+<p>Use this only for two records of the same person. You need staff access and explicit worker.merge permission, even as an administrator. Only you can open your drafts and receipts.</p>
+<h3>Review and merge</h3>
+<ol>
+<li><strong>Workers:</strong> Search by name, Sirius ID or full SSN (with SSN search access). Compare the records. More hours history informs the recommendation. Check a preselected pair carefully. Use <strong>Swap Keep ↔ Remove</strong> to reverse it. <strong>Next</strong> saves the pair. Changing the pair or direction resets decisions.</li>
+<li><strong>Identity:</strong> Resolve conflicting identifiers and logins.</li>
+<li><strong>Contacts:</strong> Choose which contact details to retain.</li>
+<li><strong>Employment &amp; benefits:</strong> Check conflicting work and coverage history.</li>
+<li><strong>Reconciliation:</strong> Check proposed ledger corrections and projected balances. Only approved corrections can post.</li>
+<li><strong>Review:</strong> Check both workers, decisions, warnings, moves, dropped rows and balances. Return to unresolved sections or fix blocking issues first. Warnings alone do not prevent approval. <strong>Next</strong> approves the displayed plan without merging.</li>
+<li><strong>Confirm:</strong> This permanently removes the duplicate and cannot be undone. Check the final decisions and corrections, enter a required reason and select the red <strong>Merge</strong> button. Next cannot merge records.</li>
+<li><strong>Results:</strong> Check the read-only receipt for changes and balances before and after. Use <strong>Technical log</strong> for details. You cannot delete receipts.</li>
+</ol>
+<h3>Saving and returning</h3>
+<p>Empty decision sections are skipped. Choices save immediately to your draft. Use <strong>Undo</strong> to reconsider or continue with unresolved choices until Review. If sources change, return to Workers and select Next to reset decisions and review again.</p>
+<p><strong>Save &amp; exit</strong> keeps saved progress, not unsubmitted selections or the reason. Discarding a draft permanently removes its decisions without changing live workers.</p>`;
+
 export const workerMergeHelp: SystemHelpEntry = {
-    id: "system:worker-merge",
-    paths: ["/workers/merge"],
-    summary: "Merge a duplicate worker record into the record you keep, after reviewing what moves, what blocks the merge and the current ledger balances.",
-    details: `
-      <h3>Purpose</h3><p>Use this page when the same person has two worker records. Everything attached to the duplicate (hours, benefit history, elections, notes, files, cases, phone numbers, addresses, messages, logins and S1 identity mappings) moves to the record you keep, and the duplicate is then removed.</p>
-      <h3>Before you start</h3><p>You need the <strong>worker.merge</strong> permission. It is granted to no role by default, and administrators do not get it automatically; an administrator must add it to a role on purpose. With it, a <strong>Merge duplicate</strong> button appears at the top of each worker page. Searching by full SSN also needs SSN search access; the SSN itself is never shown.</p>
-      <h3>How to use this page</h3><ol><li><strong>Pick workers:</strong> search by name, Sirius ID or full SSN for both records and compare them side by side. The record with more hours history is suggested as the one to keep; use <strong>Keep this one instead</strong> to switch.</li><li><strong>Preview:</strong> select <strong>Preview merge</strong> and read every section: <strong>Fix before merging</strong>, <strong>Please review</strong>, <strong>What else will happen</strong>, <strong>What moves</strong>, <strong>Duplicate rows removed</strong>, <strong>Balances right now</strong> and <strong>Still to do by hand</strong>. <strong>Merge…</strong> stays disabled while anything is listed under Fix before merging.</li><li><strong>Confirm:</strong> enter the required reason and select <strong>Merge</strong>. This cannot be undone.</li><li><strong>Results:</strong> review the facts, the charges check (balances before and after), what moved, removed duplicate rows, other changes and the work still to do by hand. The technical log is collapsed at the bottom.</li></ol>
-      <h3>Results and status meanings</h3><p>A merge never changes the ledger. Hours that move do not create charges, and the merge is rolled back if any ledger entry or balance would change. Hours rows that are identical on both records are removed from the duplicate and listed; hours for the same day and employer that differ block the merge and name the month and employer. Two active elections for the same benefit block the merge; overlapping coverage is a warning. The duplicate's login moves only when the kept worker has none; otherwise it is disabled. The duplicate's SSN, Sirius ID and email are cleared (the email is copied when the kept worker has none) and saved in the merge log. Benefit scan results move with the worker and are kept as coverage evidence; when both workers have a completed scan for the same month the merge is blocked until you review that month. Enrollment and other wizards that name the duplicate are updated to name the kept worker. Open pairs naming the duplicate on the <a href="/workers/possible-duplicates">Possible Duplicate Workers</a> page close automatically. A note is added to the kept worker, and the full report is in its Logs tab.</p>
-      <h3>Limitations and common problems</h3><p>If anything in the records changed after the preview (including edits that do not add or remove rows), nothing is merged; review the new preview. Ledger accounts, saved payment methods or online payment checkouts on the duplicate must be resolved by hand first. If the preview reports a table with no handling rule, nothing can be merged until the product is updated. Computed summaries such as coverage and eligibility are recalculated in the background, so they may take a short time to update. Employer and contact-only merges are not supported here.</p>`,
-  };
+  id: "system:worker-merge",
+  paths: ["/workers/merge"],
+  audiences: ["staff", "admin"],
+  summary: "Start a worker merge, resume or discard your own drafts, or open a completed merge receipt.",
+  details: `<p>Select <strong>Start a merge</strong> even if the saved list is empty. For a saved record use <strong>Resume</strong>, <strong>Discard</strong> or <strong>View receipt</strong>. Links from Possible Duplicates and Worker Identity Review open a comparison or resume your existing draft in its saved direction.</p>${steps}`,
+};
+
+export const workerMergeWizardHelp: SystemHelpEntry = {
+  id: "system:worker-merge-wizard",
+  paths: ["/wizards/%"],
+  wizardTypes: ["worker_merge"],
+  audiences: ["staff", "admin"],
+  summary: "Compare duplicate workers, resolve conflicts and review the proposed changes before permanently merging the records.",
+  details: steps,
+};

@@ -29,6 +29,7 @@ export interface WizardRecordViewContext {
 }
 
 interface WizardRecordView {
+  wrapStepper?: boolean;
   component: string;
   redirect?: (wizard: WizardRecordViewContext) => string | undefined;
   deleteRefusal?: (wizard: WizardRecordViewContext) => string | null;

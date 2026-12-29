@@ -17,7 +17,9 @@ vi.mock("../../../../server/storage/transaction-context", () => ({
   runOutsideTransaction: async (fn: any) => fn(),
   onAfterCommit: vi.fn(),
 }));
-vi.mock("../../../../server/storage", () => ({ storage: {} }));
+vi.mock("../../../../server/modules/masquerade", () => ({ getEffectiveUser: () => ({ dbUser: { id: "operator" } }) }));
+vi.mock("../../../../server/plugins/_core/gating", () => ({}));
+vi.mock("../../../../server/storage", () => ({ storage: { users: { userHasPermission: () => true } } }));
 vi.mock("../../../../server/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
   storageLogger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() },
@@ -98,6 +100,7 @@ describe("worker merge engine against PostgreSQL", () => {
       CREATE TABLE ledger (id varchar PRIMARY KEY DEFAULT gen_random_uuid(), ea_id varchar REFERENCES ledger_ea,
         amount numeric(10,2), reference_id varchar);
       CREATE TABLE wizards (id varchar PRIMARY KEY DEFAULT gen_random_uuid(), type varchar, status varchar,
+        current_step varchar, date timestamp DEFAULT now(),
         entity_id varchar, data jsonb);
       CREATE TABLE ${SCAN_QUEUE_TBL} (id varchar PRIMARY KEY DEFAULT gen_random_uuid(), status_id varchar NOT NULL,
         worker_id varchar NOT NULL REFERENCES workers ON DELETE CASCADE, month int, year int, status varchar,
@@ -153,6 +156,39 @@ describe("worker merge engine against PostgreSQL", () => {
   const run = (extra: Partial<Parameters<typeof runWorkerMerge>[2]> = {}) =>
     runWorkerMerge(keep, remove, { actorUserId: null, note: "Same person", source: "s2-wizard", ...extra });
 
+  it("serializes reversed launches, resumes saved direction and isolates even admin owners", async () => {
+    const { openPair } = await import("../../server/storage/pair");
+    const store = {
+      wizards: {
+        create: async (row: any) =>
+          (await state.als.getStore().insert(coreSchema.wizards).values(row).returning())[0],
+      },
+    } as any;
+    const pair = { keepId: keep, removeId: remove };
+    const reverse = { keepId: remove, removeId: keep };
+    const launches = await Promise.all([pair, reverse, pair, reverse].map((p) => openPair("owner", p, store)));
+    const row = launches[0].wizard!;
+    expect(new Set(launches.map((r) => r.wizard?.id))).toEqual(new Set([row.id]));
+    expect(row.currentStep).toBe("pick");
+    expect(row.data).toEqual({ owner: "owner", revision: 0, proposed: expect.any(Object), choices: {} });
+    expect((await openPair("admin", pair, store)).wizard?.id).not.toBe(row.id);
+    const saved = {
+      ...pair,
+      owner: "owner",
+      revision: 4,
+      choices: { ssn: { option: "keep" } },
+      proposed: { keepId: keep, removeId: "obsolete" },
+    };
+    await q("UPDATE wizards SET data=$1, current_step='review' WHERE id=$2", [saved, row.id]);
+    expect((await openPair("owner", reverse, store)).wizard).toMatchObject({
+      id: row.id,
+      currentStep: "review",
+      data: saved,
+    });
+    expect((await openPair("owner", saved.proposed, store)).status).toBe(400);
+    await q("UPDATE wizards SET status='completed' WHERE id=$1", [row.id]);
+    expect((await openPair("owner", pair, store)).wizard?.id).not.toBe(row.id);
+  });
   it("moves hours at different employers without changing the ledger, and records audit + note", async () => {
     await hours(keep, empA, 8);
     await hours(remove, empB, 6);
@@ -781,6 +817,50 @@ describe("worker merge engine against PostgreSQL", () => {
             }
           : undefined,
       });
+    it("matches the engine plan, approval fingerprint and receipt on the same rolled-back fixture", async () => {
+      const { registerMergeWizard } = await import("../../server/wizard");
+      const { wizardPluginRegistry } = await import("../../../../server/plugins/wizards/registry");
+      registerMergeWizard();
+      const plugin = wizardPluginRegistry.get("worker_merge")!;
+      await post("r");
+      const expected = await preview("preserve");
+      const comparable = ({ noteId, mergedAt, ...result }: any) => result;
+      let baseline;
+      await state.db.transaction(async (tx: any) =>
+        state.als.run(tx, async () => {
+          await tx.execute(sql`SAVEPOINT original`);
+          baseline = comparable(await confirm(expected));
+          await tx.execute(sql`ROLLBACK TO SAVEPOINT original`);
+        }),
+      );
+      const wizard = {
+        type: plugin.id,
+        currentStep: "pick",
+        status: "draft",
+        data: { owner: actor, revision: 0, choices: {} } as any,
+      };
+      const submit = async (step: string, input: object) => {
+        wizard.currentStep = step;
+        const out = await plugin.steps.find((s) => s.id === step)!.submit!({
+          wizard,
+          req: {},
+          input: { revision: wizard.data.revision, ...input },
+        } as any);
+        Object.assign(wizard.data, out!.data);
+      };
+      await submit("pick", { keepId: keep, removeId: remove });
+      for (const d of expected.decisions) {
+        if (expected.choices[d.id]) await submit(d.section, { choice: { id: d.id, ...expected.choices[d.id] } });
+      }
+      const plan = await plugin.steps.find((s) => s.id === "review")!.getData!({ wizard, req: {} } as any);
+      expect(plan).toEqual({ ...expected, revision: wizard.data.revision });
+      expect(wizard.data.sections).toEqual([...new Set(expected.decisions.map((d) => d.section))]);
+      await submit("review", { fingerprint: expected.fingerprint });
+      expect(wizard.data.approval).toBe(expected.fingerprint);
+      await expect(submit("confirm", { fingerprint: expected.fingerprint })).rejects.toThrow(/reason/);
+      await submit("confirm", { fingerprint: expected.fingerprint, note: "Same person" });
+      expect(comparable(wizard.data.receipt)).toEqual(baseline);
+    });
     it("stages hours and benefit edits, rejects an unchanged-count edit and only applies a refreshed plan", async () => {
       const el = ["worker", "trust", "elections"].join("_");
       await q(

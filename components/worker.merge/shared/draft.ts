@@ -41,7 +41,10 @@ export type MergePlan = WorkerMergePreview & {
   stale: boolean;
 };
 export type Receipt = WorkerMergeResult & { decisions: string[]; corrections: Correction[] };
+export type Pair = { keepId: string; removeId: string };
 export interface Draft {
+  proposed?: Pair | null;
+  sections?: SectionId[];
   owner: string;
   revision: number;
   keepId: string;

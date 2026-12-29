@@ -215,6 +215,7 @@ export default function WizardView() {
               wizardType={wizard.type}
               data={wizardData}
               manifest={manifest}
+              wrapStepper={recordView?.wrapStepper}
             />
           ) : (
             <Card>

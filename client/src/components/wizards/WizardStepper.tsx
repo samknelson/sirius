@@ -14,6 +14,8 @@ interface WizardStepperProps {
   isLoading?: boolean;
   canProceed?: boolean;
   guidance?: string;
+  wrap?: boolean;
+  suppressIncompleteAlert?: boolean;
 }
 
 export function WizardStepper({ 
@@ -25,6 +27,8 @@ export function WizardStepper({
   isLoading = false,
   canProceed = true,
   guidance,
+  wrap,
+  suppressIncompleteAlert,
 }: WizardStepperProps) {
   const currentIndex = steps.findIndex(s => s.id === currentStep);
   const isFirstStep = currentIndex === 0;
@@ -33,7 +37,7 @@ export function WizardStepper({
 
   return (
     <div className="w-full space-y-6">
-      {!canProceed && onNext && (
+      {!canProceed && onNext && !suppressIncompleteAlert && (
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
@@ -42,7 +46,7 @@ export function WizardStepper({
         </Alert>
       )}
 
-      <div className="flex items-center gap-4">
+      <div className={wrap ? "flex flex-wrap items-center justify-between gap-4" : "flex items-center gap-4"}>
         {onPrevious && (
           <Button
             variant="outline"
@@ -56,8 +60,8 @@ export function WizardStepper({
           </Button>
         )}
 
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center justify-between">
+        <div className={wrap ? "order-first w-full min-w-0" : "flex-1 min-w-0"}>
+          <div className={wrap ? "grid grid-cols-2 gap-y-3 sm:flex sm:items-start" : "flex items-center justify-between"}>
             {steps.map((step, index) => {
               const stepProgress = progress?.[step.id];
               const status = stepProgress?.status || 'pending';
@@ -66,12 +70,12 @@ export function WizardStepper({
               const isPending = status === 'pending' && index > currentIndex;
 
               return (
-                <div key={step.id} className="flex-1 flex items-center min-w-0">
+                <div key={step.id} aria-current={wrap && step.id === currentStep ? "step" : undefined} className="flex-1 flex items-center min-w-0">
                   <div className="flex flex-col items-center flex-1 min-w-0">
-                    <div className="flex items-center w-full">
+                    <div className={wrap ? "flex items-center justify-center w-full" : "flex items-center w-full"}>
                       {index > 0 && (
                         <div
-                          className={`flex-1 h-0.5 ${
+                          className={`${wrap ? "hidden sm:block " : ""}flex-1 h-0.5 ${
                             isCompleted || (index <= currentIndex && status !== 'pending')
                               ? 'bg-primary'
                               : 'bg-border'
@@ -96,7 +100,7 @@ export function WizardStepper({
                       </div>
                       {index < steps.length - 1 && (
                         <div
-                          className={`flex-1 h-0.5 ${
+                          className={`${wrap ? "hidden sm:block " : ""}flex-1 h-0.5 ${
                             index < currentIndex ? 'bg-primary' : 'bg-border'
                           }`}
                         />
@@ -104,7 +108,7 @@ export function WizardStepper({
                     </div>
                     <div className="mt-2 text-center w-full px-1">
                       <p
-                        className={`text-sm font-medium truncate ${
+                        className={`text-sm font-medium ${wrap ? "break-words" : "truncate"} ${
                           isInProgress
                             ? 'text-foreground'
                             : isCompleted
@@ -155,7 +159,7 @@ export function WizardStepper({
 
       {onNext && (
         <div className="text-sm text-muted-foreground text-center">
-          Step {currentIndex + 1} of {steps.length}
+          Step {currentIndex + 1} of {steps.length}{wrap && ` · ${steps[currentIndex]?.name}`}
         </div>
       )}
     </div>

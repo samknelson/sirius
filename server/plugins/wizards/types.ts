@@ -94,8 +94,11 @@ export interface WizardStepHandler {
   name: string;
   description?: string;
   kind: WizardStepKind;
+  /** Omit inactive sections from navigation, retaining the current step. */
+  isVisible?: (wizard: Wizard) => boolean;
   /** The shell awaits the active draft submission before navigating. */
   submitOnNext?: boolean;
+  suppressIncompleteAlert?: boolean;
   /** Step-level component gate (on top of the plugin-level gate). */
   requiredComponent?: string;
   /** Step-level access-policy gate (on top of the plugin-level gate). */
@@ -314,6 +317,10 @@ export interface WizardPlugin extends BasePluginMetadata {
   bufferedRunProgress?: boolean;
   /** Explicit typed listings use the declared plugin policy instead of the admin-only default. */
   listByPluginPolicy?: boolean;
+  getCurrentStep?: (wizard: Wizard) => string | undefined;
+  isReadOnly?: (wizard: Wizard) => boolean;
+  /** Permit guided returns to earlier visible steps, never forward jumps. */
+  allowStepReturn?: boolean;
   steps: WizardStepHandler[];
 }
 
@@ -326,6 +333,7 @@ export interface WizardStepManifestEntry {
   description?: string;
   kind: WizardStepKind;
   submitOnNext?: boolean;
+  suppressIncompleteAlert?: boolean;
   schema?: JsonSchema;
   uiSchema?: Record<string, unknown>;
   /** Fully-qualified "<wizardType>:<ComponentName>" for the escape hatch. */
@@ -365,6 +373,8 @@ export interface WizardManifest {
   description: string;
   isReport: boolean;
   isEnrollment?: boolean;
+  allowStepReturn?: boolean;
+  readOnly?: boolean;
   currentStep: string;
   steps: WizardStepManifestEntry[];
 }

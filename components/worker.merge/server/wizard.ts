@@ -1,3 +1,4 @@
+import { openPair } from "./storage/pair";
 import { mergeDraftMutation } from "./storage/draft-policy";
 import { z } from "zod";
 import type { Request } from "express";
@@ -6,10 +7,14 @@ import type { WizardStepContext } from "../../../server/plugins/wizards/types";
 import { forbidden, refused, WizardStepRefusal } from "../../../server/plugins/wizards/step-refusal";
 import { getEffectiveUser } from "../../../server/modules/masquerade";
 import { storage } from "../../../server/storage";
-import { mergeSteps, type Draft } from "../shared/draft";
+import { mergeSteps, type Draft, type SectionId } from "../shared/draft";
 import { WorkerMergeError, projectMerge, runWorkerMerge } from "./storage/merge";
 
 const type = "worker_merge";
+const pairSchema = z
+  .object({ keepId: z.string().uuid(), removeId: z.string().uuid() })
+  .strict()
+  .refine((pair) => pair.keepId !== pair.removeId);
 const inputSchema = z
   .object({
     revision: z.number().int().nonnegative(),
@@ -92,7 +97,19 @@ async function handle(ctx: WizardStepContext, step: string, read = false): Promi
     const approval =
       step === "review" && plan.canMerge && input.fingerprint === plan.fingerprint ? plan.fingerprint : null;
     if (step === "review" && !approval && !reset) throw refused("Plan changed or incomplete. Review again.");
-    return { data: { keepId, removeId, revision, choices: plan.choices, sourceHash: plan.sourceHash, approval } };
+    const sections = [...new Set(plan.decisions.map((d) => d.section))];
+    return {
+      data: {
+        keepId,
+        removeId,
+        proposed: null,
+        sections,
+        revision,
+        choices: plan.choices,
+        sourceHash: plan.sourceHash,
+        approval,
+      },
+    };
   } catch (error) {
     if (error instanceof WizardStepRefusal) throw error;
     if (error instanceof WorkerMergeError) throw refused(error.message);
@@ -123,9 +140,14 @@ export function registerMergeWizard() {
           ? "Protected merge record."
           : null,
     },
-    create: async ({ req, storage }) => {
+    create: async ({ req, storage, input }) => {
       const owner = await authorized(req);
       if (!owner) return { error: "Worker merge access required.", status: 403 };
+      if (input.data?.proposed !== undefined) {
+        const pair = pairSchema.safeParse(input.data.proposed);
+        if (!pair.success) return { error: "Select two distinct workers.", status: 400 };
+        return openPair(owner, pair.data, storage);
+      }
       return {
         wizard: await storage.wizards.create({
           type,
@@ -135,11 +157,33 @@ export function registerMergeWizard() {
         }),
       };
     },
+    allowStepReturn: true,
+    getCurrentStep: (w) => ((w.data as Draft).receipt ? "results" : undefined),
+    isReadOnly: (w) => !!(w.data as Draft).receipt,
     steps: Object.entries(mergeSteps).map(([id, name]) => ({
       id,
       name,
       kind: "custom",
-      component: "WorkerMergeStep",
+      component:
+        (
+          {
+            pick: "MergePickStep",
+            review: "MergeReviewStep",
+            confirm: "MergeConfirmStep",
+            results: "MergeResultsStep",
+          } as Record<string, string>
+        )[id] ?? "MergeDecisionStep",
+      submitOnNext: id === "pick" || id === "review",
+      suppressIncompleteAlert: id === "confirm",
+      isVisible: (w) => {
+        const draft = w.data as Draft;
+        if (id === "results") return !!draft.receipt;
+        return (
+          ["pick", "review", "confirm"].includes(id) ||
+          !draft.sections ||
+          draft.sections.includes(id as SectionId)
+        );
+      },
       serializeSubmit: true,
       getState: (w) => {
         const draft = w.data as Draft;

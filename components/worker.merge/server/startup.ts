@@ -1,7 +1,7 @@
 import { registerMergeWizard } from "./wizard";
 import { alterHooks } from "@shared/alter";
 import { systemHelpEntriesHook } from "../../../server/help/system";
-import { workerMergeHelp } from "./help/system/worker-merge";
+import { workerMergeHelp, workerMergeWizardHelp } from "./help/system/worker-merge";
 import type { ComponentStartup } from "../../../server/services/component/startup-types";
 import { registerWorkerMergeRoutes } from "./modules/workers/merge";
 
@@ -21,6 +21,6 @@ export function register(): void {
     priority: 10,
     metadata: {},
     description: "Offer Worker Merge built-in guidance while the component is enabled",
-    alter: (entries) => [...entries, workerMergeHelp],
+    alter: (entries) => [...entries, workerMergeHelp, workerMergeWizardHelp],
   });
 }

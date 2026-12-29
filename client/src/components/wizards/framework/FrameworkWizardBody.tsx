@@ -23,6 +23,7 @@ interface FrameworkWizardBodyProps {
   wizardType: string;
   data?: any;
   manifest: WizardManifest;
+  wrapStepper?: boolean;
 }
 
 /**
@@ -38,10 +39,11 @@ export function FrameworkWizardBody({
   wizardType,
   data,
   manifest,
+  wrapStepper,
 }: FrameworkWizardBodyProps) {
   // Both draft state and registrations belong to one record/active step.
   return <ActiveWizardBody key={`${wizardId}:${manifest.currentStep}`}
-    wizardId={wizardId} wizardType={wizardType} data={data} manifest={manifest} />;
+    wizardId={wizardId} wizardType={wizardType} data={data} manifest={manifest} wrapStepper={wrapStepper} />;
 }
 
 function ActiveWizardBody({
@@ -49,10 +51,12 @@ function ActiveWizardBody({
   wizardType,
   data,
   manifest,
+  wrapStepper,
 }: FrameworkWizardBodyProps) {
   const WizardHeader = wizardHeaderFor(wizardType);
   const { toast } = useToast();
   const [submission, register] = useState<NextSubmission | null>(null);
+  const [guard, setGuard] = useState<{busy: boolean; blockNext: boolean} | null>(null);
   const [navigating, setNavigating] = useState(false);
   const [error, setError] = useState("");
   const locked = useRef(false);
@@ -72,9 +76,9 @@ function ActiveWizardBody({
 
   const canProceed = currentStep?.submitOnNext
     ? !!submission?.ready && !submission.busy
-    : currentStep?.state === "completed";
-  const navigate = async (direction: "next" | "previous") => {
-    if (locked.current || submission?.busy || (direction === "next" && !canProceed)) return;
+    : currentStep?.state === "completed" && !guard?.blockNext;
+  const navigate = async (direction: "next" | "previous", targetStep?: string) => {
+    if (locked.current || guard?.busy || submission?.busy || (direction === "next" && !canProceed)) return;
     locked.current = true;
     setNavigating(true);
     setError("");
@@ -86,10 +90,14 @@ function ActiveWizardBody({
       }
       await apiRequest("POST", `/api/wizards/${wizardId}/dispatch/navigate`, {
         direction,
-        ...(currentStep?.submitOnNext ? { expectedStep: currentStep.id } : {}),
+        ...(targetStep ? { targetStep } : {}),
+        ...(currentStep?.submitOnNext || manifest.allowStepReturn || targetStep ? { expectedStep: currentStep.id } : {}),
       });
       await queryClient.invalidateQueries({ queryKey: [`/api/wizards/${wizardId}`] });
     } catch (err) {
+      if (manifest.allowStepReturn) {
+        await queryClient.invalidateQueries({ queryKey: [`/api/wizards/${wizardId}`] });
+      }
       const message = `${saved ? "Your entry was saved, but the step could not change." : "Could not continue."} ${err instanceof Error ? err.message : "Request failed."} Check your entry and connection, then try Next again.`;
       setError(message);
       toast({ title: "Unable to continue", description: message, variant: "destructive" });
@@ -100,11 +108,12 @@ function ActiveWizardBody({
   };
 
   return (
-    <NextSubmissionContext.Provider value={{ register: registerSubmission, navigating }}>
+    <NextSubmissionContext.Provider value={{ register: registerSubmission, navigating, setGuard, returnTo: step => void navigate("previous", step) }}>
       {manifest.steps.length > 0 && (
         <Card className="mb-6">
           <CardContent className="pt-6">
             <WizardStepper
+              wrap={wrapStepper}
               steps={manifest.steps.map((s) => ({
                 id: s.id,
                 name: s.name,
@@ -112,9 +121,10 @@ function ActiveWizardBody({
               }))}
               currentStep={currentStep?.id ?? manifest.steps[0].id}
               progress={progress}
-              onNext={() => void navigate("next")}
-              onPrevious={() => void navigate("previous")}
-              isLoading={navigating || submission?.busy}
+              suppressIncompleteAlert={currentStep?.suppressIncompleteAlert}
+              onNext={manifest.readOnly ? undefined : () => void navigate("next")}
+              onPrevious={manifest.readOnly ? undefined : () => void navigate("previous")}
+              isLoading={navigating || guard?.busy || submission?.busy}
               canProceed={canProceed}
               guidance={currentStep?.submitOnNext ? submission?.guidance : undefined}
             />
@@ -123,7 +133,7 @@ function ActiveWizardBody({
       )}
 
       {error && <p role="alert" className="mb-4 text-destructive">{error}</p>}
-      {WizardHeader && <Suspense fallback={null}><WizardHeader data={data} manifest={manifest} /></Suspense>}
+      {WizardHeader && <Suspense fallback={null}><WizardHeader wizardId={wizardId} data={data} manifest={manifest} /></Suspense>}
       {currentStep && (
         <StepBody
           wizardId={wizardId}

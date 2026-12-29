@@ -1,0 +1,122 @@
+# Worker merge: move the screen onto the shared wizard framework
+
+For: Replit (S2). Written against bao-replit-main b1859e78b. Follows 2dd773250 (Dec 19), which moved the merge's server side onto the framework.
+
+## Goal
+
+Merging workers should open and run at `/wizards/<id>`, in the same shared wizard screen the employer uploads use (`client/src/pages/wizard-view.tsx` and `FrameworkWizardBody`). Today the server side is a real `worker_merge` wizard plugin, but the screen is a separate 700-line page, `components/worker.merge/client/src/pages/worker-merge.tsx`, with its own step bar, Back/Continue buttons, saving and navigation. `/wizards/<id>` only redirects to it.
+
+This is a screen refactor. What a merge does must not change.
+
+## Do not change
+
+- The merge engine: `storage/merge.ts`, `decisions.ts`, `reconciliation.ts`, `catalog.ts`, `blocker-details.ts`. Same blocks, warnings, decisions, corrections, ledger guard and notes.
+- The approval rules in `server/wizard.ts`: private to the owner, revision check, source hash, approval fingerprint, required reason, one atomic confirm.
+- Permissions: `worker.merge` plus `staff`, with no admin bypass.
+- S1 merge replay (`s1-follow`). It calls the engine directly and never uses the wizard.
+- Other wizards. Every framework change below is optional and off by default. Their manifests, navigation and screens stay the same.
+- No database migration. Existing drafts and receipts must keep opening.
+
+## 1. One component per step
+
+Replace the single `WorkerMergeStep` redirect with real step components, registered in `components/worker.merge/client/src/contributions.tsx` under `pluginViews.wizardSteps`, the way `bao_monthly_hours` does it. Set the matching `component` on each step in `server/wizard.ts`.
+
+| Step | Component | What it shows (moved from the current page) |
+|---|---|---|
+| pick | `MergePickStep` | Two searches, side-by-side comparison, Swap Keep/Remove, suggested keep |
+| identity, contacts, employment, finance | `MergeDecisionStep` (shared, filtered by step id) | That section's decision cards. `finance` also shows projected balances |
+| review | `MergeReviewStep` | All decisions, both workers, blocks, warnings, other outcomes, moves, drops, projected balances |
+| confirm | `MergeConfirmStep` | Final decision list, required reason, red Merge button |
+| results | `MergeResultsStep` | The receipt, as today |
+
+- Keep using `merge-sections.tsx` and `merge-blockers.tsx`. Keep the wording, `PersonalText` masking and existing test ids for the step contents.
+- Use the shared stepper and its Previous/Next. Delete the page's own step pills, Back/Continue buttons, `navigate` loop and `refresh`/`resume` logic.
+- Load the plan with one shared hook over `GET /api/wizards/:id/dispatch/review/data`, keyed by wizard id and `data.revision`, so moving between steps does not recompute it. After any submit, invalidate `/api/wizards/<id>`. Keep the current check that the plan's revision equals the record's. Do not call this route for completed merges; the server refuses it, and Results reads `data.receipt`.
+
+## 2. What Next does
+
+- **Workers and Review:** set `submitOnNext: true` and register with `useNextSubmission`, as the enrollment steps do.
+  - Workers: Next saves `{ revision, keepId, removeId }`. Ready only when two different workers are chosen and the comparison loaded. Send `reset: true` when the plan is stale, as today.
+  - Review: Next submits `{ revision, fingerprint }`. Ready only when the plan is not stale and `canMerge` is true. Guidance says how many items are unresolved.
+- **Decision steps:** each choice saves immediately, as today. Next stays available with items unresolved (Review is what blocks), also as today.
+- **Confirm:** Next must never run the merge. Only the red Merge button does, with the reason filled in. Confirm is the last step shown until the merge is done, so it must not show the shared stepper's red "Please complete all required items in this step" alert. Add an optional step setting for that rather than changing the alert for other wizards.
+
+## 3. Hide steps with nothing to decide
+
+The current page hides Identity, Contacts, Employment and Reconciliation when they have no decisions. The shared screen shows every step, so add this to the framework:
+
+- An optional `isVisible?: (wizard) => boolean` on `WizardStepHandler`. Omitted means visible.
+- `computeManifest` leaves out hidden steps, but always includes the current step.
+- The `/dispatch/navigate` route skips hidden steps in both directions, in a single request. Keep the current-step completion check and `expectedStep`.
+- "Already on first/last step" must be based on visible steps.
+
+For the merge, save the list of sections that have decisions (for example `data.sections`) from the plan each time a step is submitted, and have `isVisible` read it. Do not recompute the plan inside `isVisible`. Drafts saved before this change have no list, so show all four sections for them. Results is visible only when `data.receipt` exists.
+
+## 4. Completed merges
+
+After Merge, the record's status is `completed` but `currentStep` is still `confirm`, and the server refuses any further navigation (409). Without handling this, the shared screen would stay on Confirm with buttons that fail.
+
+- Add an optional plugin hook that sets the step the manifest reports, for example `getCurrentStep?(wizard)`. For merges, return `results` when `data.receipt` exists. This also covers receipts already saved, without editing them.
+- Add an optional read-only flag on the manifest. When set, the shared screen hides Previous and Next. Set it for completed merges.
+- Right after a successful merge the user must land on Results without a reload. Keep the existing refresh of `/api/workers` and `/api/worker-duplicates/pairs`.
+
+## 5. Header on every step
+
+Use the existing `wizardHeaders` contribution (`worker_merge:Header`, as provider EDI does) for what the current page shows above every step:
+
+- "Keep A · Duplicate B", the unresolved count, and "Ledger unchanged" or the number of proposed corrections.
+- The "Source records changed" warning when the plan is stale, with a way back to Workers.
+- **Save & exit** (back to `/workers/merge`) and **Discard draft**. Discard has to be here because the shared Delete tab only shows for admins, and merge staff may not be admins.
+
+`WizardHeaderProps` does not include the wizard id today. Add it.
+
+On Review, keep a way to jump back to a section that has unresolved items (for example "Go to Identity"), since the shared stepper only moves one step at a time.
+
+For completed merges, contribute a `deleteRefusal` so the Delete tab explains that receipts cannot be deleted. The server already refuses it.
+
+## 6. `/workers/merge` becomes the start page
+
+Keep the URL. It is linked from Possible Duplicates and Worker Identity Review through `workerMergeUrl`. It should only do these things:
+
+- **No parameters:** list the user's saved drafts and receipts (Resume, View receipt, Discard) with a **Start a merge** button. Both open `/wizards/<id>`.
+- **`?keep=&remove=`:** open a draft for that pair and go to `/wizards/<id>` with both workers preselected on the Workers step and the comparison showing. If this user already has an open draft for the same pair (either way round), resume it instead of creating another. A double click, refresh or repeated effect must not leave extra drafts.
+- **`?draft=<id>`:** redirect to `/wizards/<id>`, so old links work.
+
+Preselection has to go through the plugin's `create` hook, which currently ignores its input. Accept two optional worker ids and store them as a proposal (for example `data.proposed`), not as `keepId`/`removeId`. The pair is only saved when the user selects Next on Workers, so nothing skips the plan check.
+
+Remove the `redirect` for `worker_merge` in `contributions.tsx`, so `/wizards/<id>` renders the wizard itself.
+
+## 7. Help text
+
+`server/help/system/worker-merge.ts` is out of date as well as tied to the old URL.
+
+- Show it on the wizard: add `/wizards/%` to `paths` with `wizardTypes: ["worker_merge"]`, as the BAO monthly hours help does. Check that it still appears on `/workers/merge` too.
+- Rewrite the steps to match the current eight. It still describes four, with buttons that no longer exist ("Preview merge", "Keep this one instead").
+- Remove "A merge never changes the ledger." Since Dec 19 a merge can post corrections that staff approved in Reconciliation.
+- Remove the mention of a **Merge duplicate** button on the worker page. That button was removed Dec 13. Do not add it back as part of this request.
+
+## Tests
+
+Framework:
+- A wizard that uses none of the new options gets the same manifest and navigation as before.
+- Navigation skips hidden steps both ways, and a hidden current step still appears.
+
+Merge, on the server:
+- Sections with no decisions are hidden, and a draft without a saved section list shows all four.
+- A completed merge reports `results` and read-only, including one saved with `currentStep: "confirm"`.
+- Opening the same pair twice resumes one draft, and a preselected pair is not treated as saved.
+- Another user, including an admin, still cannot open someone's draft.
+- The existing `worker-merge-postgres.test.ts` passes with no changes to its expectations.
+
+Merge, in the browser:
+- Full run at `/wizards/<id>`: pick, decide, review, confirm, results.
+- Next on Confirm never merges, and Merge stays disabled without a reason.
+- A source record changed mid-draft shows the warning and blocks Review.
+- A non-admin user with `worker.merge` and `staff` can start, resume and discard a draft.
+
+## Done when
+
+1. Possible Duplicates → Merge opens `/wizards/<id>` with the same stepper, header and tabs as an employer upload.
+2. The old page's step bar, navigation and saving code is deleted, not left beside the new one.
+3. A draft and a receipt created before this change both open correctly.
+4. The same pair with the same choices gives the same plan, fingerprint and result as before.

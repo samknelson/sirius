@@ -676,8 +676,8 @@ export function registerWizardDispatcherRoutes(
           return res.status(404).json({ message: "Wizard not found" });
         }
         const direction = req.body?.direction;
-        const steps = plugin.steps;
-        const currentId = wizard.currentStep || steps[0]?.id;
+        const { steps, currentStep: currentId, readOnly } = wizardPluginRegistry.navigation(plugin, wizard);
+        if (readOnly) return res.status(409).json({ message: "This wizard is read-only." });
         // Opt-in clients name the step they saved. A retried navigation must
         // never skip a second step if the first response was lost.
         if (req.body?.expectedStep && req.body.expectedStep !== currentId) {
@@ -733,7 +733,9 @@ export function registerWizardDispatcherRoutes(
           if (idx <= 0) {
             return res.status(400).json({ message: "Already on first step" });
           }
-          const prev = steps[idx - 1];
+          const target = plugin.allowStepReturn && req.body?.targetStep;
+          const prev = target ? steps.slice(0, idx).find(step => step.id === target) : steps[idx - 1];
+          if (!prev) return res.status(400).json({ message: "Select an earlier visible step." });
           // Same rule as `next`: never overwrite a run step's status on
           // navigation (it would clobber completed/failed run outcomes and
           // fake an executing run). Also preserve completed/failed progress
