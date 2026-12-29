@@ -74,6 +74,8 @@ import "./../../components/internationalization.weglot/server/plugins/client-inj
 import "./../../components/ledger.dummy_gateway/server/plugins/wc-vendors/plugins/dummy";
 import "./../../components/ledger.payment.batch/server/events";
 import "./../../components/ledger.stripe/server/plugins/wc-vendors/plugins/stripe";
+import "./../../components/monitor.client/server/plugins/wc-vendors/plugins/sirius-system-status";
+import "./../../components/monitor.server/server/plugins/web-service/sirius-system-status";
 import "./../../components/sitespecific.bao/server/environment";
 import "./../../components/sitespecific.bao/server/options";
 import "./../../components/sitespecific.bao/server/events";

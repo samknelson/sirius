@@ -1,0 +1,13 @@
+{
+  "definition": "shared/component.ts",
+  "server": [
+    "server/plugins/wc-vendors/plugins/sirius-system-status.ts"
+  ],
+  "maintenanceGuards": {
+    "server/plugins/wc-vendors/plugins/sirius-system-status.ts": {
+      "handlerContainers": ["operations"],
+      "handlerProperty": "run",
+      "vendorIdentifiers": ["fetch"]
+    }
+  }
+}
