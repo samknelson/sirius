@@ -18,11 +18,11 @@
     "scripts/migrate/components/monitor.client/002_one_site_per_connection.ts"
   ],
   "server": [
-    "server/plugins/wc-vendors/plugins/sirius-system-status.ts",
+    "server/plugins/wc-vendors/plugins/monitor-sirius-system-status.ts",
     "server/plugins/menu/plugins/monitor.ts"
   ],
   "maintenanceGuards": {
-    "server/plugins/wc-vendors/plugins/sirius-system-status.ts": {
+    "server/plugins/wc-vendors/plugins/monitor-sirius-system-status.ts": {
       "handlerContainers": [
         "operations"
       ],

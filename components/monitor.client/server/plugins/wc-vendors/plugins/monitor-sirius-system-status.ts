@@ -4,18 +4,18 @@ import { getEnvironmentVariable } from "../../../../../../server/config/env-regi
 import type { GatewayConnectionTest, WcVendorContext } from "../../../../../../server/plugins/wc-vendors/types";
 
 /** The parsed reply. What to do with its contents is not decided yet. */
-export interface SiriusSystemStatus {
+export interface MonitorSiriusSystemStatus {
   entries: unknown[];
   [key: string]: unknown;
 }
 
 declare module "../../../../../../server/plugins/wc-vendors/types" {
   interface WcVendorOperations {
-    "monitor.system-status.fetch": { args: void; result: SiriusSystemStatus };
+    "monitor.system-status.fetch": { args: void; result: MonitorSiriusSystemStatus };
   }
 }
 declare module "../../../../../../server/services/maintenance-flag" {
-  interface ComponentExternalServices { "Sirius System Status": true }
+  interface ComponentExternalServices { "Monitor Sirius System Status": true }
 }
 
 const NO_ARGS = { type: "object" as const, properties: {}, additionalProperties: false };
@@ -39,7 +39,7 @@ function serverUrl(ctx: WcVendorContext): string {
   return own;
 }
 
-async function fetchStatus(ctx: WcVendorContext): Promise<SiriusSystemStatus> {
+async function fetchStatus(ctx: WcVendorContext): Promise<MonitorSiriusSystemStatus> {
   // Joined rather than resolved, so a server under a sub-path keeps it and the
   // path can never replace the host.
   const url = `${serverUrl(ctx).replace(/\/+$/, "")}/${setting(ctx, "path").replace(/^\/+/, "")}`;
@@ -67,19 +67,19 @@ async function fetchStatus(ctx: WcVendorContext): Promise<SiriusSystemStatus> {
   } catch {
     throw new WcVendorError(502, "The server's reply was not JSON. Check the URL and path.");
   }
-  if (!body || !Array.isArray((body as SiriusSystemStatus).entries)) {
+  if (!body || !Array.isArray((body as MonitorSiriusSystemStatus).entries)) {
     throw new WcVendorError(502, "The server's reply was JSON, but not a Sirius system status.");
   }
-  return body as SiriusSystemStatus;
+  return body as MonitorSiriusSystemStatus;
 }
 
 registerWcVendorPlugin({
-  id: "sirius-system-status",
-  name: "Sirius System Status",
+  id: "monitor-sirius-system-status",
+  name: "Monitor Sirius System Status",
   description: "Reads the system status of another Sirius site. The named secret holds the web service client secret.",
   requiredComponent: "monitor.client",
   httpTransport: "webclient",
-  service: "Sirius System Status",
+  service: "Monitor Sirius System Status",
   credential: {
     secretName: "required",
     setupGuidance: "Name a secret containing the client secret issued by the server being monitored.",

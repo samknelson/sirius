@@ -114,4 +114,4 @@ AUTH_PROVIDER = "replit"
 FILESYSTEMS = "{\"public\":{\"name\":\"Public\",\"access\":\"public\",\"description\":\"Publicly accessible files, in this project's object storage.\",\"provider\":\"replit\",\"provider_settings\":{\"bucket_id_secret\":\"DEFAULT_OBJECT_STORAGE_BUCKET_ID\"}},\"private\":{\"name\":\"Private\",\"access\":\"private\",\"description\":\"Private files, in this project's object storage.\",\"provider\":\"replit\",\"provider_settings\":{\"bucket_id_secret\":\"DEFAULT_OBJECT_STORAGE_BUCKET_ID\"}}}"
 
 [userenv.development]
-WEBCLIENT_VENDOR_ALLOWED_HOSTS = "{\"sirius-system-status\":{\"allowedHosts\":[\"*.replit.dev\"],\"allowPrivateAddresses\":true}}"
+WEBCLIENT_VENDOR_ALLOWED_HOSTS = "{\"monitor-sirius-system-status\":{\"allowedHosts\":[\"*.replit.dev\"],\"allowPrivateAddresses\":true}}"

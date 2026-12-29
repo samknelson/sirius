@@ -24,7 +24,7 @@ async function monitorConnections() {
   )).flat();
   return configs.map((config) => ({
     id: config.id,
-    name: config.name || `Sirius System Status (${(config.data as { url?: string } | null)?.url ?? "no URL"})`,
+    name: config.name || `Monitor Sirius System Status (${(config.data as { url?: string } | null)?.url ?? "no URL"})`,
     enabled: config.enabled,
   }));
 }
