@@ -7,6 +7,7 @@ import { announceHeartbeats } from "./services/heartbeat";
 import "../shared/access-policies/monitor/site/list";
 import "../shared/access-policies/monitor/site/view";
 import "../shared/access-policies/monitor/site/manage";
+import "../shared/access-policies/monitor/incidents/view";
 import { registerMonitorSiteRoutes } from "./modules/sites";
 import { registerMonitorHostEffects } from "./storage/host-effects";
 

@@ -3,7 +3,8 @@
   "shared": [
     "shared/access-policies/monitor/site/list.ts",
     "shared/access-policies/monitor/site/view.ts",
-    "shared/access-policies/monitor/site/manage.ts"
+    "shared/access-policies/monitor/site/manage.ts",
+    "shared/access-policies/monitor/incidents/view.ts"
   ],
   "schema": [
     "shared/schema/monitor/schema.ts"
@@ -27,7 +28,8 @@
     "server/plugins/system/data-retention/plugins/monitorPolls.ts",
     "server/plugins/system/cron/plugins/monitorPoll.ts",
     "server/plugins/event-notifier/plugins/monitor-incidents.ts",
-    "server/plugins/event-notifier/plugins/monitor-heartbeat.ts"
+    "server/plugins/event-notifier/plugins/monitor-heartbeat.ts",
+    "server/plugins/dashboard/plugins/monitor-open-incidents.ts"
   ],
   "maintenanceGuards": {
     "server/plugins/wc-vendors/plugins/monitor-sirius-system-status.ts": {

@@ -25,3 +25,7 @@ For component routes, also import the component's own policy files (the core
 loader omits them), call `setMetadataComponentGate(isComponentEnabledSync)` or
 record metadata is silently refused, and use real user rows: a made-up id is
 treated as signed out, so "viewer is refused" assertions pass for the wrong reason.
+
+Component permissions are not registered by `initializePermissions()`; call `syncComponentPermissions()` after the component cache loads before assigning them to test roles. Creating a throwaway user also creates a contact, which `deleteUser` leaves behind.
+
+When browser testing is unavailable, a signed-in screen can still be laid out by loading the running app in local Chromium (puppeteer-core) with its `/api/*` responses intercepted; this leaves server sign-in untouched but proves only the client. The first cold dev-server load can exceed 30s.

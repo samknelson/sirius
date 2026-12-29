@@ -9,6 +9,7 @@ export * from "./../../components/ledger.stripe/shared/access-policies/ledger/st
 export * from "./../../components/monitor.client/shared/access-policies/monitor/site/list";
 export * from "./../../components/monitor.client/shared/access-policies/monitor/site/view";
 export * from "./../../components/monitor.client/shared/access-policies/monitor/site/manage";
+export * from "./../../components/monitor.client/shared/access-policies/monitor/incidents/view";
 export * from "./../../components/sitespecific.bao/shared/access-policies/worker/cobra";
 export * from "./../../components/sitespecific.bao/shared/access-policies/worker/dp";
 export * from "./../../components/sitespecific.bao/shared/access-policies/worker/dc";

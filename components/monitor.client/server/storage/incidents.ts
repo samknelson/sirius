@@ -24,7 +24,7 @@ export interface MonitorIncidentStorage {
   /** The site's open (`active`) or closed incidents, newest start first; no limit returns all. */
   listBySiteAndActive(siteId: string, active: boolean, limit?: number): Promise<MonitorIncident[]>;
   /** Every site's open (`active`) incidents, newest start first. */
-  listOpen(): Promise<Pick<MonitorIncident, "siteId" | "status" | "startDate" | "startPollId">[]>;
+  listOpen(): Promise<Pick<MonitorIncident, "id" | "siteId" | "configId" | "status" | "startDate" | "startPollId" | "message">[]>;
   /** Whether any of the site's incidents started or ended with this poll. */
   referencesPoll(siteId: string, pollId: string): Promise<boolean>;
   get(id: string): Promise<MonitorIncident | undefined>;
@@ -50,10 +50,10 @@ function createMonitorIncidentStorage(): MonitorIncidentStorage {
       return limit === undefined ? query : query.limit(limit);
     },
     async listOpen() {
-      const { siteId, status, startDate, startPollId } = monitorIncidents;
-      return getClient().select({ siteId, status, startDate, startPollId }).from(monitorIncidents)
+      const { id, siteId, configId, status, startDate, startPollId, message } = monitorIncidents;
+      return getClient().select({ id, siteId, configId, status, startDate, startPollId, message }).from(monitorIncidents)
         .where(eq(monitorIncidents.active, true))
-        .orderBy(desc(startDate), desc(monitorIncidents.id));
+        .orderBy(desc(startDate), desc(id));
     },
     async referencesPoll(siteId, pollId) {
       const rows = await getClient().select({ id: monitorIncidents.id }).from(monitorIncidents)

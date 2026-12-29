@@ -35,7 +35,7 @@ async function monitorVendors() {
 }
 
 /** Every saved monitoring connection, assigned to a site or not. */
-async function monitorConnections() {
+export async function monitorConnections() {
   const vendors = await monitorVendors();
   const names = new Map(vendors.map((v) => [v.id, v.name]));
   const configs = (await Promise.all(

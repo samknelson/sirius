@@ -15,4 +15,10 @@ export const contributions: ComponentBrowserContributions = {
     { path: "/monitor/site/:id/logs", layout: "bare", page: route("LogsRoute") },
     { path: "/monitor/site/:id", layout: "bare", page: route("ViewRoute") },
   ],
+  pluginViews: {
+    dashboard: {
+      "monitor-open-incidents:OpenIncidents": lazy(() => import("./plugins/dashboard/open-incidents/OpenIncidents")
+        .then((m) => ({ default: m.OpenIncidents }))),
+    },
+  },
 };

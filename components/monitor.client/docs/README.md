@@ -57,6 +57,9 @@ when it has one, with its poll details. On the sites list the button needs `moni
 
 The Details page shows a site's open incidents and its five closed ones with the newest start.
 
+The **Open Incidents** dashboard widget lists every site's open incidents for `admin`, `monitor.site.view` and
+`monitor.site.manage`. Roles, order and auto-refresh are set in the dashboard configuration.
+
 The **Incidents** column on `/monitor/sites` shows each site's open incidents (status and how long ago each
 started), newest start first, or "—".
 Anyone who can list sites sees it. It updates when the list is opened again, not while it is on screen.
