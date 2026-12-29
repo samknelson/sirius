@@ -17,7 +17,8 @@
     "scripts/migrate/components/monitor.client/001_create_monitor_sites.ts"
   ],
   "server": [
-    "server/plugins/wc-vendors/plugins/sirius-system-status.ts"
+    "server/plugins/wc-vendors/plugins/sirius-system-status.ts",
+    "server/plugins/menu/plugins/monitor.ts"
   ],
   "maintenanceGuards": {
     "server/plugins/wc-vendors/plugins/sirius-system-status.ts": {

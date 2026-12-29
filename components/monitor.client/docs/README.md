@@ -22,3 +22,8 @@ connections are saved monitoring connections (webclient vendors). `monitor_sites
 
 Permissions `monitor.site.list`, `.view` and `.manage` each have a policy of the same name, satisfied by
 `admin` or that permission. They do not include each other, except that `manage` can read the record it edits.
+
+## Menu
+
+The component offers a **Monitor** main menu (Home, Sites, Users, Configuration). Choose it under
+Site Information → Main menu. It does not change the menu on its own.
