@@ -83,6 +83,12 @@ export interface WcStatsStorage {
     ymd: Ymd,
     configurationId?: string | null,
   ): Promise<void>;
+  /**
+   * Add a connection's counts to the unattributed totals, ahead of deleting it.
+   * Must run in the deleting transaction: `ON DELETE SET NULL` alone collides
+   * with an unattributed row for the same service, request type and day.
+   */
+  releaseConfiguration(configurationId: string): Promise<void>;
   /** Calls per day inside the range, oldest first. Days with none are absent. */
   countsByDay(params: WcStatsRangeParams): Promise<WcStatsDay[]>;
   /**
@@ -210,6 +216,27 @@ export function createWcStatsStorage(): WcStatsStorage {
           ],
           set: { calls: sql`${wcStats.calls} + 1` },
         });
+    },
+
+    async releaseConfiguration(configurationId: string): Promise<void> {
+      const client = getClient();
+      // Waits for calls being counted against it (their FOR KEY SHARE), and
+      // makes later ones wait and then count as unattributed.
+      await client
+        .select({ id: pluginConfigsWcVendors.id })
+        .from(pluginConfigsWcVendors)
+        .where(eq(pluginConfigsWcVendors.id, configurationId))
+        .for("update");
+      await client.execute(sql`
+        WITH moved AS (
+          DELETE FROM ${wcStats} WHERE ${wcStats.configurationId} = ${configurationId}
+          RETURNING service, request_type, ymd, calls
+        )
+        INSERT INTO ${wcStats} AS total (service, request_type, configuration_id, ymd, calls)
+        SELECT service, request_type, NULL, ymd, calls FROM moved
+        ON CONFLICT (service, request_type, configuration_id, ymd)
+        DO UPDATE SET calls = total.calls + excluded.calls
+      `);
     },
 
     async countsByDay(params: WcStatsRangeParams): Promise<WcStatsDay[]> {

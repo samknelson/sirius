@@ -25,6 +25,7 @@ import {
   type PluginConfigFlood,
 } from "@shared/schema";
 import { eq, and, sql, type SQL } from "drizzle-orm";
+import { wcStatsStorage } from "../wc-stats";
 // Import the cycle-safe `_core` submodule directly (NOT the `_core/index.ts`
 // barrel, which re-exports the singleton seeder that imports storage).
 import { isSingletonPluginType } from "../../plugins/_core/kinds";
@@ -493,7 +494,10 @@ export function createPluginConfigStorageImpl(): PluginConfigStorage {
       }
       const finishChange = await preparePluginConfigChange({ configId: id, change: "delete" });
       // Subsidiary rows are removed automatically via ON DELETE CASCADE.
-      const result = await client.delete(pluginConfigs).where(eq(pluginConfigs.id, id)).returning();
+      const result = await runInTransaction(async () => {
+        if (existing?.pluginKind === "wc-vendors") await wcStatsStorage.releaseConfiguration(id);
+        return getClient().delete(pluginConfigs).where(eq(pluginConfigs.id, id)).returning();
+      });
       const deleted = result.length > 0;
       if (deleted && existing) emitConfigSaved(existing.pluginKind, id, "delete");
       if (deleted) await finishChange();

@@ -35,6 +35,8 @@ const bag = (value: unknown): Bag =>
 
 /** The added fields of one vendor. `key` is the field's name in the flat form and API shape. */
 function addedFields(pluginId: string, operations: readonly string[]) {
+  // Startup closes the registry before serving; before that there are no contributors.
+  if (!alterHooks.isClosed()) return [];
   return alterHooks
     .runSync(wcVendorConfigFieldsHook, [], { pluginId, operations })
     .flatMap(({ namespace, fields }) => fields.map((field) => ({ namespace, field, key: `${namespace}.${field.name}` })));
