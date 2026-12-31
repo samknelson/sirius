@@ -3,6 +3,12 @@ name: Publish diff drops tables absent from dev
 description: Replit Publish diffs the dev DB against prod and DROPS any prod table dev lacks — component-owned tables enabled only in prod get silently destroyed on every publish.
 ---
 
+**Current setting:** the owner does not want Publish to keep production's schema
+in step with development, so this project turns Replit-managed migrations off
+(`replitManagedMigrations = false` under `[deployment.database]`). Schema changes
+reach production only through the app's own migrations. Do not turn it back on
+without being asked. The notes below apply only where it is on.
+
 **Rule:** Any table that must exist in production (e.g. tables of an optional component enabled only in prod) must ALSO physically exist in the dev database, even if the owning component is disabled in dev. Otherwise every Publish drops it from prod.
 
 ## Owner's required behavior

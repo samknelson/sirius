@@ -12,6 +12,9 @@ run = ["npm", "run", "start"]
 build = ["npm", "run", "build"]
 ignorePorts = false
 
+[deployment.database]
+replitManagedMigrations = false
+
 [workflows]
 runButton = "Project"
 
