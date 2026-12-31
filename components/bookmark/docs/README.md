@@ -17,10 +17,9 @@
 - Worker, employer and company title buttons use lazy named slots. The worker
   slot also hosts EDLS. The bookmark component does not depend on company
   integration or EDLS.
-- Company bookmarks can be created, as before, but enrichment and page/widget
-  links only explicitly handle worker and employer targets. Company labels
-  fall back to the generic identifier and links to `#`. Completing company
-  support is a separate product change.
+- Company bookmarks can be created, as before, and link through Go. Enrichment
+  only names workers and employers, so company labels fall back to the generic
+  identifier.
 - Provenance is best effort, left-joined with null dates first, descending
   dates and descending ID ties. Bookmark activity does not touch user history.
 - The widget renders nothing for loading, missing content, or an empty list.
@@ -30,8 +29,10 @@
 
 - A record page offers the `record.header.badges` slot (`entityType`,
   `entityId`, `entityName`) to get the bookmark button.
+- Every bookmark links to `/go/<record id>`, so the record's Go declaration
+  decides its page and who may open it.
 - The `bookmark.describe` alter hook (`server/describe-hook.ts`) supplies
-  names and links. Unclaimed types show a generic label with no link.
+  names. Unclaimed types show a generic label.
 
 ## Schema and removal
 

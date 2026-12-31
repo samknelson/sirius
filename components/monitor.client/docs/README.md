@@ -36,7 +36,12 @@ or refused address is reported without the record. "Test connection" runs all th
 ## Bookmarks
 
 With the `bookmark` component on, a site's header has a bookmark button.
-Bookmarks show the site's name and link only to people who can view sites.
+Bookmarks show the site's name only to people who can view sites, and link through Go.
+
+## Quicksearch
+
+The **Monitor Sites** search finds sites by name or Sirius ID. Create its one configuration under the
+Quicksearch plugins and choose the roles. A role also needs permission to view sites.
 
 ## Monitoring connections
 

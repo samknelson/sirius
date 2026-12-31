@@ -11,7 +11,7 @@ interface EnrichedBookmark extends BookmarkType {
   displayName: string;
   /** When the bookmark was added, from the record's provenance. */
   createdDate: string | null;
-  href: string | null;
+  href: string;
 }
 
 interface BookmarksContent {
@@ -48,43 +48,24 @@ export function Bookmarks(_props: DashboardPluginProps) {
       <CardContent>
         <div className="space-y-1">
           {recentBookmarks.map((bookmark) => {
-            const link = bookmark.href;
             const Icon = getBookmarkIcon(bookmark.entityType);
 
-            if (link) {
-              return (
-                <Link
-                  key={bookmark.id}
-                  href={link}
-                  data-testid={`bookmark-link-${bookmark.id}`}
-                >
-                  <div className="flex items-center gap-3 p-2 rounded-md hover:bg-accent hover:text-accent-foreground transition-colors cursor-pointer">
-                    <Icon className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                    <span className="text-sm flex-1 truncate">{bookmark.entityType === "worker" ? <PersonalText>{bookmark.displayName}</PersonalText> : bookmark.displayName}</span>
-                    <span className="text-xs text-muted-foreground flex-shrink-0">
-                      {bookmark.createdDate
-                        ? new Date(bookmark.createdDate).toLocaleDateString()
-                        : ""}
-                    </span>
-                  </div>
-                </Link>
-              );
-            }
-
             return (
-              <div
+              <Link
                 key={bookmark.id}
-                className="flex items-center gap-3 p-2 rounded-md"
-                data-testid={`bookmark-item-${bookmark.id}`}
+                href={bookmark.href}
+                data-testid={`bookmark-link-${bookmark.id}`}
               >
-                <Icon className="h-4 w-4 text-muted-foreground flex-shrink-0" />
-                <span className="text-sm flex-1 truncate">{bookmark.entityType === "worker" ? <PersonalText>{bookmark.displayName}</PersonalText> : bookmark.displayName}</span>
-                <span className="text-xs text-muted-foreground flex-shrink-0">
-                  {bookmark.createdDate
-                    ? new Date(bookmark.createdDate).toLocaleDateString()
-                    : ""}
-                </span>
-              </div>
+                <div className="flex items-center gap-3 p-2 rounded-md hover:bg-accent hover:text-accent-foreground transition-colors cursor-pointer">
+                  <Icon className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                  <span className="text-sm flex-1 truncate">{bookmark.entityType === "worker" ? <PersonalText>{bookmark.displayName}</PersonalText> : bookmark.displayName}</span>
+                  <span className="text-xs text-muted-foreground flex-shrink-0">
+                    {bookmark.createdDate
+                      ? new Date(bookmark.createdDate).toLocaleDateString()
+                      : ""}
+                  </span>
+                </div>
+              </Link>
             );
           })}
         </div>

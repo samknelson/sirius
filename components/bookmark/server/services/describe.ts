@@ -1,22 +1,24 @@
 import { z } from "zod";
 import { storage } from "../../../../server/storage";
 import { alterHooks } from "../../../../shared/alter";
+import { recordGoHref } from "../../../../shared/utils/record-go";
 import { logger } from "../../../../server/logger";
 import { describeBookmarksHook, type BookmarkDescriptions } from "../describe-hook";
 
-const descriptions = z.record(z.object({
-  name: z.string().min(1),
-  href: z.string().regex(/^\/(?!\/)/),
-}));
+const descriptions = z.record(z.object({ name: z.string().min(1) }));
 
-const OWN_PAGES: Record<string, string> = { worker: "/workers/", employer: "/employers/" };
+/** Types whose names the bookmark storage resolves itself. */
+const OWN_NAMES = new Set(["worker", "employer"]);
 
-/** A user's bookmarks, each with its display name and link (null when unknown). */
+/**
+ * A user's bookmarks, each with its display name and link. Every link goes
+ * through Go, which knows each record's page and checks access when followed.
+ */
 export async function listDescribedBookmarks(userId: string) {
   const bookmarks = await storage.bookmarks.getEnrichedUserBookmarks(userId);
   const others = new Map<string, string[]>();
   for (const { entityType, entityId } of bookmarks) {
-    if (OWN_PAGES[entityType]) continue;
+    if (OWN_NAMES.has(entityType)) continue;
     others.set(entityType, [...(others.get(entityType) ?? []), entityId]);
   }
   const described = new Map<string, BookmarkDescriptions>();
@@ -33,11 +35,10 @@ export async function listDescribedBookmarks(userId: string) {
   }
   return bookmarks.map((bookmark) => {
     const extra = described.get(bookmark.entityType)?.[bookmark.entityId];
-    const page = OWN_PAGES[bookmark.entityType];
     return {
       ...bookmark,
       displayName: extra?.name ?? bookmark.displayName,
-      href: page ? page + bookmark.entityId : extra?.href ?? null,
+      href: recordGoHref(bookmark.entityId),
     };
   });
 }

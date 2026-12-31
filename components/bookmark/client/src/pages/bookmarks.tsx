@@ -28,7 +28,7 @@ interface EnrichedBookmark extends BookmarkType {
    * which the list has to survive rather than hide the bookmark over.
    */
   createdDate: string | null;
-  href: string | null;
+  href: string;
 }
 
 type SortOption = "name" | "timestamp";
@@ -134,13 +134,12 @@ export default function Bookmarks() {
           <div className="space-y-2">
             {sortedBookmarks.map((bookmark) => {
               const Icon = getBookmarkIcon(bookmark);
-              const link = bookmark.href ?? "#";
               
               return (
                 <Card key={bookmark.id} data-testid={`bookmark-card-${bookmark.id}`}>
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between">
-                      <Link href={link} className="flex-1">
+                      <Link href={bookmark.href} className="flex-1">
                         <div className="flex items-center gap-3 cursor-pointer hover:text-primary transition-colors">
                           <Icon className="h-5 w-5 text-muted-foreground flex-shrink-0" />
                           <div className="flex-1">
