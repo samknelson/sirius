@@ -33,6 +33,11 @@ Its data records each request and response. Only `ENTRA_SECRET` and the two toke
 **real worker details and any cookies**, is visible to admins only, and is kept as long as other polls. A redirect
 or refused address is reported without the record. "Test connection" runs all three steps too.
 
+## Bookmarks
+
+With the `bookmark` component on, a site's header has a bookmark button.
+Bookmarks show the site's name and link only to people who can view sites.
+
 ## Monitoring connections
 
 A webclient vendor can be attached to a site when it declares the `monitor.poll` operation. To add a new

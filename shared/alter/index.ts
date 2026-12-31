@@ -134,6 +134,19 @@ export function createAlterRegistry() {
         metadata: snapshot(implementation.metadata), alter: implementation.alter,
       }));
     },
+    /**
+     * For a hook whose declaring source may be absent: register by id, and do
+     * nothing if no such hook is declared. The declaration must already be
+     * loaded. Types are the caller's claim, so the declaring side validates.
+     */
+    registerByName<Value, Context, Metadata = Record<string, never>>(
+      hookId: string,
+      implementation: AlterImplementation<Value, Context, Metadata>,
+    ): void {
+      open();
+      const hook = hooks.get(hookId) as AlterHook<Value, Context, Metadata> | undefined;
+      if (hook) this.register<Value, Context, Metadata>(hook, implementation as never);
+    },
     close(capability: AlterSource): void {
       open();
       if (typeof capability.isKnown !== "function" || typeof capability.isEnabled !== "function") {

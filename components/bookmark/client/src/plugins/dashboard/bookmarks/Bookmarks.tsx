@@ -11,6 +11,7 @@ interface EnrichedBookmark extends BookmarkType {
   displayName: string;
   /** When the bookmark was added, from the record's provenance. */
   createdDate: string | null;
+  href: string | null;
 }
 
 interface BookmarksContent {
@@ -36,17 +37,6 @@ export function Bookmarks(_props: DashboardPluginProps) {
     }
   };
 
-  const getBookmarkLink = (bookmark: EnrichedBookmark) => {
-    switch (bookmark.entityType) {
-      case "worker":
-        return `/workers/${bookmark.entityId}`;
-      case "employer":
-        return `/employers/${bookmark.entityId}`;
-      default:
-        return null;
-    }
-  };
-
   return (
     <Card data-testid="plugin-bookmarks">
       <CardHeader>
@@ -58,7 +48,7 @@ export function Bookmarks(_props: DashboardPluginProps) {
       <CardContent>
         <div className="space-y-1">
           {recentBookmarks.map((bookmark) => {
-            const link = getBookmarkLink(bookmark);
+            const link = bookmark.href;
             const Icon = getBookmarkIcon(bookmark.entityType);
 
             if (link) {

@@ -26,6 +26,13 @@
 - The widget renders nothing for loading, missing content, or an empty list.
   Missing dates are displayed honestly rather than hiding records.
 
+## Records from other components
+
+- A record page offers the `record.header.badges` slot (`entityType`,
+  `entityId`, `entityName`) to get the bookmark button.
+- The `bookmark.describe` alter hook (`server/describe-hook.ts`) supplies
+  names and links. Unclaimed types show a generic label with no link.
+
 ## Schema and removal
 
 Historical **global** migrations 1100 `seed_bookmark_provenance` and 1101

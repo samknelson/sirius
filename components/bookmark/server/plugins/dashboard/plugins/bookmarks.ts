@@ -1,4 +1,5 @@
 import { registerDashboardPlugin } from "../../../../../../server/plugins/dashboard/registry";
+import { listDescribedBookmarks } from "../../../services/describe";
 import type { DashboardPlugin } from "../../../../../../server/plugins/dashboard/types";
 
 export const bookmarksPlugin: DashboardPlugin = {
@@ -10,7 +11,7 @@ export const bookmarksPlugin: DashboardPlugin = {
   // Preserve the existing per-user data boundary and presentation-only hint.
   // The API/page staff policy is intentionally not a new widget policy.
   async content(ctx) {
-    const bookmarks = await ctx.storage.bookmarks.getEnrichedUserBookmarks(ctx.userId);
+    const bookmarks = await listDescribedBookmarks(ctx.userId);
     return { bookmarks };
   },
 

@@ -28,6 +28,7 @@ interface EnrichedBookmark extends BookmarkType {
    * which the list has to survive rather than hide the bookmark over.
    */
   createdDate: string | null;
+  href: string | null;
 }
 
 type SortOption = "name" | "timestamp";
@@ -62,17 +63,6 @@ export default function Bookmarks() {
       });
     },
   });
-
-  const getBookmarkLink = (bookmark: EnrichedBookmark): string => {
-    switch (bookmark.entityType) {
-      case 'worker':
-        return `/workers/${bookmark.entityId}`;
-      case 'employer':
-        return `/employers/${bookmark.entityId}`;
-      default:
-        return '#';
-    }
-  };
 
   const getBookmarkIcon = (bookmark: EnrichedBookmark) => {
     switch (bookmark.entityType) {
@@ -136,7 +126,7 @@ export default function Bookmarks() {
               <Bookmark className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
               <p className="text-muted-foreground">No bookmarks yet</p>
               <p className="text-sm text-muted-foreground mt-2">
-                Bookmark workers and employers to quickly access them later
+                Bookmark records to quickly access them later
               </p>
             </CardContent>
           </Card>
@@ -144,7 +134,7 @@ export default function Bookmarks() {
           <div className="space-y-2">
             {sortedBookmarks.map((bookmark) => {
               const Icon = getBookmarkIcon(bookmark);
-              const link = getBookmarkLink(bookmark);
+              const link = bookmark.href ?? "#";
               
               return (
                 <Card key={bookmark.id} data-testid={`bookmark-card-${bookmark.id}`}>

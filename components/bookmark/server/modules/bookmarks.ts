@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { storage } from "../../../../server/storage";
+import { listDescribedBookmarks } from "../services/describe";
 import { insertBookmarkSchema } from "../../shared/schema/bookmarks";
 import { requireAccess } from "../../../../server/services/access-policy-evaluator";
 import { enforceFloodLimit, FloodError } from "../../../../server/flood";
@@ -38,7 +39,7 @@ export function registerBookmarkRoutes(app: Express) {
         return res.status(401).json({ message: "User not found" });
       }
 
-      const enrichedBookmarks = await storage.bookmarks.getEnrichedUserBookmarks(dbUser.id);
+      const enrichedBookmarks = await listDescribedBookmarks(dbUser.id);
       res.json(enrichedBookmarks);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch enriched bookmarks" });

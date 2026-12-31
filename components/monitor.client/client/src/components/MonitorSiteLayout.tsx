@@ -9,6 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RecordTitleBar, RecordTitleBarLoading, RecordTitleBarNotFound } from "@/components/shared/RecordTitleBar";
 import { EntityTabNavigation } from "@/components/shared/EntityTabNavigation";
+import { ComponentSlot } from "@/lib/component-contributions";
 import { SITES, type Site } from "../api";
 
 const BACK = { href: "/monitor/sites", label: "Back to Monitor Sites", testId: "button-back-to-sites" };
@@ -53,7 +54,9 @@ export function MonitorSiteLayout({ activeTab, children }: { activeTab: string; 
   return (
     <SiteContext.Provider value={site}>
       <div className="bg-background text-foreground min-h-screen">
-        <RecordTitleBar icon={icon} title={site.name} titleTestId="text-site-name" backLink={BACK} recordId={site.id} />
+        <RecordTitleBar icon={icon} title={site.name} titleTestId="text-site-name" backLink={BACK} recordId={site.id}
+          badges={<ComponentSlot name="record.header.badges"
+            props={{ entityType: "monitor_site", entityId: site.id, entityName: site.name }} />} />
         <EntityTabNavigation tabs={tabs} activeTab={activeTab} activeRootId={activeRoot?.id}
           subTabs={activeRoot?.children} testIdPrefix="button-site-" />
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">{children}</main>

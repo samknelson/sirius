@@ -14,6 +14,6 @@ export const component: ComponentDefinition = {
   },
   permissions: [{
     key: "bookmark",
-    description: "Create and manage bookmarks for workers and employers",
+    description: "Create and manage bookmarks for records",
   }],
 };

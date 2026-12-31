@@ -11,11 +11,13 @@ import "../shared/access-policies/monitor/site/list";
 import "../shared/access-policies/monitor/site/view";
 import "../shared/access-policies/monitor/site/manage";
 import "../shared/access-policies/monitor/incidents/view";
+import { registerSiteBookmarks } from "./bookmarks";
 import { registerMonitorSiteRoutes } from "./modules/sites";
 import { registerMonitorHostEffects } from "./storage/host-effects";
 
 export function register() {
   registerMonitorHostEffects();
+  registerSiteBookmarks();
   eventBus.on({
     name: "monitor.client:heartbeats",
     description: "Announce each enabled monitor site's state on the daily tick",

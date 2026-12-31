@@ -88,6 +88,15 @@ belong to the declaring core feature; core never imports optional component
 types. Metadata is required (use `{}` when none is needed), plain finite JSON,
 copied and deeply frozen at registration. It describes code, never requests.
 
+## Hooks from a component that may be absent
+
+A component that only _uses_ another (`optionalReferences`, not
+`dependsOnComponents`) must not import its declaration: removing that source
+would break the build. It calls `alterHooks.registerByName(hookId, …)`, which
+does nothing when no such hook is declared. The declaration must be loaded
+before `startup.register` runs. There is no type check across the two, so the
+declaring side validates what it gets back.
+
 ## Lifecycle and ownership
 
 Call each component registration function **unconditionally** from

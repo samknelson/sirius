@@ -7,6 +7,7 @@ export const component: ComponentDefinition = {
   enabledByDefault: false,
   category: "system",
   managesSchema: true,
+  optionalReferences: ["bookmark"],
   schemaManifest: {
     version: 3,
     schemaPath: "./components/monitor.client/shared/schema/monitor/schema.ts",
