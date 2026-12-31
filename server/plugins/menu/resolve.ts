@@ -7,6 +7,7 @@ import { storage } from "../../storage";
 import { menuPluginRegistry } from "./registry";
 import type { MenuGate, MenuItemDef } from "./types";
 import { alterHooks } from "@shared/alter";
+import { componentForPath } from "@shared/route-component-gates";
 
 export const menuTreeHook = alterHooks.declare<MenuItemDef[], { readonly pluginId: string }>({
   id: "menu.tree",
@@ -74,6 +75,11 @@ async function evaluateGate(gate: MenuGate, ctx: GateContext): Promise<boolean> 
   return false;
 }
 
+async function pathAvailable(path: string): Promise<boolean> {
+  const component = componentForPath(path);
+  return !component || isComponentEnabled(component);
+}
+
 /**
  * Look up the employers associated with the requesting user's contact —
  * same resolution the old `/api/my-employers`-driven header used.
@@ -131,6 +137,7 @@ async function resolveItems(
     if (def.gate && !(await evaluateGate(def.gate, ctx))) continue;
 
     if (def.special === "myEmployers") {
+      if (!(await pathAvailable("/employers"))) continue;
       const expanded = expandMyEmployers(def, employers);
       if (expanded) out.push(expanded);
       continue;
@@ -145,6 +152,8 @@ async function resolveItems(
       // A dropdown parent with no surviving children is dropped entirely.
       if (children.length === 0) continue;
     }
+
+    if (def.href && !(await pathAvailable(def.href))) continue;
 
     let href = def.href;
     if (href && href.includes(":workerId")) {

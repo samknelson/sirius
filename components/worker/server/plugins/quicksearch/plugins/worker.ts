@@ -2,14 +2,14 @@ import { ALTERNATE_TAX_ID } from "@shared/utils/worker-tax-identity";
 import { and, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { contacts, optionsWorkerIdType, phoneNumbers, workerIds, workers } from "@shared/schema";
 import type { JsonSchema } from "@shared/json-schema-form";
-import { createUnifiedOptionsStorage } from "../../../storage/unified-options";
-import { registerQuicksearchPlugin } from "../registry";
-import { correlated, type QuicksearchDb } from "../sql";
+import { createUnifiedOptionsStorage } from "../../../../../../server/storage/unified-options";
+import { registerQuicksearchPlugin } from "../../../../../../server/plugins/quicksearch/registry";
+import { correlated, type QuicksearchDb } from "../../../../../../server/plugins/quicksearch/sql";
 import type {
   QuicksearchContext,
   QuicksearchPlugin,
   QuicksearchPluginResult,
-} from "../types";
+} from "../../../../../../server/plugins/quicksearch/types";
 
 /** Digits only. Every identifier clause reasons about digits, not formatting. */
 function digitsOf(value: string): string {
@@ -237,6 +237,7 @@ export function buildWorkerSearchQuery(
 
 export const workerQuicksearchPlugin: QuicksearchPlugin = {
   id: "worker",
+  requiredComponent: "worker",
   name: "Workers",
   description:
     "Find a worker by name, worker number, a configured worker ID type, and optionally phone or SSN.",

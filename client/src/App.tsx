@@ -317,6 +317,7 @@ const BtuWorkerImportPage = lazy(() => import("@/pages/sitespecific/btu/worker-i
 const BtuDuesAllocationPage = lazy(() => import("@/pages/sitespecific/btu/dues-allocation"));
 const BtuBuildingRepImportPage = lazy(() => import("@/pages/sitespecific/btu/building-rep-import"));
 const WorkerPoliticalProfile = lazy(() => import("@/pages/worker-political-profile"));
+import { ComponentPathGate } from "@/components/auth/ComponentPathGate";
 const PoliticalProfilesReport = lazy(() => import("@/pages/political-profiles-report"));
 
 // Loading fallback component
@@ -386,6 +387,7 @@ function Router() {
   }
 
   return (
+    <ComponentPathGate>
     <Suspense fallback={<PageLoader />}>
       <Switch>
       {componentBrowserContributions.flatMap(p => p.routes ?? []).map(({path, page: Page, layout}) => <Route key={path} path={path}>{layout === "bare" ? <Page /> : <AuthenticatedLayout><Page /></AuthenticatedLayout>}</Route>)}
@@ -3084,6 +3086,7 @@ function Router() {
       <Route component={NotFound} />
       </Switch>
     </Suspense>
+    </ComponentPathGate>
   );
 }
 

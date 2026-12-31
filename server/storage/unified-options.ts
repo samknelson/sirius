@@ -372,6 +372,7 @@ const optionsMetadata = {
   },
   "employer-type": {
     table: optionsEmployerType,
+    requiredComponent: "employer",
     displayName: "Employer Type",
     description: "Manage employer classification types",
     singularName: "Employer Type",
@@ -388,6 +389,7 @@ const optionsMetadata = {
   },
   "employer-contact-type": {
     table: optionsEmployerContactType,
+    requiredComponent: "employer",
     displayName: "Employer Contact Type",
     description: "Manage types of employer contacts",
     singularName: "Employer Contact Type",
@@ -405,6 +407,7 @@ const optionsMetadata = {
   },
   "worker-id-type": {
     table: optionsWorkerIdType,
+    requiredComponent: "worker",
     displayName: "Worker ID Type",
     description: "Manage types of worker identification",
     singularName: "Worker ID Type",
@@ -440,6 +443,7 @@ const optionsMetadata = {
   },
   "worker-ws": {
     table: optionsWorkerWs,
+    requiredComponent: "worker",
     displayName: "Worker Work Status",
     description: "Manage worker status options",
     singularName: "Worker Work Status",
@@ -457,6 +461,7 @@ const optionsMetadata = {
   },
   "worker-ms": {
     table: optionsWorkerMs,
+    requiredComponent: "worker",
     displayName: "Worker Member Status",
     description: "Manage worker member status options",
     singularName: "Worker Member Status",
@@ -619,6 +624,7 @@ const optionsMetadata = {
   },
   "classification": {
     table: optionsClassifications,
+    requiredComponent: "worker",
     displayName: "Worker Classification",
     description: "Manage worker classification options",
     singularName: "Worker Classification",

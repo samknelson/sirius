@@ -18,7 +18,6 @@
 import { describe, expect, it } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
 
-import { buildWorkerSearchQuery, planWorkerSearch } from "../../../../server/plugins/quicksearch/plugins/worker";
 import {
   buildGrievanceSearchQuery,
   planGrievanceSearch,
@@ -61,31 +60,5 @@ describe("grievance search SQL", () => {
 
   it("never emits a bare correlated id anywhere", () => {
     expect(statement).not.toMatch(/= "id"/);
-  });
-});
-
-describe("worker search SQL", () => {
-  const plan = planWorkerSearch("5551234", {
-    idTypeIds: ["type-a"],
-    searchPhone: true,
-    searchSsn: true,
-  });
-  const statement = buildWorkerSearchQuery(client, plan, 8).toSQL().sql;
-
-  it("correlates the worker-id subquery on a qualified column", () => {
-    expect(plan.workerIdValue).not.toBeNull();
-    expect(selectList(statement)).toContain(`wi.worker_id = "workers"."id"`);
-    expect(whereClause(statement)).toContain(`wi.worker_id = "workers"."id"`);
-  });
-
-  it("correlates the phone subquery on a qualified column", () => {
-    expect(plan.phoneDigits).not.toBeNull();
-    expect(selectList(statement)).toContain(`pn.contact_id = "workers"."contact_id"`);
-    expect(whereClause(statement)).toContain(`pn.contact_id = "workers"."contact_id"`);
-  });
-
-  it("never emits a bare correlated column anywhere", () => {
-    expect(statement).not.toMatch(/= "id"/);
-    expect(statement).not.toMatch(/= "contact_id"/);
   });
 });

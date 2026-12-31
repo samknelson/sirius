@@ -29,8 +29,8 @@ const recordGoAccessRequirements: Record<string, RecordGoAccessRequirement> = {
   dispatch_job_group: { kind: "policy", id: "authenticated", componentId: "dispatch.job_group" },
   dispatch_jobs: { kind: "policy", id: "admin", componentId: "dispatch" },
   dispatches: { kind: "policy", id: "worker.view", componentId: "dispatch" },
-  employer_contacts: { kind: "policy", id: "employer.manage" },
-  employers: { kind: "policy", id: "employer.view" },
+  employer_contacts: { kind: "policy", id: "employer.manage", componentId: "employer" },
+  employers: { kind: "policy", id: "employer.view", componentId: "employer" },
   entity_notes: { kind: "permission", id: "staff" },
   events: { kind: "policy", id: "admin", componentId: "event" },
   facilities: { kind: "policy", id: "facility.view", componentId: "facility" },
@@ -38,8 +38,8 @@ const recordGoAccessRequirements: Record<string, RecordGoAccessRequirement> = {
   sitespecific_btu_csg: { kind: "policy", id: "authenticated", componentId: "sitespecific.btu" },
   users: { kind: "policy", id: "admin" },
   wizards: { kind: "policy", id: "employer.mine" },
-  worker_hours: { kind: "permission", id: "staff" },
-  workers: { kind: "policy", id: "worker.view" },
+  worker_hours: { kind: "permission", id: "staff", componentId: "worker" },
+  workers: { kind: "policy", id: "worker.view", componentId: "worker" },
   ws_clients: { kind: "permission", id: "admin" },
 };
 

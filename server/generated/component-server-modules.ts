@@ -188,5 +188,6 @@ import "./../../components/trust.providers/server/plugins/tokens/plugins/trust-p
 import "./../../components/trust.providers.edi/server/plugins/wizards/plugins/trust-provider-edi";
 import "./../../components/trust.providers.edi/server/plugins/dashboard/plugins/edi-summary";
 import "./../../components/trust.providers.edi/server/plugins/wizards/plugins/report-trust-coverage-conflicts";
+import "./../../components/worker/server/plugins/quicksearch/plugins/worker";
 import "./../../components/worker.comms_compliance/server/plugins/dashboard/plugins/worker-comms-compliance";
 export {};

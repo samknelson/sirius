@@ -170,7 +170,7 @@ const baseConfigSections: NavSection[] = [
     description: "Worker settings and notifications",
     icon: Users,
     items: [
-      { path: "/config/workers/user-settings", label: "Worker User Settings", icon: Settings, testId: "nav-config-users-worker-settings", permission: "admin" },
+      { path: "/config/workers/user-settings", label: "Worker User Settings", icon: Settings, testId: "nav-config-users-worker-settings", permission: "admin", requiresComponent: "worker" },
     ],
   },
   {
@@ -179,7 +179,7 @@ const baseConfigSections: NavSection[] = [
     description: "Employer-related configuration",
     icon: Building2,
     items: [
-      { path: "/config/employers/user-settings", label: "Employer User Settings", icon: Settings, testId: "nav-config-users-employer-settings", permission: "admin" },
+      { path: "/config/employers/user-settings", label: "Employer User Settings", icon: Settings, testId: "nav-config-users-employer-settings", permission: "admin", requiresComponent: "employer" },
     ],
   },
   {
