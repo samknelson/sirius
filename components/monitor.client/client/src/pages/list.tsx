@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Eye, Plus } from "lucide-react";
 import { apiRequest, queryClient, getApiErrorMessage } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { formatDistanceToNow } from "@/lib/date-format";
@@ -66,14 +66,12 @@ export default function MonitorSitesPage() {
             : (
               <Table>
                 <TableHeader>
-                  <TableRow><TableHead>Name</TableHead><TableHead>Sirius ID</TableHead><TableHead>Status</TableHead><TableHead>Incidents</TableHead></TableRow>
+                  <TableRow><TableHead>Name</TableHead><TableHead>Sirius ID</TableHead><TableHead>Status</TableHead><TableHead>Incidents</TableHead><TableHead>Tools</TableHead></TableRow>
                 </TableHeader>
                 <TableBody>
                   {sites.map((site) => (
                     <TableRow key={site.id} data-testid={`row-site-${site.id}`}>
-                      <TableCell>
-                        <Link href={`/monitor/site/${site.id}`} className="text-primary underline">{site.name}</Link>
-                      </TableCell>
+                      <TableCell>{site.name}</TableCell>
                       <TableCell>{site.siriusId ?? "—"}</TableCell>
                       <TableCell>
                         <Badge variant={site.enabled ? "default" : "secondary"}>{site.enabled ? "Enabled" : "Disabled"}</Badge>
@@ -94,6 +92,13 @@ export default function MonitorSitesPage() {
                             ))}
                           </ul>
                         )}
+                      </TableCell>
+                      <TableCell>
+                        <Link href={`/monitor/site/${site.id}`}>
+                          <Button size="icon" variant="ghost" title="View" aria-label="View" data-testid={`button-view-${site.id}`}>
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        </Link>
                       </TableCell>
                     </TableRow>
                   ))}
