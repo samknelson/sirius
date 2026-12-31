@@ -4,7 +4,7 @@
 
 Adds the **Monitor Sirius System Status** webclient vendor. Enable `monitor.client`, then add a connection with the
 server URL (HTTPS), path (usually `/api/ws/system-status/status`), client ID and the name of the secret holding the client secret. Use
-"Test connection", or "Poll now" (`monitor.poll`). Connections are also polled on a schedule (see Polls).
+"Poll" (`monitor.poll`). Connections are also polled on a schedule (see Polls).
 
 A server on a private network address is refused unless `WEBCLIENT_VENDOR_ALLOWED_HOSTS` allows it for
 `monitor-sirius-system-status`.
@@ -43,10 +43,10 @@ kind of monitor, declare that operation; the site pages need no change.
 Connections that offer `monitor.poll` have an optional **Minutes between polls** setting, stored at
 `data.monitor.minutesBetweenPolls` and shown on the site's Edit page. Only the scheduled **Monitor Polls** job
 honours it: it skips a connection polled (by anyone) within that time, with a minute's slack. Blank means every run.
-The job runs every 5 minutes by default, so shorter or uneven values round up to a run. **Poll now** is not limited.
+The job runs every 5 minutes by default, so shorter or uneven values round up to a run. **Poll** is not limited.
 The component adds the field through the `wc-vendors.config-fields` alter hook.
 
-"Poll now" on a site's Details page (`admin` only) goes through `pollConnection(configId)`
+"Poll" on a site's Details page (`admin` only) goes through `pollConnection(configId)`
 (`server/services/poll.ts`), the one way to poll, as does the schedule. It writes a
 `monitor_polls` entry as pending, runs `monitor.poll`, then records status, duration and message.
 System status takes the worst level of any check (`info` is `ok`); HTTPS is `error` for a 4xx or 5xx
@@ -152,7 +152,7 @@ connections are saved monitoring connections (webclient vendors). `monitor_sites
 
 Manage them on the site's Edit page. **Create** and the edit tool open the same form as the Plugins screen; a
 connection created there is added to the site and starts enabled. The delete tool deletes the saved connection
-itself. On the Details page, each connection's **Test connection** button shows whether it works, or why not (`admin` only).
+itself. On the Details page, each connection's **Poll** button checks it now (`admin` only).
 A connection belongs to at most one site, so **Add an existing connection** lists only unused ones.
 Deleting a site also deletes its saved connections.
 

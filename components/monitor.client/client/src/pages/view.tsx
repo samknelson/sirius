@@ -3,7 +3,6 @@ import { getApiErrorMessage } from "@/lib/queryClient";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { ConnectionTest } from "../components/ConnectionTest";
 import { IncidentSummary } from "../components/IncidentSummary";
 import { MonitorSiteLayout, useMonitorSite } from "../components/MonitorSiteLayout";
 import { PollDetails, PollStatusBadge, pollTime } from "../components/PollEntry";
@@ -43,7 +42,6 @@ function Connections({ siteId }: { siteId: string }) {
               <TableCell>{poll?.message ?? "—"}</TableCell>
               <TableCell className="whitespace-nowrap">{poll?.duration == null ? "—" : `${poll.duration} ms`}</TableCell>
               <TableCell className="space-y-2">
-                <ConnectionTest configId={c.configId} name={c.name} />
                 <PollNow siteId={siteId} linkId={c.id} name={c.name} />
                 {poll && <PollDetails siteId={siteId} pollId={poll.id} />}
               </TableCell>

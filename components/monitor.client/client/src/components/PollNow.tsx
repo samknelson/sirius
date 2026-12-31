@@ -16,7 +16,7 @@ export function PollNow({ siteId, linkId, name }: { siteId: string; linkId: stri
     <div className="space-y-2 text-sm">
       <Button variant="outline" size="sm" disabled={poll.isPending} onClick={() => poll.mutate()}
         aria-label={`Poll ${name}`} data-testid={`button-poll-connection-${linkId}`}>
-        {poll.isPending ? "Polling…" : "Poll now"}
+        {poll.isPending ? "Polling…" : "Poll"}
       </Button>
       {poll.isError && (
         <p role="alert" className="text-destructive">
