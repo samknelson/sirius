@@ -10,6 +10,11 @@ const GATES: ReadonlyArray<readonly [prefix: string, component: string]> = [
   ["/employer-contacts", "employer"],
   ["/companies", "employer"],
   ["/config/employers", "employer"],
+  // Gated by screen only, not with the list's requiredComponent: that would
+  // also refuse reads, which hours, member status and EDLS screens still need.
+  ["/config/options/department", "employer"],
+  ["/config/options/industry", "employer"],
+  ["/config/options/employment-status", "employer"],
 ];
 
 export function componentForPath(path: string): string | undefined {

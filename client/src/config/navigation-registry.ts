@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { isCatalogCoreComponent, type ResolvedCatalogEntry } from "@shared/catalog";
 import type { PluginKindSummary } from "@/plugins/_core";
+import { componentForPath } from "@shared/route-component-gates";
 
 export interface NavItem {
   path: string;
@@ -425,6 +426,8 @@ export function hasAccessToItem(item: NavItem, context: AccessContext): boolean 
   const hasComponentCheck = !item.requiresComponent || context.isComponentEnabled(item.requiresComponent);
   const hasComponentsCheck = !item.requiresComponents || item.requiresComponents.every(c => context.isComponentEnabled(c));
   if (!hasComponentCheck || !hasComponentsCheck) return false;
+  const pathComponent = componentForPath(item.path);
+  if (pathComponent && !context.isComponentEnabled(pathComponent)) return false;
 
   if (item.policy) {
     return context.policyResults[item.policy]?.allowed ?? false;
